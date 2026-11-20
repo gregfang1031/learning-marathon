@@ -1,19 +1,26 @@
 # Learning Marathon
 
+Learning is a marathon, big or small. I hope this app can become your pacer, navigator and
+motivator.
+
 ## What it is (vision)
 
-The current vision: an app that generates personalized learning modules based on each user's
-needs, gathered through an interview, keeps track of the learning process, and curates a library
-containing the details of each module: sources, instructions and much more. Powered by AI.
+The current vision: an app that turns something you want to learn or do into a paced plan of
+personalized learning modules, based on each user's needs gathered through an interview. It paces
+you through the plan, keeps track of the learning process, and curates a library containing the
+details of each module: sources, instructions and much more. Each plan works toward something you
+can make or do by the end, not necessarily a test to pass. Powered by AI.
 
 There are built-in AI sessions that feel like a Claude chat, but each one is tied to a single task.
 Instead of searching through a long, mixed chat history, the AI already knows where you are in your
 marathon, what the task asks for, and how your earlier tasks went, and it stays on that one task.
-Each session is recorded and syncs the user's progress.
+Each session is recorded, and what you did is summarized and passed to the AI for your next task.
 
-Fact checks, user feedback that improves future modules, and AI changes or pushback when the user
-is unmotivated in certain parts are some planned features. Support for your own API key, a local
-Claude Code environment and more AI integrations will come in later development.
+Planned features include fact checks, and feedback that shapes future modules: if a module feels
+boring, later ones adapt. If you want to skip a module that later ones depend on, the AI explains
+why it matters and suggests other ways through, such as a shorter version or a quick test to show
+you already know it. Support for your own API key, a local Claude Code environment and more AI
+integrations will come in later development.
 
 ## Why I'm building this
 
