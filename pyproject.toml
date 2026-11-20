@@ -1,0 +1,25 @@
+[project]
+name = "learning-marathon"
+version = "0.1.0"
+description = "A desktop app that turns something you want to learn or do into a paced plan."
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.13"
+dependencies = [
+    "pyside6-essentials>=6.12.0",
+]
+
+[project.scripts]
+learning-marathon = "learning_marathon.app:main"
+
+[build-system]
+requires = ["uv_build>=0.10.10,<0.11.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyright[nodejs]>=1.1.414",
+    "pytest>=9.2.0",
+    "pytest-qt>=4.5.0",
+    "ruff>=0.17.6",
+]

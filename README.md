@@ -31,7 +31,33 @@ app as a local web portal for my own use. Now I want to share my idea with you.
 
 ## Status
 
-Early development: there is nothing to install or run yet.
+Early development: the app opens an empty window. None of the features above exist yet.
+
+## How to run
+
+You need [uv](https://docs.astral.sh/uv/), which installs the right Python version and the app's
+dependencies for you. The app is developed and tested on Windows.
+
+```
+uv sync
+uv run learning-marathon
+```
+
+`uv sync` installs everything listed in `uv.lock` into a local `.venv` folder. `uv run` starts the
+app inside it.
+
+## Checks
+
+These run automatically on every pull request and every push to `main`. To run them yourself:
+
+```
+uv run ruff check .
+uv run ruff format --check .
+uv run pyright
+uv run pytest
+```
+
+They check for likely bugs, consistent formatting, type errors, and that the tests pass.
 
 ## License
 
