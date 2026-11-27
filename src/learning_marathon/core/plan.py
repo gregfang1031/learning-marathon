@@ -1,0 +1,399 @@
+"""The plan: an outline of every module, then each module written in full when it's needed.
+
+Two kinds of AI call, both on top of the guardrails:
+- the outline: every module's title, focus, what it builds on, outcome and minutes;
+- one module in full: its tracks, each with instructions, minutes and sources found by web
+  search. A source counts only if its link came up in that call's own search results.
+
+The app, not the AI, decides which weeks each module falls in (`schedule`), so a plan can be
+re-paced at once when dates or hours change, and it can say when a plan doesn't fit.
+"""
+
+import math
+import sqlite3
+from dataclasses import dataclass
+from typing import Literal
+
+from pydantic import BaseModel, Field
+
+from learning_marathon.ai.channel import AiRequest, Channel, Tier
+from learning_marathon.ai.progress import ProgressCallback, ignore_progress
+from learning_marathon.core.guardrails import (
+    FoundLinks,
+    ask_ai,
+    fence,
+    with_ground_rules,
+)
+from learning_marathon.core.interview import CHECKLIST, TOPIC_LEAD_IN, describe_basics
+from learning_marathon.storage.interviews import SavedInterview
+from learning_marathon.storage.marathons import MarathonBasics
+from learning_marathon.storage.plans import (
+    SavedModule,
+    SavedSource,
+    SavedTrack,
+    save_module_tracks,
+    save_outline,
+)
+
+MAX_SEARCHES_PER_MODULE = 8
+# Sizes come from the learner, through the prompts. These wide limits only catch a broken reply.
+MAX_MODULES = 20
+MAX_MODULE_MINUTES = 100 * 60
+MAX_TRACKS = 40
+MAX_TRACK_MINUTES = 4 * 60
+# The plan fills this share of the learner's time. Learners usually go slower than a plan
+# expects, so the rest is left free for catching up.
+PLANNED_SHARE = 0.8
+
+HOW_THE_APP_USES_THE_PLAN = """\
+How the study app uses the plan:
+- The plan is a series of modules, in order, that takes one learner from where they start to the
+  finish line they described. Each module ends with something they can make or do.
+- Each module is made of tracks. A track is one study sitting; the learner ticks it off when they
+  finish it, and the app shows their progress from the ticks.
+- The app paces the plan: it places the modules into weeks from each module's minutes and the
+  learner's minutes per week, and warns them if the plan needs more time than they have.
+- The plan's outline is written first, then module 1 in full. Each later module is written in
+  full when the learner reaches it, by a writer who sees only the outline and the learner's
+  answers.
+"""
+
+OUTLINE_INSTRUCTIONS = f"""\
+You write the outline of a personal study plan for one learner.
+
+{HOW_THE_APP_USES_THE_PLAN}
+For each module, in order, write:
+- title: a few words.
+- focus: what the module covers and what it concentrates on, in two to four sentences, specific
+  enough that the later writer knows exactly what to teach.
+- builds_on: how it uses what earlier modules taught (empty for the first module).
+- outcome: what the learner can make or do when the module ends, concrete enough that they can
+  tell whether they did it.
+- minutes: the time the module needs.
+Also write overview: two or three sentences on how the plan reaches the finish line.
+
+How to plan:
+- Work backwards from the finish line: decide what the learner must be able to do at the end,
+  then the smaller outcomes that lead there, then order the modules so each needs only what came
+  before it.
+- Start where the learner is. Skip what they already know, and give more time to what they said
+  is new or hard for them.
+- Make every module mostly practice: making, trying and recalling, not only reading or watching.
+- Bring earlier skills back in later modules, so they are practiced again after a gap instead of
+  taught once and left.
+- Size the modules so the learner finishes one about every one to three weeks of their time
+  (the task gives their minutes per week), and give bigger steps more time.
+- Make the modules add up to about the planned minutes the task gives, and never more than the
+  learner's total time, in 1 to {MAX_MODULES} modules.
+- Follow everything the learner told you: finish line, scope, starting point, reasons, how they
+  learn, feedback style, constraints, session length and the topic-specific points.
+- Keep to what you are sure of; the plan will be fact-checked.
+
+The examples below show the level of detail wanted, from topics unlike most learners'. They are
+not content or a structure to copy: write for this learner's topic and answers.
+<examples>
+<example>
+Too vague: focus "Learn the basic chords." outcome "Know some chords."
+Better: focus "The open chords G, C, D and E minor, and changing between them in time with a
+metronome. Concentrates on clean fretting and keeping the strum going through each change,
+since the learner wants to accompany singing." outcome "Play a four-chord song from start to
+finish at 60 beats a minute without stopping."
+</example>
+<example>
+Too vague: focus "Get comfortable with Python lists." outcome "Understand lists."
+Better: focus "Creating, indexing, slicing and looping over lists, and the difference between
+changing a list and making a new one. Uses the learner's own budget data, since that is what
+they want to automate." outcome "A script that reads a month of expenses from a list and
+prints the total for each category."
+</example>
+</examples>
+"""
+
+MODULE_INSTRUCTIONS = f"""\
+You write one module of a learner's personal study plan in full, as tracks.
+
+{HOW_THE_APP_USES_THE_PLAN}
+The task gives the learner's answers and the plan's outline, which says what this module
+covers, what it builds on and what the learner can make or do at its end.
+
+For each track, in order, write:
+- title: a few words.
+- instructions: what to do in this sitting, in two to four plain sentences, ending with
+  something to make or try, so the learner knows when to tick it off.
+- minutes: how long the sitting takes.
+- sources: one or two resources that teach exactly this track. For each give its title, its
+  link, its kind (video, article, course, book, tool or exercise) and why: one sentence on why
+  it suits this learner.
+
+How to write the tracks:
+- Size each track to the session length the learner prefers. Together the tracks should come
+  close to the module's minutes, and the last one reaches the module's outcome.
+- Match the guidance to their starting point: someone new gets a demonstration or a worked
+  example to follow before trying alone; someone experienced goes straight to practice and
+  harder variations.
+- Spend most of each sitting on doing, not watching or reading. Start some tracks by having the
+  learner recall or redo something from an earlier track without looking.
+- Give them a way to check their work in the feedback style they asked for, such as a
+  checklist to compare against, a reference to match, a self-test, or something to show
+  someone.
+- Stay within this module's focus in the outline.
+
+Sources:
+- Find every source with web search in this task, and copy its link exactly as the search
+  result gave it. Don't open the pages. Never give a link from memory.
+- Use at most {MAX_SEARCHES_PER_MODULE} searches.
+- Prefer sources from established teachers, publishers, or the official documentation of a tool.
+- Respect the learner's limits on sources: if they want free sources, every source is free.
+
+The examples below show the level of detail wanted in instructions, from topics unlike most
+learners'. They are not content or a structure to copy.
+<examples>
+<example>
+Too vague: "Watch a video about verb endings and practice them."
+Better: "Without looking, write the present-tense endings of -ar verbs from the last track, then
+check them. Watch the first ten minutes of the source on -er and -ir verbs. Write eight
+sentences about your week using verbs of all three kinds, and underline each ending."
+</example>
+<example>
+Too vague: "Practice dribbling."
+Better: "Dribble 20 times with each hand while standing still, then walk the length of the court
+and back keeping the ball below your waist. Film one run and compare your hand position with the
+drill video; note one thing to fix next time."
+</example>
+</examples>
+"""
+
+
+class ModuleOutline(BaseModel):
+    title: str = Field(min_length=1)
+    focus: str = Field(min_length=1)
+    builds_on: str
+    outcome: str = Field(min_length=1)
+    minutes: int = Field(ge=15, le=MAX_MODULE_MINUTES)
+
+
+class PlanOutline(BaseModel):
+    overview: str
+    modules: list[ModuleOutline] = Field(min_length=1, max_length=MAX_MODULES)
+
+
+SourceKind = Literal["video", "article", "course", "book", "tool", "exercise"]
+
+
+class SourceDraft(BaseModel):
+    title: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+    kind: SourceKind
+    why: str
+
+
+class TrackDraft(BaseModel):
+    title: str = Field(min_length=1)
+    instructions: str = Field(min_length=1)
+    minutes: int = Field(ge=5, le=MAX_TRACK_MINUTES)
+    sources: list[SourceDraft] = Field(max_length=3)
+
+
+class ModuleDetail(BaseModel):
+    tracks: list[TrackDraft] = Field(min_length=1, max_length=MAX_TRACKS)
+
+
+@dataclass(frozen=True)
+class GroundedModule:
+    """A module's tracks with only the sources whose links the search really returned.
+
+    With `results_unreadable`, the module was searched for but the app couldn't read the
+    results, so every source was dropped; the module is still kept, and the screen tells the
+    learner to update Claude Code or the app.
+    """
+
+    tracks: list[TrackDraft]
+    dropped_sources: int
+    results_unreadable: bool = False
+
+
+@dataclass(frozen=True)
+class Schedule:
+    weeks: list[tuple[int, int]]  # first and last week of each module, counting from 1
+    total_minutes: int
+    available_minutes: int
+
+    @property
+    def fits(self) -> bool:
+        return self.total_minutes <= self.available_minutes
+
+
+def available_minutes(basics: MarathonBasics) -> int:
+    days = (basics.end_date - basics.start_date).days + 1
+    return int(basics.hours_per_week * 60 * days / 7)
+
+
+def planned_minutes(basics: MarathonBasics) -> int:
+    """How many minutes of modules the outline is asked for."""
+    return int(available_minutes(basics) * PLANNED_SHARE)
+
+
+def schedule(minutes: list[int], basics: MarathonBasics) -> Schedule:
+    """Lay the modules into weeks, one after another, at the learner's hours per week."""
+    per_week = basics.hours_per_week * 60
+    weeks: list[tuple[int, int]] = []
+    done = 0
+    for needed in minutes:
+        first = math.floor(done / per_week) + 1
+        done += needed
+        last = max(first, math.ceil(done / per_week))
+        weeks.append((first, last))
+    return Schedule(weeks, sum(minutes), available_minutes(basics))
+
+
+def outline_request(
+    basics: MarathonBasics, interview: SavedInterview
+) -> AiRequest[PlanOutline]:
+    weeks = ((basics.end_date - basics.start_date).days + 1) / 7
+    task = (
+        f"{describe_learner(basics, interview)}\n\n"
+        f"Time: {available_minutes(basics)} minutes in total, "
+        f"{basics.hours_per_week * 60:g} minutes a week for {weeks:.1f} weeks.\n"
+        f"Planned minutes: {planned_minutes(basics)}, which is {PLANNED_SHARE:.0%} of their "
+        "time. Learners usually go slower than a plan expects, so the rest is left free for "
+        "catching up."
+    )
+    return AiRequest(
+        with_ground_rules(OUTLINE_INSTRUCTIONS), task, PlanOutline, Tier.STANDARD
+    )
+
+
+def module_request(
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    outline: PlanOutline,
+    position: int,
+) -> AiRequest[ModuleDetail]:
+    if not 1 <= position <= len(outline.modules):
+        raise ValueError(f"The outline has no module {position}.")
+    module = outline.modules[position - 1]
+    # The module's title is AI text, so it is named only inside the fenced outline.
+    task = (
+        f"{describe_learner(basics, interview)}\n\n"
+        f"{fence('plan_outline', describe_outline(outline))}\n\n"
+        f"Write module {position} of the outline in full ({module.minutes} minutes)."
+    )
+    return AiRequest(
+        with_ground_rules(MODULE_INSTRUCTIONS),
+        task,
+        ModuleDetail,
+        Tier.STANDARD,
+        web_search=True,
+    )
+
+
+def write_outline(
+    channel: Channel,
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    on_progress: ProgressCallback = ignore_progress,
+) -> PlanOutline:
+    return ask_ai(channel, outline_request(basics, interview), on_progress)
+
+
+def write_module(
+    channel: Channel,
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    outline: PlanOutline,
+    position: int,
+    on_progress: ProgressCallback = ignore_progress,
+) -> GroundedModule:
+    found = FoundLinks(on_progress)
+    detail = ask_ai(
+        channel, module_request(basics, interview, outline, position), found
+    )
+    return ground(detail, found)
+
+
+def ground(detail: ModuleDetail, found: FoundLinks) -> GroundedModule:
+    """Keep only sources whose links the call's own web searches returned."""
+    tracks: list[TrackDraft] = []
+    dropped = 0
+    for track in detail.tracks:
+        kept: list[SourceDraft] = []
+        for source in track.sources:
+            if (link := found.link_for(source.url)) is not None:
+                # Keep the link exactly as the search gave it.
+                kept.append(source.model_copy(update={"url": link}))
+        dropped += len(track.sources) - len(kept)
+        tracks.append(track.model_copy(update={"sources": kept}))
+    return GroundedModule(tracks, dropped, found.results_unreadable)
+
+
+def save_plan_outline(
+    connection: sqlite3.Connection, marathon_id: int, outline: PlanOutline
+) -> None:
+    """Save the outline as the marathon's plan, replacing any earlier one."""
+    save_outline(
+        connection,
+        marathon_id,
+        outline.overview.strip(),
+        [
+            SavedModule(m.title, m.focus, m.builds_on, m.outcome, m.minutes)
+            for m in outline.modules
+        ],
+    )
+
+
+def save_written_module(
+    connection: sqlite3.Connection,
+    marathon_id: int,
+    position: int,
+    module: GroundedModule,
+) -> None:
+    save_module_tracks(
+        connection,
+        marathon_id,
+        position,
+        [
+            SavedTrack(
+                track.title,
+                track.instructions,
+                track.minutes,
+                [SavedSource(s.title, s.url, s.kind, s.why) for s in track.sources],
+            )
+            for track in module.tracks
+        ],
+    )
+
+
+def describe_learner(basics: MarathonBasics, interview: SavedInterview) -> str:
+    """Everything the learner told the app, each part fenced as information."""
+    lead_ins: dict[str, str] = {
+        item: entry.lead_in for item, entry in CHECKLIST.items()
+    }
+    review = [
+        f"- {lead_ins.get(finding.item) or finding.lead_in or TOPIC_LEAD_IN} {finding.summary}"
+        for finding in interview.findings
+    ]
+    answers = []
+    for number, turn in enumerate(interview.turns, start=1):
+        answers.append(f"Q{number} [{turn.item}]: {turn.question}")
+        answers.append(
+            f"A{number}: {turn.answer if turn.answer is not None else '(skipped)'}"
+        )
+    return (
+        f"{fence('learner_basics', describe_basics(basics))}\n\n"
+        "What the learner confirmed about themselves (the most reliable part):\n"
+        f"{fence('learner_review', chr(10).join(review) or '(nothing)')}\n\n"
+        "The interview it came from:\n"
+        f"{fence('learner_answers', chr(10).join(answers) or '(no questions)')}"
+    )
+
+
+def describe_outline(outline: PlanOutline) -> str:
+    lines = [f"Overview: {outline.overview}"]
+    for number, module in enumerate(outline.modules, start=1):
+        lines.append(
+            f"Module {number}: {module.title} ({module.minutes} minutes)\n"
+            f"  Focus: {module.focus}\n"
+            f"  Builds on: {module.builds_on or '(nothing, it comes first)'}\n"
+            f"  Outcome: {module.outcome}"
+        )
+    return "\n".join(lines)
