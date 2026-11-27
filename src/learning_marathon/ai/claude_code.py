@@ -5,6 +5,7 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 from pydantic import BaseModel, ValidationError
@@ -34,6 +35,19 @@ OTHER_BILLING_VARIABLES = (
 
 
 class ClaudeCodeChannel:
+    def __init__(self) -> None:
+        # The call runs on a background thread and cancel() comes from the main thread,
+        # so the running process is shared under a lock.
+        self.lock = threading.Lock()
+        self.process: subprocess.Popen[str] | None = None
+        self.cancelled = False
+
+    def cancel(self) -> None:
+        with self.lock:
+            self.cancelled = True
+            if self.process is not None:
+                self.process.kill()
+
     def run[ReplyT: BaseModel](self, request: AiRequest[ReplyT]) -> ReplyT:
         executable = find_claude()
         # The run works in an empty folder, so it has no files nearby. The instructions
@@ -47,27 +61,45 @@ class ClaudeCodeChannel:
             command = build_command(executable, request, instructions_file)
             if len(subprocess.list2cmdline(command)) > MAX_COMMAND_LENGTH:
                 raise AiError("The request is too long to send to Claude Code.")
+            completed = self.run_process(command, request.task, empty_folder)
+        return parse_reply(completed, request.reply_type)
+
+    def run_process(
+        self, command: list[str], task: str, folder: str
+    ) -> subprocess.CompletedProcess[str]:
+        with self.lock:
+            if self.cancelled:
+                raise AiError("The call was cancelled.")
             try:
-                completed = subprocess.run(
+                process = subprocess.Popen(
                     command,
-                    input=request.task,
-                    capture_output=True,
-                    check=False,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
                     text=True,
                     encoding="utf-8",
-                    cwd=empty_folder,
+                    cwd=folder,
                     env=child_environment(),
-                    timeout=TIMEOUT_SECONDS,
                 )
             except FileNotFoundError as error:
                 raise ChannelUnavailableError(
                     f"Claude Code could not start: {error}"
                 ) from error
-            except subprocess.TimeoutExpired as error:
-                raise AiError(
-                    f"Claude Code did not answer within {TIMEOUT_SECONDS} seconds."
-                ) from error
-        return parse_reply(completed, request.reply_type)
+            self.process = process
+        try:
+            stdout, stderr = process.communicate(task, timeout=TIMEOUT_SECONDS)
+        except subprocess.TimeoutExpired as error:
+            process.kill()
+            process.communicate()
+            raise AiError(
+                f"Claude Code did not answer within {TIMEOUT_SECONDS} seconds."
+            ) from error
+        finally:
+            with self.lock:
+                self.process = None
+        if self.cancelled:
+            raise AiError("The call was cancelled.")
+        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
 
 
 def find_claude() -> str:

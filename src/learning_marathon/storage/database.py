@@ -28,16 +28,18 @@ MIGRATIONS: list[str] = [
         position INTEGER NOT NULL CHECK (position > 0),
         item TEXT NOT NULL,
         question TEXT NOT NULL CHECK (question <> ''),
-        answer TEXT NOT NULL CHECK (answer <> ''),
+        answer TEXT CHECK (answer IS NULL OR answer <> ''),  -- NULL: skipped
         UNIQUE (marathon_id, position)
     ) STRICT;
     CREATE TABLE interview_findings (
         id INTEGER PRIMARY KEY,
         marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
         item TEXT NOT NULL,
         summary TEXT NOT NULL CHECK (summary <> ''),
         evidence TEXT,
-        UNIQUE (marathon_id, item)
+        lead_in TEXT,  -- the AI's own lead-in, for topic parts
+        UNIQUE (marathon_id, position)
     ) STRICT;
     """,
 ]

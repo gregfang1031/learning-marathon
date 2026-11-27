@@ -3,6 +3,9 @@
 import json
 import os
 import subprocess
+import sys
+import threading
+import time
 from pathlib import Path
 from typing import Any
 
@@ -35,7 +38,7 @@ REQUEST = AiRequest(
 
 
 class FakeRun:
-    """Stands in for `subprocess.run`: records the call and returns a set result."""
+    """Stands in for `subprocess.Popen`: records the call and plays back a set result."""
 
     def __init__(
         self, stdout: str = "", returncode: int = 0, error: Exception | None = None
@@ -44,14 +47,13 @@ class FakeRun:
         self.returncode = returncode
         self.error = error
         self.called = False
+        self.killed = False
         self.command: list[str] = []
         self.options: dict[str, Any] = {}
         self.folder_was_empty = False
         self.instructions_sent = ""
 
-    def __call__(
-        self, command: list[str], **options: Any
-    ) -> subprocess.CompletedProcess[str]:
+    def __call__(self, command: list[str], **options: Any) -> "FakeRun":
         self.called = True
         self.command = command
         self.options = options
@@ -59,9 +61,21 @@ class FakeRun:
         self.folder_was_empty = os.listdir(options["cwd"]) == []
         instructions_file = Path(command[command.index("--system-prompt-file") + 1])
         self.instructions_sent = instructions_file.read_text(encoding="utf-8")
-        if self.error is not None:
+        if isinstance(self.error, FileNotFoundError):
             raise self.error
-        return subprocess.CompletedProcess(command, self.returncode, self.stdout, "")
+        return self
+
+    def communicate(
+        self, input: str | None = None, timeout: float | None = None
+    ) -> tuple[str, str]:
+        if input is not None:
+            self.options["input"] = input
+        if isinstance(self.error, subprocess.TimeoutExpired) and not self.killed:
+            raise self.error
+        return self.stdout, ""
+
+    def kill(self) -> None:
+        self.killed = True
 
 
 def claude_output(**fields: Any) -> str:
@@ -71,7 +85,7 @@ def claude_output(**fields: Any) -> str:
 @pytest.fixture
 def fake_run(monkeypatch: pytest.MonkeyPatch) -> FakeRun:
     fake = FakeRun(stdout=claude_output(structured_output={"city": "Paris"}))
-    monkeypatch.setattr(claude_code.subprocess, "run", fake)
+    monkeypatch.setattr(claude_code.subprocess, "Popen", fake)
     monkeypatch.setattr(claude_code.shutil, "which", lambda name: FAKE_CLAUDE)
     return fake
 
@@ -184,10 +198,46 @@ def test_program_that_fails_to_start_raises_unavailable(fake_run: FakeRun) -> No
         ClaudeCodeChannel().run(REQUEST)
 
 
-def test_timeout_raises(fake_run: FakeRun) -> None:
+def test_timeout_raises_and_stops_the_process(fake_run: FakeRun) -> None:
     fake_run.error = subprocess.TimeoutExpired("claude", 1)
     with pytest.raises(AiError, match="did not answer"):
         ClaudeCodeChannel().run(REQUEST)
+    assert fake_run.killed
+
+
+def test_a_cancelled_channel_refuses_new_calls(fake_run: FakeRun) -> None:
+    channel = ClaudeCodeChannel()
+    channel.cancel()
+    with pytest.raises(AiError, match="cancelled"):
+        channel.run(REQUEST)
+    assert not fake_run.called
+
+
+def test_cancel_stops_a_running_call(monkeypatch: pytest.MonkeyPatch) -> None:
+    # A real, slow process stands in for Claude Code, so this needs no sign-in.
+    monkeypatch.setattr(claude_code.shutil, "which", lambda name: sys.executable)
+    slow = [sys.executable, "-c", "import time; time.sleep(30)"]
+    monkeypatch.setattr(claude_code, "build_command", lambda *args: slow)
+    channel = ClaudeCodeChannel()
+    errors: list[Exception] = []
+
+    def call() -> None:
+        try:
+            channel.run(REQUEST)
+        except AiError as error:
+            errors.append(error)
+
+    thread = threading.Thread(target=call)
+    started = time.monotonic()
+    thread.start()
+    while channel.process is None and time.monotonic() - started < 5:
+        time.sleep(0.05)
+    channel.cancel()
+    thread.join(timeout=10)
+
+    assert not thread.is_alive()
+    assert time.monotonic() - started < 10  # far less than the 30 s the process wanted
+    assert len(errors) == 1 and "cancelled" in str(errors[0])
 
 
 def test_temporary_folders_are_removed(fake_run: FakeRun) -> None:

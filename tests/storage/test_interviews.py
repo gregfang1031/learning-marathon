@@ -23,10 +23,15 @@ INTERVIEW = SavedInterview(
     turns=[
         SavedTurn("starting_point", "How well do you play now?", "I know the rules"),
         SavedTurn("topic", "Online or over the board?", "Over the board"),
+        SavedTurn("topic", "Which openings do you know?", None),  # skipped
     ],
     findings=[
         SavedFinding("starting_point", "You know the rules.", "I know the rules"),
         SavedFinding("finish_line", "You want to beat your friend.", None),
+        SavedFinding(
+            "topic", "play over the board", "Over the board", "At the board, you"
+        ),
+        SavedFinding("topic", "You want to learn one opening.", None),
     ],
 )
 

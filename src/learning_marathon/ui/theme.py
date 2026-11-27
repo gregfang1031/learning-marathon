@@ -1,4 +1,4 @@
-"""The "Calm focus" look: every color and size the screens use is named here, once.
+"""The app's look: every color and size the screens use is named here, once.
 
 Screens refer to these names (through the style sheet roles below), never to raw color values,
 so changing the look means changing this file only.
@@ -53,7 +53,15 @@ DARK = Palette(
 )
 
 FONT = "Segoe UI"
+QUESTION_FONT = "Georgia"  # a serif for interview questions, so the question stands out
 FONT_SIZE_PT = 10
+QUESTION_FONT_SIZE_PT = 15
+DOT_SIZE = 8
+DOT_SPACING = 6
+ANSWER_HEIGHT = 110
+SCROLL_BAR_WIDTH = 10
+REVIEW_PART_WIDTH = 460  # each part of the review card takes about three quarters of it
+REVIEW_PART_SPACING = 22
 CARD_RADIUS = 12
 FIELD_RADIUS = 8
 CARD_PADDING = 32  # airy: generous space inside cards
@@ -112,13 +120,36 @@ def style_sheet(palette: Palette) -> str:
     QLabel[role="heading"] {{ font-size: {FONT_SIZE_PT + 5}pt; font-weight: 600; }}
     QLabel[role="field"] {{ color: {p.text_muted}; }}
     QLabel[role="error"] {{ color: {p.error}; }}
-    QLineEdit, QPlainTextEdit, QDoubleSpinBox, QDateEdit {{
+    QLabel[role="hint"] {{ color: {p.text_muted}; }}
+    QLabel[role="cheer"] {{ font-weight: 600; }}
+    QLabel[role="lead"] {{
+        font-family: "{QUESTION_FONT}";
+        font-size: {FONT_SIZE_PT + 3}pt;
+    }}
+    QTextEdit[role="summary"] {{ font-size: {FONT_SIZE_PT + 1}pt; font-weight: 600; }}
+    QLabel[role="question"] {{
+        font-family: "{QUESTION_FONT}";
+        font-size: {QUESTION_FONT_SIZE_PT}pt;
+    }}
+    QFrame[role="dot"] {{ background: {p.border}; border-radius: {DOT_SIZE // 2}px; }}
+    QFrame[role="dot"][filled="true"] {{ background: {p.accent}; }}
+    QScrollArea, QScrollArea > QWidget > QWidget {{ background: {p.page}; }}
+    QScrollBar:vertical {{ background: {p.page}; width: {SCROLL_BAR_WIDTH}px; }}
+    QScrollBar::handle:vertical {{
+        background: {p.border};
+        border-radius: {SCROLL_BAR_WIDTH // 2}px;
+        min-height: 40px;
+    }}
+    QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
+    QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
+    QLineEdit, QPlainTextEdit, QTextEdit, QDoubleSpinBox, QDateEdit {{
         background: {p.surface};
         border: 1px solid {p.border};
         border-radius: {FIELD_RADIUS}px;
         padding: 6px 8px;
     }}
-    QLineEdit:focus, QPlainTextEdit:focus, QDoubleSpinBox:focus, QDateEdit:focus {{
+    QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QDoubleSpinBox:focus,
+    QDateEdit:focus {{
         border: 1px solid {p.accent};
     }}
     QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
@@ -161,6 +192,14 @@ def style_sheet(palette: Palette) -> str:
         font-weight: 600;
     }}
     QPushButton[role="primary"]:hover {{ background: {p.accent_hover}; }}
+    QPushButton[role="secondary"] {{
+        background: transparent;
+        color: {p.text};
+        border: 1px solid {p.border};
+        border-radius: {FIELD_RADIUS}px;
+        padding: 8px 18px;
+    }}
+    QPushButton[role="secondary"]:hover {{ border: 1px solid {p.accent}; }}
     QStatusBar {{ background: {p.page}; color: {p.text_muted}; }}
     """
 

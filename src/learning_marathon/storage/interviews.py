@@ -9,7 +9,7 @@ from dataclasses import dataclass
 class SavedTurn:
     item: str
     question: str
-    answer: str
+    answer: str | None  # None when the learner skipped the question
 
 
 @dataclass(frozen=True)
@@ -17,6 +17,7 @@ class SavedFinding:
     item: str
     summary: str
     evidence: str | None  # None when no quote from the learner's own words backs it
+    lead_in: str | None = None  # the AI's own lead-in, for topic parts
 
 
 @dataclass(frozen=True)
@@ -50,11 +51,19 @@ def save_interview(
             ],
         )
         connection.executemany(
-            "INSERT INTO interview_findings (marathon_id, item, summary, evidence)"
-            " VALUES (?, ?, ?, ?)",
+            "INSERT INTO interview_findings"
+            " (marathon_id, position, item, summary, evidence, lead_in)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             [
-                (marathon_id, finding.item, finding.summary, finding.evidence)
-                for finding in interview.findings
+                (
+                    marathon_id,
+                    position,
+                    finding.item,
+                    finding.summary,
+                    finding.evidence,
+                    finding.lead_in,
+                )
+                for position, finding in enumerate(interview.findings, start=1)
             ],
         )
 
@@ -79,8 +88,8 @@ def get_interview(
     findings = [
         SavedFinding(*values)
         for values in connection.execute(
-            "SELECT item, summary, evidence FROM interview_findings"
-            " WHERE marathon_id = ? ORDER BY id",
+            "SELECT item, summary, evidence, lead_in FROM interview_findings"
+            " WHERE marathon_id = ? ORDER BY position",
             (marathon_id,),
         )
     ]

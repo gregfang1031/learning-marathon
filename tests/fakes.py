@@ -17,6 +17,10 @@ class ScriptedChannel:
     def __init__(self, replies: Iterable[BaseModel | AiError]) -> None:
         self.replies = list(replies)
         self.requests: list[AiRequest[Any]] = []
+        self.cancelled = False
+
+    def cancel(self) -> None:
+        self.cancelled = True
 
     def run[ReplyT: BaseModel](self, request: AiRequest[ReplyT]) -> ReplyT:
         self.requests.append(request)

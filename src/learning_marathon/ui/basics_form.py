@@ -31,11 +31,11 @@ def check_basics(topic: str, goal: str, start: date, end: date) -> dict[str, str
     """Return a message for each field that has a problem; an empty dict means all is well."""
     problems: dict[str, str] = {}
     if not topic.strip():
-        problems["topic"] = "Say what you want to learn or do."
+        problems["topic"] = "Add what you want to learn or do to get going!"
     if not goal.strip():
-        problems["goal"] = "Describe your goal."
+        problems["goal"] = "Add your goal, even a rough one!"
     if end < start:
-        problems["end_date"] = "The end date can't be before the start date."
+        problems["end_date"] = "Your finish line can't come before your start!"
     return problems
 
 
@@ -52,10 +52,10 @@ class BasicsForm(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.topic = QLineEdit()
-        self.topic.setPlaceholderText("For example: watercolor painting")
+        self.topic.setPlaceholderText("Watercolor, Spanish, your first app…")
         self.goal = QPlainTextEdit()
         self.goal.setPlaceholderText(
-            "What you want to be able to make or do by the end"
+            "What will you make or do when you cross the finish line?"
         )
         self.goal.setFixedHeight(80)
         self.hours = QDoubleSpinBox()
@@ -68,11 +68,11 @@ class BasicsForm(QWidget):
         self.end_date = make_date_edit(QDate.currentDate().addDays(DEFAULT_LENGTH_DAYS))
         self.media_boxes = [QCheckBox(choice) for choice in MEDIA_CHOICES]
         self.other_media = QLineEdit()
-        self.other_media.setPlaceholderText("Other (optional)")
+        self.other_media.setPlaceholderText("Something else?")
         self.errors = {
             name: make_error_label() for name in ("topic", "goal", "end_date")
         }
-        self.start_button = QPushButton("Start interview")
+        self.start_button = QPushButton("Next")
         self.start_button.setProperty("role", "primary")
         self.start_button.clicked.connect(self.submit)
 
@@ -86,15 +86,15 @@ class BasicsForm(QWidget):
         form.setHorizontalSpacing(theme.FIELD_SPACING)
         form.addRow(field_label("What do you want to learn or do?"), self.topic)
         form.addRow("", self.errors["topic"])
-        form.addRow(field_label("Your goal"), self.goal)
+        form.addRow(field_label("What's your goal?"), self.goal)
         form.addRow("", self.errors["goal"])
-        form.addRow(field_label("Hours per week"), self.hours)
-        form.addRow(field_label("Start date"), self.start_date)
-        form.addRow(field_label("End date"), self.end_date)
+        form.addRow(field_label("How many hours a week?"), self.hours)
+        form.addRow(field_label("When do you start?"), self.start_date)
+        form.addRow(field_label("When's your finish line?"), self.end_date)
         form.addRow("", self.errors["end_date"])
-        form.addRow(field_label("Preferred media (optional)"), media)
+        form.addRow(field_label("Any favorite formats? (optional)"), media)
 
-        heading = QLabel("Start a new marathon")
+        heading = QLabel("Let's start your marathon!")
         heading.setProperty("role", "heading")
         button_row = QHBoxLayout()
         button_row.addStretch()
