@@ -24,3 +24,10 @@ dev = [
     "pytest-qt>=4.5.0",
     "ruff>=0.17.6",
 ]
+
+[tool.pytest.ini_options]
+# Lets tests import shared helpers such as `fakes` from the tests folder.
+pythonpath = ["tests"]
+
+[tool.pyright]
+extraPaths = ["tests"]

@@ -4,37 +4,13 @@ They cost nothing on a Claude subscription, and they skip when Claude Code is mi
 signed in, as in CI.
 """
 
-import json
-import subprocess
-
-import pytest
 from pydantic import BaseModel
+from real_ai import requires_claude_code
 
-from learning_marathon.ai.channel import AiRequest, ChannelUnavailableError
-from learning_marathon.ai.claude_code import ClaudeCodeChannel, find_claude
+from learning_marathon.ai.channel import AiRequest
+from learning_marathon.ai.claude_code import ClaudeCodeChannel
 
-
-def claude_code_signed_in() -> bool:
-    try:
-        executable = find_claude()
-        status = subprocess.run(
-            [executable, "auth", "status", "--json"],
-            capture_output=True,
-            check=False,
-            text=True,
-            encoding="utf-8",
-            timeout=60,
-        )
-        return json.loads(status.stdout).get("loggedIn") is True
-    except (ChannelUnavailableError, subprocess.SubprocessError, json.JSONDecodeError):
-        return False
-    except AttributeError:  # the status output was JSON, but not an object
-        return False
-
-
-pytestmark = pytest.mark.skipif(
-    not claude_code_signed_in(), reason="Claude Code is not installed or not signed in"
-)
+pytestmark = requires_claude_code
 
 
 class Capital(BaseModel):
