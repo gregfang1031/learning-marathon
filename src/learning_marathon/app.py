@@ -2,11 +2,12 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QCoreApplication, QStandardPaths
-from PySide6.QtWidgets import QApplication, QMainWindow
+from PySide6.QtWidgets import QApplication
 
 from learning_marathon.storage.database import open_database
+from learning_marathon.ui.main_window import APP_NAME, MainWindow
+from learning_marathon.ui.theme import apply_theme
 
-APP_NAME = "Learning Marathon"
 DATABASE_FILE_NAME = "learning-marathon.db"
 
 
@@ -24,18 +25,12 @@ def database_path() -> Path:
     return folder / DATABASE_FILE_NAME
 
 
-def create_main_window() -> QMainWindow:
-    window = QMainWindow()
-    window.setWindowTitle(APP_NAME)
-    window.resize(1000, 700)
-    return window
-
-
 def main() -> None:
     app = QApplication(sys.argv)
     set_app_names()
+    apply_theme(app)
     connection = open_database(database_path())
-    window = create_main_window()
+    window = MainWindow(connection)
     window.show()
     exit_code = app.exec()
     connection.close()
