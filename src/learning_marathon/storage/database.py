@@ -42,6 +42,41 @@ MIGRATIONS: list[str] = [
         UNIQUE (marathon_id, position)
     ) STRICT;
     """,
+    # 3: the plan. Its overview, the outline of every module, and the tracks and sources of
+    # the modules written in full so far. Weeks aren't stored: the app works them out.
+    """
+    ALTER TABLE marathons ADD COLUMN plan_overview TEXT;
+    CREATE TABLE plan_modules (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        title TEXT NOT NULL CHECK (title <> ''),
+        focus TEXT NOT NULL,
+        builds_on TEXT NOT NULL,
+        outcome TEXT NOT NULL,
+        minutes INTEGER NOT NULL CHECK (minutes > 0),
+        UNIQUE (marathon_id, position)
+    ) STRICT;
+    CREATE TABLE plan_tracks (
+        id INTEGER PRIMARY KEY,
+        module_id INTEGER NOT NULL REFERENCES plan_modules (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        title TEXT NOT NULL CHECK (title <> ''),
+        instructions TEXT NOT NULL,
+        minutes INTEGER NOT NULL CHECK (minutes > 0),
+        UNIQUE (module_id, position)
+    ) STRICT;
+    CREATE TABLE track_sources (
+        id INTEGER PRIMARY KEY,
+        track_id INTEGER NOT NULL REFERENCES plan_tracks (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        title TEXT NOT NULL,
+        url TEXT NOT NULL CHECK (url LIKE 'http://%' OR url LIKE 'https://%'),
+        kind TEXT NOT NULL,
+        why TEXT NOT NULL,
+        UNIQUE (track_id, position)
+    ) STRICT;
+    """,
 ]
 
 
