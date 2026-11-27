@@ -16,7 +16,7 @@ REQUEST = AiRequest("Answer.", "Capital of France?", Capital)
 class Broken:
     """A channel with a bug in it."""
 
-    def run(self, request: AiRequest[Capital]) -> Capital:
+    def run(self, request: AiRequest[Capital], on_progress: object = None) -> Capital:
         raise KeyError("oops")
 
     def cancel(self) -> None:

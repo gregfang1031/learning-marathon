@@ -6,6 +6,8 @@ from typing import Protocol
 
 from pydantic import BaseModel
 
+from learning_marathon.ai.progress import ProgressCallback, ignore_progress
+
 
 class Tier(Enum):
     """How capable a model a task needs; each channel maps a tier to one of its models."""
@@ -25,11 +27,19 @@ class AiRequest[ReplyT: BaseModel]:
     task: str
     reply_type: type[ReplyT]
     tier: Tier = Tier.STANDARD
+    web_search: bool = False  # allow web search, and nothing else
 
 
 class Channel(Protocol):
-    def run[ReplyT: BaseModel](self, request: AiRequest[ReplyT]) -> ReplyT:
-        """Send the request to a model and return its reply, checked against `reply_type`."""
+    def run[ReplyT: BaseModel](
+        self,
+        request: AiRequest[ReplyT],
+        on_progress: ProgressCallback = ignore_progress,
+    ) -> ReplyT:
+        """Send the request to a model and return its reply, checked against `reply_type`.
+
+        `on_progress` hears what the call does while it runs, on the thread that runs it.
+        """
         ...
 
     def cancel(self) -> None:

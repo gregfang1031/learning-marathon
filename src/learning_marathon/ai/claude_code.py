@@ -1,4 +1,9 @@
-"""The headless Claude Code channel: runs `claude -p` under the user's own sign-in."""
+"""The headless Claude Code channel: runs `claude -p` under the user's own sign-in.
+
+Claude Code streams its work as one JSON event per line. The channel reads the lines as they
+come, passes what they say to `on_progress` (see `progress_from_event`, this channel's adapter),
+and takes the reply from the final `result` event.
+"""
 
 import json
 import os
@@ -7,6 +12,7 @@ import subprocess
 import tempfile
 import threading
 from pathlib import Path
+from typing import Any
 
 from pydantic import BaseModel, ValidationError
 
@@ -17,6 +23,7 @@ from learning_marathon.ai.channel import (
     ChannelUnavailableError,
     Tier,
 )
+from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
 
 MODELS = {Tier.STANDARD: "sonnet", Tier.STRONG: "opus"}
 TIMEOUT_SECONDS = 600
@@ -32,6 +39,7 @@ OTHER_BILLING_VARIABLES = (
     "CLAUDE_CODE_USE_VERTEX",
     "CLAUDE_CODE_USE_FOUNDRY",
 )
+WEB_SEARCH_TOOL = "WebSearch"
 
 
 class ClaudeCodeChannel:
@@ -48,7 +56,11 @@ class ClaudeCodeChannel:
             if self.process is not None:
                 self.process.kill()
 
-    def run[ReplyT: BaseModel](self, request: AiRequest[ReplyT]) -> ReplyT:
+    def run[ReplyT: BaseModel](
+        self,
+        request: AiRequest[ReplyT],
+        on_progress: ProgressCallback = ignore_progress,
+    ) -> ReplyT:
         executable = find_claude()
         # The run works in an empty folder, so it has no files nearby. The instructions
         # go in a file in a second folder, which keeps the command line short.
@@ -61,12 +73,25 @@ class ClaudeCodeChannel:
             command = build_command(executable, request, instructions_file)
             if len(subprocess.list2cmdline(command)) > MAX_COMMAND_LENGTH:
                 raise AiError("The request is too long to send to Claude Code.")
-            completed = self.run_process(command, request.task, empty_folder)
-        return parse_reply(completed, request.reply_type)
+
+            result: dict[str, Any] = {}
+
+            def read(line: str) -> None:
+                event = parse_event(line)
+                if event is None:
+                    return
+                if event.get("type") == "result":
+                    result.update(event)
+                for progress in progress_from_event(event):
+                    on_progress(progress)
+
+            completed = self.run_process(command, request.task, empty_folder, read)
+        return parse_reply(result, completed, request.reply_type)
 
     def run_process(
-        self, command: list[str], task: str, folder: str
+        self, command: list[str], task: str, folder: str, read: Any
     ) -> subprocess.CompletedProcess[str]:
+        """Run Claude Code, passing each line of its output to `read` as it arrives."""
         with self.lock:
             if self.cancelled:
                 raise AiError("The call was cancelled.")
@@ -78,6 +103,9 @@ class ClaudeCodeChannel:
                     stderr=subprocess.PIPE,
                     text=True,
                     encoding="utf-8",
+                    # A broken character, say from a run killed mid-line, must not hide
+                    # the real outcome behind a decoding error.
+                    errors="replace",
                     cwd=folder,
                     env=child_environment(),
                 )
@@ -86,20 +114,70 @@ class ClaudeCodeChannel:
                     f"Claude Code could not start: {error}"
                 ) from error
             self.process = process
-        try:
-            stdout, stderr = process.communicate(task, timeout=TIMEOUT_SECONDS)
-        except subprocess.TimeoutExpired as error:
+        timed_out = threading.Event()
+
+        def time_out() -> None:
+            timed_out.set()
             process.kill()
-            process.communicate()
-            raise AiError(
-                f"Claude Code did not answer within {TIMEOUT_SECONDS} seconds."
-            ) from error
+
+        timer = threading.Timer(TIMEOUT_SECONDS, time_out)
+        # The task is written and the errors are read on their own threads, so a full
+        # pipe on either side can't stall the run.
+        problems: list[str] = []
+        errors: list[str] = []
+        helpers = [
+            threading.Thread(target=write_task, args=(process, task, problems)),
+            threading.Thread(target=read_errors, args=(process, errors)),
+        ]
+        lines: list[str] = []
+        timer.start()
+        for helper in helpers:
+            helper.daemon = True
+            helper.start()
+        try:
+            assert process.stdout is not None
+            for line in process.stdout:
+                lines.append(line)
+                read(line)
+            process.wait()
+        except BaseException:
+            # Whatever went wrong while reading, Claude Code must not keep running alone.
+            process.kill()
+            process.wait()
+            raise
         finally:
+            timer.cancel()
+            for helper in helpers:
+                helper.join(timeout=5)
             with self.lock:
                 self.process = None
+        if timed_out.is_set():
+            raise AiError(
+                f"Claude Code did not answer within {TIMEOUT_SECONDS} seconds."
+            )
         if self.cancelled:
             raise AiError("The call was cancelled.")
-        return subprocess.CompletedProcess(command, process.returncode, stdout, stderr)
+        return subprocess.CompletedProcess(
+            command, process.returncode, "".join(lines), "\n".join(errors + problems)
+        )
+
+
+def write_task(process: subprocess.Popen[str], task: str, problems: list[str]) -> None:
+    assert process.stdin is not None
+    try:
+        process.stdin.write(task)
+        process.stdin.close()
+    except OSError as error:
+        # The process ended before it read the task; keep why for the error message.
+        problems.append(f"The task could not be sent: {error}")
+
+
+def read_errors(process: subprocess.Popen[str], errors: list[str]) -> None:
+    assert process.stderr is not None
+    try:
+        errors.append(process.stderr.read())
+    except (OSError, ValueError) as error:
+        errors.append(f"Its error output could not be read: {error}")
 
 
 def find_claude() -> str:
@@ -121,20 +199,27 @@ def build_command[ReplyT: BaseModel](
     executable: str, request: AiRequest[ReplyT], instructions_file: Path
 ) -> list[str]:
     schema = json.dumps(request.reply_type.model_json_schema())
+    if request.web_search:
+        # Web search only. It must be allowed as well as offered, or Claude Code asks for
+        # permission, which nobody can give in a headless run, and the search is refused.
+        tools = ["--tools", WEB_SEARCH_TOOL, "--allowedTools", WEB_SEARCH_TOOL]
+    else:
+        # No tools at all: the run can't read files, run commands or browse.
+        tools = ["--tools", ""]
     return [
         executable,
         "--print",
+        # One JSON event per line while it works, so progress can be shown live.
         "--output-format",
-        "json",
+        "stream-json",
+        "--verbose",
         "--json-schema",
         schema,
         "--model",
         MODELS[request.tier],
         "--system-prompt-file",
         str(instructions_file),
-        # No tools at all: the run can't read files, run commands or browse.
-        "--tools",
-        "",
+        *tools,
         # Ignore the user's own CLAUDE.md, plugins, hooks and MCP servers, so every
         # computer gets the same behavior.
         "--safe-mode",
@@ -150,23 +235,84 @@ def child_environment() -> dict[str, str]:
     return env
 
 
-def parse_reply[ReplyT: BaseModel](
-    completed: subprocess.CompletedProcess[str], reply_type: type[ReplyT]
-) -> ReplyT:
+def parse_event(line: str) -> dict[str, Any] | None:
     try:
-        output = json.loads(completed.stdout)
-    except json.JSONDecodeError as error:
-        detail = completed.stderr.strip() or completed.stdout.strip()
-        raise AiError(f"Claude Code failed: {detail}") from error
-    if not isinstance(output, dict):
-        raise AiError(f"Claude Code returned unexpected output: {completed.stdout!r}")
-    if completed.returncode != 0 or output.get("is_error"):
-        raise AiError(f"Claude Code failed: {output.get('result')}")
-    if "structured_output" not in output:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return event if isinstance(event, dict) else None
+
+
+def progress_from_event(event: dict[str, Any]) -> list[Progress]:
+    """This channel's adapter: what one Claude Code event says about the work, as Progress."""
+    found: list[Progress] = []
+    message = event.get("message")
+    content = message.get("content", []) if isinstance(message, dict) else []
+    if event.get("type") == "assistant":
+        for block in content if isinstance(content, list) else []:
+            if (
+                isinstance(block, dict)
+                and block.get("type") == "tool_use"
+                and block.get("name") == WEB_SEARCH_TOOL
+            ):
+                tool_input = block.get("input")
+                query = (
+                    tool_input.get("query") if isinstance(tool_input, dict) else None
+                )
+                if isinstance(query, str) and query.strip():
+                    found.append(Progress("search", query.strip()))
+    if event.get("type") == "user":
+        tool_result = event.get("tool_use_result")
+        results = (
+            tool_result.get("results", []) if isinstance(tool_result, dict) else []
+        )
+        for result in results if isinstance(results, list) else []:
+            links = result.get("content", []) if isinstance(result, dict) else []
+            for link in links if isinstance(links, list) else []:
+                if isinstance(link, dict) and isinstance(link.get("url"), str):
+                    found.append(
+                        Progress("found", link["url"], str(link.get("title", "")))
+                    )
+    return found
+
+
+def parse_reply[ReplyT: BaseModel](
+    result: dict[str, Any],
+    completed: subprocess.CompletedProcess[str],
+    reply_type: type[ReplyT],
+) -> ReplyT:
+    if not result:
+        raise AiError(f"Claude Code gave no result: {describe_failure(completed)}")
+    if result.get("subtype") == "error_max_structured_output_retries":
+        # Claude Code itself tried and failed to fit the reply to the shape.
+        raise BadReplyError("Claude Code's answer didn't fit the expected shape.")
+    if completed.returncode != 0 or result.get("is_error"):
+        reason = ""
+        if result.get("is_error"):
+            errors = result.get("errors")
+            if isinstance(errors, list) and errors:
+                reason = "; ".join(str(error) for error in errors)
+            elif isinstance(result.get("result"), str):
+                reason = result["result"]
+        raise AiError(f"Claude Code failed: {reason or describe_failure(completed)}")
+    if "structured_output" not in result:
         raise BadReplyError("Claude Code's answer had no structured output.")
     try:
-        return reply_type.model_validate(output["structured_output"])
+        return reply_type.model_validate(result["structured_output"])
     except ValidationError as error:
         raise BadReplyError(
             f"The answer didn't match the expected shape: {error}"
         ) from error
+
+
+def describe_failure(completed: subprocess.CompletedProcess[str]) -> str:
+    """What Claude Code said about a failure, for an error message."""
+    said = completed.stderr.strip() or next(
+        (
+            line.strip()
+            for line in reversed(completed.stdout.splitlines())
+            if line.strip() and parse_event(line) is None
+        ),
+        "",
+    )
+    return f"{said[-500:] or 'no output'} (exit code {completed.returncode})"
