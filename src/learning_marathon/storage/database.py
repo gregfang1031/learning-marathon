@@ -1,0 +1,66 @@
+"""Opening the SQLite database and upgrading its schema."""
+
+import sqlite3
+from pathlib import Path
+
+# Each entry upgrades the schema by one version: MIGRATIONS[0] takes an empty
+# database to version 1, MIGRATIONS[1] takes version 1 to version 2, and so on.
+# A migration that has shipped is never edited; a change gets a new migration.
+MIGRATIONS: list[str] = [
+    """
+    CREATE TABLE marathons (
+        id INTEGER PRIMARY KEY,
+        topic TEXT NOT NULL CHECK (topic <> ''),
+        goal TEXT NOT NULL CHECK (goal <> ''),
+        hours_per_week REAL NOT NULL CHECK (hours_per_week > 0),
+        start_date TEXT NOT NULL CHECK (date(start_date) IS start_date),
+        end_date TEXT NOT NULL CHECK (date(end_date) IS end_date AND end_date >= start_date),
+        preferred_media TEXT,
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    """,
+]
+
+
+class NewerDatabaseError(Exception):
+    """The database was upgraded by a newer version of the app than this one."""
+
+
+def open_database(path: Path | str) -> sqlite3.Connection:
+    """Open the database at `path`, creating it if needed, and upgrade its schema.
+
+    Pass ":memory:" for a database that lives only in memory, as tests do.
+    """
+    connection = sqlite3.connect(path, autocommit=True)
+    # SQLite checks foreign keys only when asked, once per connection, and only
+    # outside a transaction, so this runs before transactions are switched on.
+    connection.execute("PRAGMA foreign_keys = ON")
+    # From here on every change happens inside a transaction: `with connection:`
+    # commits it if the block succeeds and rolls it back if the block fails.
+    connection.autocommit = False
+    try:
+        migrate(connection)
+    except Exception:
+        connection.close()
+        raise
+    return connection
+
+
+def schema_version(connection: sqlite3.Connection) -> int:
+    return connection.execute("PRAGMA user_version").fetchone()[0]
+
+
+def migrate(connection: sqlite3.Connection) -> None:
+    """Run every migration the database has not had yet, each in its own transaction."""
+    version = schema_version(connection)
+    if version > len(MIGRATIONS):
+        raise NewerDatabaseError(
+            f"The database is at schema version {version}, but this version of the app "
+            f"only knows up to {len(MIGRATIONS)}."
+        )
+    for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+        with connection:
+            connection.executescript(script)
+            # The version is saved in the same transaction as the migration, so a
+            # failed migration leaves both the data and the version as they were.
+            connection.execute(f"PRAGMA user_version = {number}")
