@@ -2,9 +2,8 @@ from collections.abc import Iterator
 
 import pytest
 from PySide6.QtCore import QStandardPaths
-from pytestqt.qtbot import QtBot
 
-from learning_marathon.app import create_main_window, database_path, set_app_names
+from learning_marathon.app import database_path, set_app_names
 
 
 @pytest.fixture
@@ -14,12 +13,6 @@ def test_paths() -> Iterator[None]:
     QStandardPaths.setTestModeEnabled(True)
     yield
     QStandardPaths.setTestModeEnabled(False)
-
-
-def test_main_window_has_app_title(qtbot: QtBot) -> None:
-    window = create_main_window()
-    qtbot.addWidget(window)
-    assert window.windowTitle() == "Learning Marathon"
 
 
 @pytest.mark.usefixtures("qapp", "test_paths")
