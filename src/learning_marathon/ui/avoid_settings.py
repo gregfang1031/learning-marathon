@@ -1,5 +1,5 @@
-"""The sites to leave out of links, in the Settings tab: one list for every marathon, kept as
-an app setting, and one for the marathon in view, kept in its database.
+"""The sites to leave out of links: one list for every marathon, in Global settings and kept as
+an app setting, and one for each marathon, in its own Settings and kept in its database.
 
 Typing an address adds it at once. Typing a name looks the site up with a web search, which is
 an AI task, so it waits for any other; the addresses found show as suggestions to add or
@@ -94,11 +94,13 @@ class MarathonSites:
 class SiteList(QWidget):
     """One list of sites to leave out, with a field to add an address or look up a name."""
 
-    def __init__(self, title: str, channel: Channel, tasks: AiTasks) -> None:
+    def __init__(self, channel: Channel, tasks: AiTasks) -> None:
         super().__init__()
         self.channel = channel
         self.tasks = tasks
         self.store: SiteStore | None = None
+        # The marathon whose screen this list is shown in, for its lookups; None in Global
+        # settings, which can be opened from Home.
         self.marathon_id: int | None = None
         # Per list: the addresses a lookup found, and a note on the last lookup or error.
         self.suggested: dict[object, list[str]] = {}
@@ -121,7 +123,6 @@ class SiteList(QWidget):
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(theme.SPACE_S)
-        column.addWidget(make_label("track_title", title))
         column.addLayout(self.rows)
         entry = QHBoxLayout()
         entry.addWidget(self.field, stretch=1)
@@ -130,8 +131,8 @@ class SiteList(QWidget):
         column.addWidget(self.note)
         column.addWidget(self.activity_hint)
 
-    def show_store(self, store: SiteStore, marathon_id: int) -> None:
-        """Show this list, inside the marathon whose Settings are open."""
+    def show_store(self, store: SiteStore, marathon_id: int | None = None) -> None:
+        """Show this list; in a marathon's Settings, give that marathon."""
         self.store = store
         self.marathon_id = marathon_id
         self.redraw()
@@ -209,7 +210,7 @@ class SiteList(QWidget):
 
     def submit(self) -> None:
         text = self.field.text().strip()
-        if not text or self.store is None or self.marathon_id is None:
+        if not text or self.store is None:
             return
         if (site := site_of(text)) is not None:
             self.field.clear()
@@ -219,7 +220,7 @@ class SiteList(QWidget):
         self.look_up(text)
 
     def look_up(self, name: str) -> None:
-        assert self.store is not None and self.marathon_id is not None
+        assert self.store is not None
         store, marathon_id = self.store, self.marathon_id
         if self.tasks.busy:
             self.notes[store.key] = ("error", self.tasks.wait_note())
@@ -271,36 +272,13 @@ class SiteList(QWidget):
             self.redraw()
 
 
-class AvoidedSites(QWidget):
-    """Both lists: every marathon's, and the open marathon's own."""
-
-    def __init__(
-        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
-    ) -> None:
-        super().__init__()
-        self.connection = connection
-        self.every = SiteList("Every marathon", channel, tasks)
-        self.this = SiteList("This marathon", channel, tasks)
-        column = QVBoxLayout(self)
-        column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(theme.SPACE_M)
-        column.addWidget(make_label("label", "SITES TO LEAVE OUT"))
-        column.addWidget(
-            make_label(
-                "hint",
-                "Links from these sites, and from their subdomains, are left out of every "
-                "module written from now on. Type a site's address, or its name to look it "
-                "up.",
-            )
-        )
-        column.addWidget(self.every)
-        column.addWidget(self.this)
-
-    def show_marathon(self, marathon_id: int | None) -> None:
-        """A marathon that isn't saved yet has no list of its own, and no lookups."""
-        self.setVisible(marathon_id is not None)
-        if marathon_id is not None:
-            self.every.show_store(AppSites(), marathon_id)
-            self.this.show_store(
-                MarathonSites(self.connection, marathon_id), marathon_id
-            )
+def sites_section(site_list: SiteList, hint: str) -> QWidget:
+    """A list of sites to leave out under its label and a line on where it applies."""
+    section = QWidget()
+    column = QVBoxLayout(section)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.setSpacing(theme.SPACE_M)
+    column.addWidget(make_label("label", "SITES TO LEAVE OUT"))
+    column.addWidget(make_label("hint", hint))
+    column.addWidget(site_list)
+    return section

@@ -25,7 +25,6 @@ from PySide6.QtWidgets import (
     QPlainTextEdit,
     QProgressBar,
     QPushButton,
-    QScrollArea,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -66,6 +65,7 @@ from learning_marathon.ui.activity import (
     module_based_on,
 )
 from learning_marathon.ui.avoid_settings import avoided_sites
+from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
@@ -155,27 +155,15 @@ class PlanPage(QWidget):
         card_layout(detail_card).addLayout(self.detail)
 
         cards = QWidget()
-        cards.setMaximumWidth(theme.WIDE_PAGE_MAX_WIDTH)
         row = QHBoxLayout(cards)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(theme.PAGE_MARGIN // 2)
         row.addWidget(list_card, alignment=Qt.AlignmentFlag.AlignTop)
         row.addWidget(detail_card, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
-        # A long plan or module is taller than the window, so the page scrolls.
-        centered = QWidget()
-        around = QHBoxLayout(centered)
-        around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
-        around.addStretch()
-        around.addWidget(cards, stretch=1)
-        around.addStretch()
-        self.scroll_area = QScrollArea()
-        self.scroll_area.setWidgetResizable(True)
-        self.scroll_area.setFrameShape(QFrame.Shape.NoFrame)
-        self.scroll_area.setWidget(centered)
-        page = QVBoxLayout(self)
-        page.setContentsMargins(0, 0, 0, 0)
-        page.addWidget(self.scroll_area)
+        # The marathon's tabs stay at the top; the overview and the module scroll below.
+        self.tabs = MarathonTabs("plan")
+        self.scroll_area = marathon_layout(self, self.tabs, cards)
 
     def show_plan(
         self, marathon_id: int, title: str, basics: MarathonBasics, plan: SavedPlan
@@ -659,20 +647,26 @@ class TrackField(QFrame):
         self.skip_button = QPushButton()
         self.skip_button.setProperty("role", "secondary")
         self.skip_button.clicked.connect(self.skip_clicked)
+        # The title gets the whole line beside the tick and Skip; its facts go on the
+        # line below, so a narrow window never squeezes the title into a column.
         heading = QHBoxLayout()
         heading.setSpacing(theme.SPACE_M)
         heading.addWidget(self.tick)
         heading.addWidget(make_label("track_title", track.title), stretch=1)
+        heading.addWidget(self.skip_button, alignment=Qt.AlignmentFlag.AlignTop)
+        column.addLayout(heading)
         links = sum(1 for s in track.sources if normalize_link(s.url) is not None)
         facts = [make_chip("clock", f"{track.minutes} min")]
         if links:
             facts.append(
                 make_chip("link", f"{links} {'link' if links == 1 else 'links'}")
             )
-        for chip in facts:
-            heading.addWidget(chip)
-        heading.addWidget(self.skip_button)
-        column.addLayout(heading)
+        under_title = QHBoxLayout()
+        under_title.setContentsMargins(
+            self.tick.sizeHint().width() + theme.SPACE_M, 0, 0, 0
+        )
+        under_title.addLayout(chip_row(facts))
+        column.addLayout(under_title)
 
         steps = "\n".join(
             f"{number}. {step}" for number, step in enumerate(track.steps, start=1)

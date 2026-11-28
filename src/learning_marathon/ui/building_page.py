@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QPushButton,
-    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
@@ -36,6 +35,7 @@ from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
 from learning_marathon.ui.activity import Activity, count_answers, module_based_on
 from learning_marathon.ui.avoid_settings import avoided_sites
+from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
@@ -122,27 +122,15 @@ class BuildingPage(QWidget):
         inside.addStretch()
 
         cards = QWidget()
-        cards.setMaximumWidth(theme.WIDE_PAGE_MAX_WIDTH)
         row = QHBoxLayout(cards)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(theme.PAGE_MARGIN // 2)
         row.addWidget(progress_card, stretch=2, alignment=Qt.AlignmentFlag.AlignTop)
         row.addWidget(outline_card, stretch=3, alignment=Qt.AlignmentFlag.AlignTop)
 
-        # The searches and the outline can be taller than the window, so the page scrolls.
-        centered = QWidget()
-        around = QHBoxLayout(centered)
-        around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
-        around.addStretch()
-        around.addWidget(cards, stretch=1)
-        around.addStretch()
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidget(centered)
-        page = QVBoxLayout(self)
-        page.setContentsMargins(0, 0, 0, 0)
-        page.addWidget(scroll)
+        # The marathon's tabs stay at the top; the searches and the outline scroll below.
+        self.tabs = MarathonTabs("plan")
+        marathon_layout(self, self.tabs, cards)
 
     def start(
         self, marathon_id: int, basics: MarathonBasics, interview: SavedInterview

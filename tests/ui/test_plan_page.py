@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 from examples import BASICS
 from fakes import ScriptedChannel, WithProgress
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
@@ -638,3 +639,23 @@ def test_the_ai_s_notes_show_in_ai_activity_not_among_the_searches(
     writer.show_progress(Progress("ready", "Claude Code (claude-sonnet-5-5)"))
     writer.show_progress(Progress("note", "Looking for washes."))
     assert writer.searches == []
+
+
+def test_a_tracks_title_keeps_its_line_in_a_narrow_window(qtbot: QtBot) -> None:
+    track = SavedTrack("Install Krita and find your way around", "K", ["S"], 30, [])
+    field = TrackField(track, opened=False)
+    qtbot.addWidget(field)
+    field.setAttribute(Qt.WidgetAttribute.WA_DontShowOnScreen)
+    field.resize(460, 300)
+    field.show()
+    title = next(
+        label
+        for label in field.findChildren(QLabel)
+        if label.text() == "Install Krita and find your way around"
+    )
+    minutes = next(
+        label for label in field.findChildren(QLabel) if label.text() == "30 min"
+    )
+    # The minutes go under the title, so the title isn't squeezed into a narrow column.
+    assert minutes.mapTo(field, minutes.rect().topLeft()).y() > title.y()
+    assert title.width() > field.width() // 2

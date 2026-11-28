@@ -243,23 +243,42 @@ def test_a_plan_that_fails_to_open_does_not_strand_the_learner(
     assert not building.see_plan_button.isHidden()  # the way to try again
 
 
-def test_the_settings_tab_opens_settings_and_plan_returns(
+def test_a_marathons_settings_open_from_its_tabs_and_plan_returns(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
-    window = make_window(qtbot, connection, ScriptedChannel([]))
-    window.home_page.new_button.click()
-    bar = window.top_bar
-    assert bar.plan_button.isChecked()
+    planned = add_chess(connection)
+    save_plan_for(connection, planned)
+    window = open_home(qtbot, connection, ScriptedChannel([]))
+    card(window, planned).clicked.emit(planned)
+    tabs = window.plan_page.tabs
+    assert tabs.plan_button.isChecked()
 
-    bar.settings_button.click()
-    assert window.pages.currentWidget() is window.settings_page
-    assert bar.settings_button.isChecked() and not bar.plan_button.isChecked()
-    # A marathon not saved yet has no sites of its own to leave out.
-    assert window.settings_page.avoided.isHidden()
+    tabs.settings_button.click()
+    settings = window.marathon_settings_page
+    assert window.pages.currentWidget() is settings
+    assert settings.tabs.settings_button.isChecked()
+    assert settings.marathon_id == planned
+    # The plan card names the marathon; Settings says whose settings they are.
+    assert settings.only_for.text() == "Only for Chess to beat a friend."
 
-    bar.plan_button.click()
-    assert window.pages.currentWidget() is window.basics_form
-    assert bar.plan_button.isChecked()
+    settings.tabs.plan_button.click()
+    assert window.pages.currentWidget() is window.plan_page
+
+
+def test_the_marathons_tabs_come_with_the_build(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = ScriptedChannel([*CHESS_REPLIES, CHESS_OUTLINE, CHESS_MODULE])
+    window = run_to_review(qtbot, connection, channel)
+    # The form, the interview and the review have no marathon tabs.
+    for page in (window.basics_form, window.interview_page, window.review_page):
+        assert not hasattr(page, "tabs")
+
+    window.review_page.save_button.click()  # the build starts
+    assert window.pages.currentWidget() is window.building_page
+    assert not window.building_page.tabs.isHidden()
+    window.building_page.tabs.settings_button.click()
+    assert window.pages.currentWidget() is window.marathon_settings_page
 
 
 def test_a_step_that_finishes_while_settings_are_open_waits_for_plan(
@@ -269,30 +288,49 @@ def test_a_step_that_finishes_while_settings_are_open_waits_for_plan(
     save_plan_for(connection, planned)
     window = open_home(qtbot, connection, ScriptedChannel([]))
     card(window, planned).clicked.emit(planned)
-    window.top_bar.settings_button.click()
+    window.plan_page.tabs.settings_button.click()
 
     window.show_page(window.review_page, planned)  # as when a step finishes
 
-    assert window.pages.currentWidget() is window.settings_page
-    window.top_bar.plan_button.click()
+    assert window.pages.currentWidget() is window.marathon_settings_page
+    window.marathon_settings_page.tabs.plan_button.click()
     assert window.pages.currentWidget() is window.review_page
 
 
-def test_home_has_no_tabs_and_the_home_button_returns_to_it(
+def test_home_has_only_the_global_tabs_and_the_home_button_returns_to_it(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
     window = make_window(qtbot, connection, ScriptedChannel([]))
     window.show()
     bar = window.top_bar
-    assert not bar.plan_button.isVisible() and not bar.settings_button.isVisible()
+    assert bar.activity_button.isVisible() and bar.settings_button.isVisible()
     assert window.home_page.empty.isVisible()  # nothing yet: the empty state shows
 
     window.home_page.new_button.click()
     assert window.pages.currentWidget() is window.basics_form
-    assert bar.plan_button.isVisible()
 
     bar.home_button.click()
     assert window.pages.currentWidget() is window.home_page
+
+
+def test_global_settings_open_from_home_and_from_inside_a_marathon(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    planned = add_chess(connection)
+    save_plan_for(connection, planned)
+    window = open_home(qtbot, connection, ScriptedChannel([]))
+    bar = window.top_bar
+    bar.settings_button.click()
+    assert window.pages.currentWidget() is window.global_settings_page
+    assert bar.settings_button.isChecked()
+
+    window.go_home()
+    card(window, planned).clicked.emit(planned)
+    bar.settings_button.click()
+    assert window.pages.currentWidget() is window.global_settings_page
+    bar.settings_button.click()  # clicked again, it goes back to the plan
+    assert window.pages.currentWidget() is window.plan_page
+    assert not bar.settings_button.isChecked()
 
 
 def save_plan_for(connection: sqlite3.Connection, marathon_id: int) -> None:
@@ -432,7 +470,7 @@ def test_a_build_left_running_lands_in_its_own_marathon(
     assert "“Chess, interviewed” is still being written" in labels_in(write_row)
 
     channel.release()
-    qtbot.waitUntil(lambda: window.tasks.marathon_id is None)
+    qtbot.waitUntil(lambda: not window.tasks.busy)
 
     assert window.pages.currentWidget() is window.plan_page  # not pulled away
     assert window.plan_page.marathon_id == planned
@@ -472,7 +510,7 @@ def test_another_marathons_ai_step_waits_and_home_catches_up(
 
     window.top_bar.home_button.click()
     channel.release()
-    qtbot.waitUntil(lambda: window.tasks.marathon_id is None)
+    qtbot.waitUntil(lambda: not window.tasks.busy)
     assert (
         card(window, building).card.stage == "plan"
     )  # the cards refreshed by themselves
@@ -499,7 +537,7 @@ def test_an_interview_reply_waits_for_its_own_marathon(
     card(window, planned).clicked.emit(planned)
 
     channel.release()
-    qtbot.waitUntil(lambda: window.tasks.marathon_id is None)
+    qtbot.waitUntil(lambda: not window.tasks.busy)
 
     assert window.pages.currentWidget() is window.plan_page
     window.top_bar.home_button.click()
@@ -544,7 +582,7 @@ def test_a_module_write_left_running_is_saved_to_its_own_marathon(
     card(window, other).clicked.emit(other)
 
     channel.release()
-    qtbot.waitUntil(lambda: window.tasks.marathon_id is None)
+    qtbot.waitUntil(lambda: not window.tasks.busy)
 
     written = get_plan(connection, writing)
     assert written is not None and written.modules[0].tracks
@@ -562,12 +600,14 @@ def test_settings_show_the_open_marathons_sites_to_leave_out(
     window = make_window(qtbot, connection, ScriptedChannel([]))
     window.marathon_id = marathon_id  # as when its card is opened
 
-    window.top_bar.settings_button.click()
-    avoided = window.settings_page.avoided
-    assert not avoided.isHidden()
-    assert avoided.this.marathon_id == marathon_id
-    assert any(
-        label.text() == "domestika.org" for label in avoided.this.findChildren(QLabel)
+    window.open_marathon_settings()
+    sites = window.marathon_settings_page.sites
+    assert sites.marathon_id == marathon_id
+    assert any(label.text() == "domestika.org" for label in sites.findChildren(QLabel))
+    # The sites every marathon leaves out are in Global settings instead.
+    assert not any(
+        label.text() == "domestika.org"
+        for label in window.global_settings_page.sites.findChildren(QLabel)
     )
 
 
@@ -599,10 +639,9 @@ def test_ai_activity_opens_from_home_and_from_a_hint_line(
     channel = HeldChannel(CHESS_REPLIES)
     window = make_window(qtbot, connection, channel)
     bar = window.top_bar
-    assert not bar.activity_button.isHidden()  # on Home too, unlike Plan and Settings
+    assert not bar.activity_button.isHidden()  # on Home too
     bar.activity_button.click()
     assert window.pages.currentWidget() is window.activity_page
-    assert bar.plan_button.isHidden()
 
     fill_form(window)
     window.basics_form.start_button.click()  # the first round waits on the held call
@@ -611,9 +650,56 @@ def test_ai_activity_opens_from_home_and_from_a_hint_line(
     assert not hint.isHidden()
     hint.linkActivated.emit("activity")
     assert window.pages.currentWidget() is window.activity_page
-    assert not bar.plan_button.isHidden()  # opened over a marathon, so Plan leads back
 
-    bar.plan_button.click()
+    bar.activity_button.click()  # clicked again, it goes back
     assert window.pages.currentWidget() is window.interview_page
     channel.release()
     qtbot.waitUntil(lambda: bar.running_dot.isHidden())
+
+
+def test_a_global_tab_clicked_again_goes_back_to_where_you_were(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    planned = add_chess(connection)
+    save_plan_for(connection, planned)
+    window = open_home(qtbot, connection, ScriptedChannel([]))
+    bar = window.top_bar
+
+    bar.activity_button.click()
+    bar.activity_button.click()
+    assert window.pages.currentWidget() is window.home_page
+
+    card(window, planned).clicked.emit(planned)
+    bar.activity_button.click()
+    assert bar.activity_button.toolTip() == "Back to where you were"
+    bar.activity_button.click()
+    assert window.pages.currentWidget() is window.plan_page
+
+    window.plan_page.tabs.settings_button.click()
+    bar.settings_button.click()
+    bar.activity_button.click()  # from one Global screen to the other
+    bar.activity_button.click()
+    assert window.pages.currentWidget() is window.marathon_settings_page
+    assert not bar.activity_button.isChecked() and not bar.settings_button.isChecked()
+
+
+def test_switching_a_marathons_tabs_back_and_forth_keeps_each_highlight_right(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    planned = add_chess(connection)
+    save_plan_for(connection, planned)
+    window = open_home(qtbot, connection, ScriptedChannel([]))
+    card(window, planned).clicked.emit(planned)
+    plan_tabs = window.plan_page.tabs
+    settings_tabs = window.marathon_settings_page.tabs
+
+    for _ in range(3):
+        plan_tabs.settings_button.click()
+        assert window.pages.currentWidget() is window.marathon_settings_page
+        settings_tabs.plan_button.click()
+        assert window.pages.currentWidget() is window.plan_page
+        # Each screen's tabs still highlight that screen's own tab.
+        assert plan_tabs.plan_button.isChecked()
+        assert not plan_tabs.settings_button.isChecked()
+        assert settings_tabs.settings_button.isChecked()
+        assert not settings_tabs.plan_button.isChecked()

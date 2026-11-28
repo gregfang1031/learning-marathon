@@ -14,12 +14,12 @@ from learning_marathon.storage.avoided import get_avoided_sites
 from learning_marathon.storage.database import open_database
 from learning_marathon.storage.marathons import add_marathon
 from learning_marathon.ui.avoid_settings import (
-    AvoidedSites,
     SiteList,
     app_avoided_sites,
     avoided_sites,
     save_app_avoided_sites,
 )
+from learning_marathon.ui.settings import GlobalSettingsPage, MarathonSettingsPage
 from learning_marathon.ui.tasks import AiTasks
 
 
@@ -38,15 +38,32 @@ def found(*sites: str) -> WithProgress:
     )
 
 
+class Lists:
+    """Both lists, on their pages: every marathon's in Global settings, and one
+    marathon's in its own Settings."""
+
+    def __init__(
+        self, connection: sqlite3.Connection, channel: ScriptedChannel, tasks: AiTasks
+    ) -> None:
+        self.global_page = GlobalSettingsPage(channel, tasks)
+        self.marathon_page = MarathonSettingsPage(connection, channel, tasks)
+        self.every: SiteList = self.global_page.sites
+        self.this: SiteList = self.marathon_page.sites
+
+    def show_marathon(self, marathon_id: int) -> None:
+        self.marathon_page.show_marathon(marathon_id, "Watercolor")
+
+
 def make_lists(
     qtbot: QtBot,
     connection: sqlite3.Connection,
     channel: ScriptedChannel,
     tasks: AiTasks | None = None,
-) -> tuple[AvoidedSites, int]:
+) -> tuple[Lists, int]:
     marathon_id = add_marathon(connection, BASICS)
-    lists = AvoidedSites(connection, channel, tasks or AiTasks())
-    qtbot.addWidget(lists)
+    lists = Lists(connection, channel, tasks or AiTasks())
+    qtbot.addWidget(lists.global_page)
+    qtbot.addWidget(lists.marathon_page)
     lists.show_marathon(marathon_id)
     return lists, marathon_id
 
@@ -157,3 +174,16 @@ def test_a_lookup_finishing_in_another_marathon_lands_in_its_own_list(
     assert not any(text.startswith("Found:") for text in texts(lists.this))
     lists.show_marathon(first)
     assert "Found: domestika.org" in texts(lists.this)
+
+
+def test_a_lookup_in_global_settings_needs_no_open_marathon(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    tasks = AiTasks()
+    channel = HeldChannel([found("domestika.org")])
+    lists, _ = make_lists(qtbot, connection, channel, tasks)
+    type_in(lists.every, "Domestika")
+    assert tasks.busy and tasks.busy_for_another(None)  # every other AI step waits
+    channel.release()
+    qtbot.waitUntil(lambda: not tasks.busy)
+    assert "Found: domestika.org" in texts(lists.every)

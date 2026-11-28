@@ -1,12 +1,11 @@
-"""Settings, and the top bar whose tabs lead to them.
+"""The two settings pages: Global settings, for the whole app, and a marathon's own Settings.
 
-Settings never open a separate window: they are a tab in the one window, beside Plan.
+Settings never open a separate window: each is a tab in the one window.
 """
 
 import sqlite3
 from collections.abc import Callable
 
-from PySide6.QtCore import Signal
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -21,7 +20,13 @@ from PySide6.QtWidgets import (
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.ui import theme
-from learning_marathon.ui.avoid_settings import AvoidedSites
+from learning_marathon.ui.avoid_settings import (
+    AppSites,
+    MarathonSites,
+    SiteList,
+    sites_section,
+)
+from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.theme import ThemeChoice, choose_theme, saved_theme
 from learning_marathon.ui.widgets import IconButton, card_layout, make_card, make_label
@@ -33,80 +38,8 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
 ]
 
 
-class TopBar(QFrame):
-    """A slim bar on every screen. At the left, the app's name with a home icon, which
-    returns to the home screen; inside a marathon, its tabs, Plan and Settings; and on every
-    screen, the AI activity tab, with a dot while an AI call runs.
-
-    The tab for the screen in view is highlighted. Plan always returns to where the learner
-    is in their marathon (the form, the interview, the build or the plan).
-    """
-
-    home_clicked = Signal()
-    plan_clicked = Signal()
-    settings_clicked = Signal()
-    activity_clicked = Signal()
-
-    def __init__(self, app_name: str) -> None:
-        super().__init__()
-        self.setProperty("role", "top_bar")
-        self.setFixedHeight(theme.TOP_BAR_HEIGHT)
-        self.plan_button = IconButton("list-check", "Plan", role="tab")
-        self.settings_button = IconButton("settings", "Settings", role="tab")
-        self.activity_button = IconButton("activity", "AI activity", role="tab")
-        self.activity_button.setToolTip("Every AI call since the app opened")
-        self.tabs = QButtonGroup(self)
-        self.tabs.setExclusive(True)
-        for button in (self.plan_button, self.settings_button, self.activity_button):
-            button.setCheckable(True)
-            self.tabs.addButton(button)
-        self.plan_button.clicked.connect(self.plan_clicked)
-        self.settings_button.clicked.connect(self.settings_clicked)
-        self.activity_button.clicked.connect(self.activity_clicked)
-        # Filled while an AI call runs.
-        self.running_dot = QFrame()
-        self.running_dot.setProperty("role", "dot")
-        self.running_dot.setProperty("filled", True)
-        self.running_dot.setFixedSize(theme.DOT_SIZE, theme.DOT_SIZE)
-        self.running_dot.setToolTip("An AI call is running")
-        self.running_dot.setVisible(False)
-        row = QHBoxLayout(self)
-        row.setContentsMargins(theme.PAGE_MARGIN // 2, 0, theme.PAGE_MARGIN // 2, 0)
-        row.setSpacing(theme.SPACE_S)
-        self.home_button = IconButton("home", app_name, role="home")
-        self.home_button.setToolTip("All your marathons")
-        self.home_button.clicked.connect(self.home_clicked)
-        row.addWidget(self.home_button)
-        row.addStretch()
-        row.addWidget(self.plan_button)
-        row.addWidget(self.settings_button)
-        row.addWidget(self.activity_button)
-        row.addWidget(self.running_dot)
-        self.show_current("plan")
-
-    def show_current(self, tab: str) -> None:
-        buttons = {"settings": self.settings_button, "activity": self.activity_button}
-        button = buttons.get(tab, self.plan_button)
-        if tab == "home":
-            # No tab is highlighted on Home.
-            self.tabs.setExclusive(False)
-            for each in self.tabs.buttons():
-                each.setChecked(False)
-            self.tabs.setExclusive(True)
-            return
-        button.setChecked(True)
-
-    def show_running(self, running: bool) -> None:
-        self.running_dot.setVisible(running)
-
-    def show_tabs(self, visible: bool) -> None:
-        """The tabs belong to a marathon, so the home screen has none."""
-        self.plan_button.setVisible(visible)
-        self.settings_button.setVisible(visible)
-
-
 class SettingsPanel(QWidget):
-    """The settings, in a card. The first is Appearance: System, Light or Dark."""
+    """Global settings, in a card. The first is Appearance: System, Light or Dark."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -131,7 +64,8 @@ class SettingsPanel(QWidget):
         # Other settings are added below these.
         self.inside = inside = card_layout(card)
         inside.setSpacing(theme.SPACE_M)
-        inside.addWidget(make_label("heading", "Settings"))
+        inside.addWidget(make_label("heading", "Global settings"))
+        inside.addWidget(make_label("hint", "For the whole app and every marathon."))
         inside.addSpacing(theme.SPACE_S)
         inside.addWidget(make_label("label", "APPEARANCE"))
         inside.addWidget(
@@ -170,29 +104,79 @@ class SettingsPanel(QWidget):
             choose_theme(app, choice)
 
 
-class SettingsPage(QWidget):
-    """The Settings tab's page: the settings, centered like the other pages' cards. Below
-    the app's own settings come the sites to leave out of the open marathon's links."""
+def scrolling_page(content: QWidget) -> QScrollArea:
+    """A settings page: its content with the page margins, scrolling when it's long."""
+    inner = QWidget()
+    around = QVBoxLayout(inner)
+    around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
+    around.addWidget(content, stretch=1)
+    scroll = QScrollArea()
+    scroll.setWidgetResizable(True)
+    scroll.setFrameShape(QFrame.Shape.NoFrame)
+    scroll.setWidget(inner)
+    return scroll
+
+
+def filled(page: QWidget, content: QWidget) -> None:
+    column = QVBoxLayout(page)
+    column.setContentsMargins(0, 0, 0, 0)
+    column.addWidget(scrolling_page(content))
+
+
+class GlobalSettingsPage(QWidget):
+    """Global settings, on every screen: what applies to the whole app. After Appearance
+    come the sites every marathon leaves out of its links."""
+
+    def __init__(self, channel: Channel, tasks: AiTasks) -> None:
+        super().__init__()
+        self.panel = SettingsPanel()
+        self.sites = SiteList(channel, tasks)
+        self.panel.inside.addSpacing(theme.SPACE_M)
+        self.panel.inside.addWidget(
+            sites_section(
+                self.sites,
+                "For every marathon. Links from these sites, and from their subdomains, "
+                "are left out of every module written from now on. Type a site's address, "
+                "or its name to look it up.",
+            )
+        )
+        self.sites.show_store(AppSites())
+        filled(self, self.panel)
+
+
+class MarathonSettingsPage(QWidget):
+    """A marathon's own Settings, only about this learning plan: the sites it leaves out on
+    top of the ones in Global settings."""
 
     def __init__(
         self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
     ) -> None:
         super().__init__()
-        self.panel = SettingsPanel()
-        self.avoided = AvoidedSites(connection, channel, tasks)
-        self.panel.inside.addSpacing(theme.SPACE_M)
-        self.panel.inside.addWidget(self.avoided)
-        inner = QWidget()
-        around = QVBoxLayout(inner)
-        around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
-        around.addWidget(self.panel, stretch=1)
-        scroll = QScrollArea()
-        scroll.setWidgetResizable(True)
-        scroll.setFrameShape(QFrame.Shape.NoFrame)
-        scroll.setWidget(inner)
-        page = QVBoxLayout(self)
-        page.setContentsMargins(0, 0, 0, 0)
-        page.addWidget(scroll)
+        self.connection = connection
+        self.marathon_id: int | None = None
+        self.sites = SiteList(channel, tasks)
+        self.tabs = MarathonTabs("settings")
+        self.only_for = make_label("hint")
+        card = make_card()
+        inside = card_layout(card)
+        inside.setSpacing(theme.SPACE_M)
+        inside.addWidget(make_label("heading", "Settings"))
+        inside.addWidget(self.only_for)
+        inside.addSpacing(theme.SPACE_S)
+        inside.addWidget(
+            sites_section(
+                self.sites,
+                "On top of the sites in Global settings. Links from these sites, and from "
+                "their subdomains, are left out of this marathon's modules written from now "
+                "on. Type a site's address, or its name to look it up.",
+            )
+        )
+        # The marathon's tabs on the left, in the same place as on the plan page.
+        marathon_layout(self, self.tabs, card)
 
-    def show_marathon(self, marathon_id: int | None) -> None:
-        self.avoided.show_marathon(marathon_id)
+    def show_marathon(self, marathon_id: int, title: str) -> None:
+        self.marathon_id = marathon_id
+        self.only_for.setText(
+            f"Only for {title}." if title else "Only for this learning plan."
+        )
+        self.sites.show_store(MarathonSites(self.connection, marathon_id), marathon_id)

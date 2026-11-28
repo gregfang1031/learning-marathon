@@ -267,6 +267,15 @@ def style_sheet(palette: Palette) -> str:
     }}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
     QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical {{ background: none; }}
+    QScrollBar:horizontal {{ background: {p.page}; height: {SCROLL_BAR_WIDTH}px; }}
+    QAbstractScrollArea::corner {{ background: {p.page}; }}
+    QScrollBar::handle:horizontal {{
+        background: {p.border};
+        border-radius: {SCROLL_BAR_WIDTH // 2}px;
+        min-width: 40px;
+    }}
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
+    QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: none; }}
     QLineEdit, QPlainTextEdit, QTextEdit, QDoubleSpinBox, QDateEdit {{
         background: {p.surface};
         border: 1px solid {p.border};
