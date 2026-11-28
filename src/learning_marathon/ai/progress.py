@@ -13,11 +13,14 @@ from typing import Literal
 @dataclass(frozen=True)
 class Progress:
     """`search`: the AI searched the web for `text`.
-    `found`: a search result came back, with its link in `text` and its `title`."""
+    `found`: a search result came back, with its link in `text`, its `title`, and the `query`
+    of the search it answers (empty if the channel doesn't say). Searches can run at once,
+    so results don't always follow their own search."""
 
     kind: Literal["search", "found"]
     text: str
     title: str = ""
+    query: str = ""
 
 
 type ProgressCallback = Callable[[Progress], None]
