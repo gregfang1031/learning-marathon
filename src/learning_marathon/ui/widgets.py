@@ -189,3 +189,54 @@ class CircleLabel(QLabel):
             self.setPixmap(icon.pixmap(theme.ICON_SIZE, theme.ICON_SIZE))
         else:
             self.setText(str(self.number))
+
+
+# Each search lists the first few titles it found and counts the rest, so a run of eight
+# searches stays readable.
+TITLES_PER_SEARCH = 3
+
+
+class SearchLines(QWidget):
+    """One web search: its query and how many results it found, then the first titles."""
+
+    def __init__(self, query: str) -> None:
+        super().__init__()
+        self.found = 0
+        self.text = query
+        self.query = make_label("search", f"“{query}”" if query else "Search results")
+        self.count = make_chip("link", "")
+        self.count.setVisible(False)
+        heading = QHBoxLayout()
+        heading.setSpacing(theme.SPACE_S)
+        heading.addWidget(IconLabel("search"), alignment=Qt.AlignmentFlag.AlignTop)
+        heading.addWidget(self.query, stretch=1)
+        heading.addWidget(self.count, alignment=Qt.AlignmentFlag.AlignTop)
+        self.titles = QVBoxLayout()
+        self.titles.setContentsMargins(theme.RESULT_INDENT + theme.ICON_SIZE, 0, 0, 0)
+        self.titles.setSpacing(0)
+        self.more = make_label("result")
+        self.more.setVisible(False)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        column.addLayout(heading)
+        column.addLayout(self.titles)
+        self.titles.addWidget(self.more)
+
+    def add_result(self, title: str) -> None:
+        self.found += 1
+        chip_text = next(
+            label
+            for label in self.count.findChildren(QLabel)
+            if label.property("role") == "chip_text"
+        )
+        chip_text.setText(f"{self.found} {'result' if self.found == 1 else 'results'}")
+        self.count.setVisible(True)
+        if self.found <= TITLES_PER_SEARCH:
+            # Before the "and N more" line, which stays last.
+            self.titles.insertWidget(
+                self.titles.count() - 1, make_label("result", title)
+            )
+        else:
+            self.more.setText(f"and {self.found - TITLES_PER_SEARCH} more")
+            self.more.setVisible(True)

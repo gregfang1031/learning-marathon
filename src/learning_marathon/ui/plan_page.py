@@ -14,12 +14,15 @@ from datetime import date
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
     QListWidgetItem,
+    QMenu,
+    QPlainTextEdit,
     QProgressBar,
     QPushButton,
     QScrollArea,
@@ -28,14 +31,23 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from learning_marathon.ai.channel import Channel
+from learning_marathon.ai.progress import Progress, ProgressCallback
 from learning_marathon.core.guardrails import normalize_link
 from learning_marathon.core.plan import (
+    GroundedModule,
     Schedule,
+    can_write,
     current_module,
     module_finished,
+    outline_from_plan,
     percent_done,
+    save_written_module,
     schedule,
+    write_module,
 )
+from learning_marathon.storage.feedback import SavedFeedback, add_feedback, get_feedback
+from learning_marathon.storage.interviews import get_interview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.storage.plans import (
     SavedModule,
@@ -51,6 +63,7 @@ from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
     CircleLabel,
     IconLabel,
+    SearchLines,
     card_layout,
     chip_row,
     clear_layout,
@@ -60,6 +73,7 @@ from learning_marathon.ui.widgets import (
     make_stat,
     restyle,
 )
+from learning_marathon.ui.worker import AiWorker, Job, run_in_background
 
 NOT_WRITTEN = "written when you get here"
 KIND_ICONS = {
@@ -73,10 +87,16 @@ KIND_ICONS = {
 
 
 class PlanPage(QWidget):
-    def __init__(self, connection: sqlite3.Connection) -> None:
+    def __init__(self, connection: sqlite3.Connection, channel: Channel) -> None:
         super().__init__()
         self.connection = connection
+        self.channel = channel
         self.marathon_id = 0
+        self.basics: MarathonBasics | None = None
+        # The module being written, if any; it keeps writing while another one is shown.
+        self.writer: ModuleWriter | None = None
+        self.writing_index: int | None = None
+        self.regenerating = False
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
         self.module_index = 0
@@ -141,7 +161,11 @@ class PlanPage(QWidget):
         self, marathon_id: int, title: str, basics: MarathonBasics, plan: SavedPlan
     ) -> None:
         self.marathon_id = marathon_id
+        self.basics = basics
         self.plan = plan
+        self.writer = None
+        self.writing_index = None
+        self.regenerating = False
         paced = schedule([module.minutes for module in plan.modules], basics)
         self.schedule = paced
         self.title.setText(title)
@@ -194,13 +218,21 @@ class PlanPage(QWidget):
         plan, plan_schedule = self.require_plan()
         if not 0 <= index < len(plan.modules):
             return  # the list was cleared
+        if index != self.module_index:
+            self.regenerating = False
         self.module_index = index
         module = plan.modules[index]
+        if self.writer is not None:
+            self.writer.setParent(None)  # kept, not deleted, while it writes
         clear_layout(self.detail)
 
         heading = QVBoxLayout()
         heading.setSpacing(theme.SPACE_S)
-        heading.addWidget(make_label("heading", module.title))
+        title_row = QHBoxLayout()
+        title_row.addWidget(make_label("heading", module.title), stretch=1)
+        if module.tracks and self.writing_index is None:
+            title_row.addWidget(self.more_menu(), alignment=Qt.AlignmentFlag.AlignTop)
+        heading.addLayout(title_row)
         first, last = plan_schedule.weeks[index]
         weeks = f"Week {first}" if first == last else f"Weeks {first}–{last}"
         chips = [
@@ -222,8 +254,18 @@ class PlanPage(QWidget):
             self.add_field("Builds on", module.builds_on)
         self.detail.addWidget(outcome_box(module.outcome))
 
-        if not module.tracks:
+        if self.writing_index == index and self.writer is not None:
+            self.detail.addWidget(self.writer)
+        elif self.regenerating:
+            self.detail.addWidget(
+                RegenerateBox(
+                    on_write=lambda advice: self.start_write(index, advice),
+                    on_cancel=self.cancel_regenerate,
+                )
+            )
+        elif not module.tracks:
             self.detail.addWidget(make_label("hint", f"Its tracks are {NOT_WRITTEN}."))
+            self.detail.addLayout(self.write_row(index))
         for track_index, track in enumerate(module.tracks):
             self.detail.addWidget(
                 TrackField(
@@ -232,7 +274,140 @@ class PlanPage(QWidget):
                     on_state=lambda state, at=track_index: self.set_state(at, state),
                 )
             )
+        if module.tracks:
+            form = FeedbackForm(
+                lambda answers, note: self.save_feedback(index, answers, note)
+            )
+            self.detail.addWidget(Section("Feedback", form, opened=False))
         self.scroll_area.verticalScrollBar().setValue(0)
+
+    def more_menu(self) -> QToolButton:
+        """The module's small "more" menu: writing a module again clears its ticks."""
+        button = QToolButton()
+        button.setProperty("role", "section")
+        button.setText("\u22ef")
+        button.setToolTip("More for this module")
+        button.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        menu = QMenu(button)
+        menu.addAction("Write this module again\u2026", self.open_regenerate)
+        button.setMenu(menu)
+        return button
+
+    def open_regenerate(self) -> None:
+        self.regenerating = True
+        self.show_module(self.module_index)
+
+    def cancel_regenerate(self) -> None:
+        self.regenerating = False
+        self.show_module(self.module_index)
+
+    def write_row(self, index: int) -> QHBoxLayout:
+        """The Write this module button, which opens once the module before is finished."""
+        plan, _ = self.require_plan()
+        button = QPushButton("Write this module")
+        button.setProperty("role", "primary")
+        button.clicked.connect(lambda: self.start_write(index))
+        button.setEnabled(can_write(plan, index) and self.writing_index is None)
+        row = QHBoxLayout()
+        row.setSpacing(theme.SPACE_M)
+        row.addWidget(button)
+        if not can_write(plan, index):
+            row.addWidget(
+                make_label("hint", f"Finish or skip module {index}'s tracks first."),
+                stretch=1,
+            )
+        elif self.writing_index is not None:
+            row.addWidget(
+                make_label(
+                    "hint",
+                    f"Module {(self.writing_index or 0) + 1} is being written; one at a time.",
+                ),
+                stretch=1,
+            )
+        row.addStretch()
+        return row
+
+    def start_write(self, index: int, advice: str | None = None) -> None:
+        """Write a module in full, from the outline, the learner's answers and all their
+        feedback. With advice, the learner asked for it to be written again."""
+        plan, _ = self.require_plan()
+        try:
+            interview = get_interview(self.connection, self.marathon_id)
+            if interview is not None and advice is not None:
+                add_feedback(
+                    self.connection,
+                    self.marathon_id,
+                    SavedFeedback(index + 1, "regenerate", note=advice),
+                )
+            feedback = get_feedback(self.connection, self.marathon_id)
+        except sqlite3.Error as error:
+            self.show_error(f"Couldn't read the plan's details: {error}")
+            return
+        if interview is None or self.basics is None:
+            self.show_error("Couldn't read the interview this plan came from.")
+            return
+        basics, outline = self.basics, outline_from_plan(plan)
+
+        def job(progress: ProgressCallback) -> GroundedModule:
+            return write_module(
+                self.channel, basics, interview, outline, index + 1, progress, feedback
+            )
+
+        self.regenerating = False
+        self.writing_index = index
+        self.writer = ModuleWriter(
+            job, lambda module: self.module_written(index, module), self.cancel_write
+        )
+        self.show_module(index)
+        self.writer.start()
+
+    def cancel_write(self) -> None:
+        """Give up on a write that failed; the module stays as it was."""
+        self.writing_index = None
+        self.writer = None
+        self.show_module(self.module_index)
+
+    def module_written(self, index: int, module: GroundedModule) -> bool:
+        try:
+            save_written_module(self.connection, self.marathon_id, index + 1, module)
+            plan = get_plan(self.connection, self.marathon_id)
+        except (sqlite3.Error, ValueError):
+            return False
+        self.writing_index = None
+        self.writer = None
+        if plan is not None:
+            self.plan = plan
+        self.show_progress()
+        self.module_list.fit_height()
+        if self.module_index == index:
+            self.show_module(index)
+        return True
+
+    def save_feedback(
+        self, index: int, answers: dict[str, str | None], note: str
+    ) -> bool:
+        try:
+            add_feedback(
+                self.connection,
+                self.marathon_id,
+                SavedFeedback(
+                    index + 1,
+                    "review",
+                    answers.get("difficulty"),  # type: ignore[arg-type]
+                    answers.get("time_taken"),  # type: ignore[arg-type]
+                    answers.get("fit"),  # type: ignore[arg-type]
+                    note,
+                ),
+            )
+        except sqlite3.Error as error:
+            self.show_error(f"Couldn't save that: {error}")
+            return False
+        self.error.setVisible(False)
+        return True
+
+    def show_error(self, message: str) -> None:
+        self.error.setText(message)
+        self.error.setVisible(True)
 
     def set_state(self, track_index: int, state: TrackState) -> bool:
         """Save a tick or a skip, then show the progress it makes. False if it didn't save."""
@@ -269,7 +444,9 @@ class PlanPage(QWidget):
                 state = "current"
             else:
                 state = "upcoming"
-            self.module_list.row_at(index).set_state(state)
+            row = self.module_list.row_at(index)
+            row.set_state(state)
+            row.weeks.setText(self.weeks_line(index, module))
 
     def add_field(self, name: str, text: str) -> None:
         field = QVBoxLayout()
@@ -540,3 +717,221 @@ def dropped_note(count: int) -> str:
 
 def show_date(day: date) -> str:
     return f"{day:%b} {day.day}, {day.year}"
+
+
+class ModuleWriter(QWidget):
+    """Writes one module in full on the plan page, showing each search as it happens.
+
+    A failed write can be tried again; so can a failed save, without asking the AI again.
+    """
+
+    def __init__(
+        self,
+        job: Job,
+        on_written: Callable[[GroundedModule], bool],
+        on_cancel: Callable[[], None],
+    ) -> None:
+        super().__init__()
+        self.job = job
+        self.on_written = on_written
+        self.worker: AiWorker | None = None
+        self.searches: list[SearchLines] = []
+        self.retry: Callable[[], None] = self.start
+        self.status = make_label("meta")
+        self.search_box = QVBoxLayout()
+        self.search_box.setSpacing(theme.SPACE_S)
+        self.error = make_label("error")
+        self.error.setVisible(False)
+        self.try_again_button = QPushButton("Try again")
+        self.try_again_button.setProperty("role", "secondary")
+        self.try_again_button.setVisible(False)
+        self.try_again_button.clicked.connect(lambda: self.retry())
+        # Shown only after a failure, so a write that can't succeed doesn't block the page.
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setProperty("role", "secondary")
+        self.cancel_button.setVisible(False)
+        self.cancel_button.clicked.connect(on_cancel)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(theme.SPACE_S)
+        column.addWidget(self.status)
+        column.addLayout(self.search_box)
+        column.addWidget(self.error)
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.try_again_button)
+        column.addLayout(row)
+
+    def start(self) -> None:
+        self.error.setVisible(False)
+        self.try_again_button.setVisible(False)
+        self.cancel_button.setVisible(False)
+        self.status.setText("Writing this module, with web search…")
+        self.searches = []
+        clear_layout(self.search_box)
+        self.worker = run_in_background(
+            self.job, self.written, self.failed, self.show_progress
+        )
+
+    def show_progress(self, progress: Progress) -> None:
+        if progress.kind == "search":
+            lines = SearchLines(progress.text)
+            self.searches.append(lines)
+            self.search_box.addWidget(lines)
+            return
+        # Searches can run at once, so a result goes under the search it answers.
+        matching = [
+            s for s in self.searches if progress.query and s.text == progress.query
+        ]
+        if not matching and not self.searches:
+            self.show_progress(Progress("search", ""))
+        target = matching[-1] if matching else self.searches[-1]
+        target.add_result(progress.title or progress.text)
+
+    def written(self, module: GroundedModule) -> None:
+        if not self.on_written(module):
+            # The save failed: Try again saves this module again, without a new AI call.
+            self.retry = lambda: self.written(module)
+            self.show_error("Couldn't save this module. Try again to save it.")
+
+    def failed(self, message: str) -> None:
+        self.retry = self.start
+        self.show_error(f"Hit a snag reaching the AI: {message}")
+
+    def show_error(self, message: str) -> None:
+        self.status.setText("")
+        self.error.setText(message)
+        self.error.setVisible(True)
+        self.try_again_button.setVisible(True)
+        self.cancel_button.setVisible(True)
+
+
+FEEDBACK_FIELDS: list[tuple[str, str, list[tuple[str, str]]]] = [
+    (
+        "difficulty",
+        "DIFFICULTY",
+        [
+            ("too_easy", "Too easy"),
+            ("about_right", "About right"),
+            ("too_hard", "Too hard"),
+        ],
+    ),
+    (
+        "time_taken",
+        "TIME IT TOOK",
+        [
+            ("less", "Less than planned"),
+            ("about", "About as planned"),
+            ("more", "More than planned"),
+        ],
+    ),
+    (
+        "fit",
+        "FIT",
+        [("liked", "Liked it"), ("ok", "It was OK"), ("not_for_me", "Not for me")],
+    ),
+]
+
+
+class FeedbackForm(QWidget):
+    """How a module went: a few quick choices and the learner's own words."""
+
+    def __init__(self, on_save: Callable[[dict[str, str | None], str], bool]) -> None:
+        super().__init__()
+        self.on_save = on_save
+        self.groups: dict[str, QButtonGroup] = {}
+        self.values: dict[str, dict[int, str]] = {}
+        column = QVBoxLayout(self)
+        column.setContentsMargins(theme.SECTION_INDENT, 0, 0, 0)
+        column.setSpacing(theme.SPACE_M)
+        for name, label, choices in FEEDBACK_FIELDS:
+            column.addWidget(make_label("label", label))
+            group = QButtonGroup(self)
+            group.setExclusive(True)
+            segments = QFrame()
+            segments.setProperty("role", "segments")
+            segment_row = QHBoxLayout(segments)
+            segment_row.setContentsMargins(2, 2, 2, 2)
+            segment_row.setSpacing(2)
+            self.values[name] = {}
+            for index, (value, text) in enumerate(choices):
+                button = QPushButton(text)
+                button.setProperty("role", "segment")
+                button.setCheckable(True)
+                group.addButton(button, index)
+                segment_row.addWidget(button)
+                self.values[name][index] = value
+            self.groups[name] = group
+            line = QHBoxLayout()
+            line.addWidget(segments)
+            line.addStretch()
+            column.addLayout(line)
+        self.note = QPlainTextEdit()
+        self.note.setPlaceholderText("Anything else?")
+        self.note.setFixedHeight(theme.ANSWER_HEIGHT // 2 + theme.SPACE_L)
+        column.addWidget(self.note)
+        self.result = make_label("hint")
+        self.save_button = QPushButton("Save feedback")
+        self.save_button.setProperty("role", "secondary")
+        self.save_button.clicked.connect(self.save)
+        row = QHBoxLayout()
+        row.addWidget(self.result, stretch=1)
+        row.addWidget(self.save_button)
+        column.addLayout(row)
+
+    def save(self) -> None:
+        answers: dict[str, str | None] = {
+            name: self.values[name].get(group.checkedId())
+            for name, group in self.groups.items()
+        }
+        note = self.note.toPlainText().strip()
+        if not note and not any(answers.values()):
+            self.show_result("Pick an answer or write a note first!")
+            return
+        if not self.on_save(answers, note):
+            return
+        for group in self.groups.values():
+            group.setExclusive(False)
+            for button in group.buttons():
+                button.setChecked(False)
+            group.setExclusive(True)
+        self.note.clear()
+        self.show_result("Saved! It shapes the modules still to come.")
+
+    def show_result(self, text: str) -> None:
+        self.result.setText(text)
+
+
+class RegenerateBox(QFrame):
+    """Asks what was wrong before a module is written again, and warns about its ticks."""
+
+    def __init__(
+        self, on_write: Callable[[str], None], on_cancel: Callable[[], None]
+    ) -> None:
+        super().__init__()
+        self.setProperty("role", "track")
+        column = QVBoxLayout(self)
+        pad = theme.CARD_PADDING // 2
+        column.setContentsMargins(pad, pad, pad, pad)
+        column.setSpacing(theme.SPACE_M)
+        column.addWidget(make_label("track_title", "Write this module again?"))
+        column.addWidget(
+            make_label("hint", "What should change? The AI will fix what you say here.")
+        )
+        self.advice = QPlainTextEdit()
+        self.advice.setPlaceholderText("Too much reading, I'd rather paint more")
+        self.advice.setFixedHeight(theme.ANSWER_HEIGHT // 2 + theme.SPACE_L)
+        column.addWidget(self.advice)
+        column.addWidget(make_label("error", "This clears this module's ticks."))
+        self.write_button = QPushButton("Write again")
+        self.write_button.setProperty("role", "primary")
+        self.write_button.clicked.connect(lambda: on_write(self.advice.toPlainText()))
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setProperty("role", "secondary")
+        self.cancel_button.clicked.connect(on_cancel)
+        row = QHBoxLayout()
+        row.addStretch()
+        row.addWidget(self.cancel_button)
+        row.addWidget(self.write_button)
+        column.addLayout(row)
