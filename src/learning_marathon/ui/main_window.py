@@ -4,7 +4,7 @@ import sqlite3
 import traceback
 
 from PySide6.QtGui import QCloseEvent
-from PySide6.QtWidgets import QMainWindow, QStackedWidget
+from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.core.interview import (
@@ -25,6 +25,7 @@ from learning_marathon.ui.building_page import BuildingPage
 from learning_marathon.ui.interview_page import InterviewPage
 from learning_marathon.ui.plan_page import PlanPage
 from learning_marathon.ui.review_page import ReviewPage
+from learning_marathon.ui.settings import SettingsPage, TopBar
 
 APP_NAME = "Learning Marathon"
 
@@ -40,7 +41,17 @@ class MainWindow(QMainWindow):
         self.resize(1000, 700)
 
         self.pages = QStackedWidget()
-        self.setCentralWidget(self.pages)
+        self.top_bar = TopBar(APP_NAME)
+        self.top_bar.settings_clicked.connect(self.open_settings)
+        self.top_bar.plan_clicked.connect(self.close_settings)
+        central = QWidget()
+        column = QVBoxLayout(central)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(0)
+        column.addWidget(self.top_bar)
+        column.addWidget(self.pages, stretch=1)
+        self.setCentralWidget(central)
+        self.back_to: QWidget | None = None
         self.basics_form = BasicsForm()
         self.basics_form.submitted.connect(self.start_interview)
         self.interview_page = InterviewPage(channel)
@@ -49,15 +60,18 @@ class MainWindow(QMainWindow):
         self.review_page.approved.connect(self.save_interview)
         self.building_page = BuildingPage(connection, channel)
         self.building_page.built.connect(self.show_plan)
-        self.plan_page = PlanPage()
+        self.plan_page = PlanPage(connection)
+        self.settings_page = SettingsPage()
         for page in (
             self.basics_form,
             self.interview_page,
             self.review_page,
             self.building_page,
             self.plan_page,
+            self.settings_page,
         ):
             self.pages.addWidget(page)
+        self.pages.currentChanged.connect(self.page_changed)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # Stop any AI call still running, so nothing keeps working on the user's account.
@@ -80,7 +94,7 @@ class MainWindow(QMainWindow):
         # The AI's title heads the review card; the topic stands in if it gave none.
         title = summary.title.strip() or interview.basics.topic
         self.review_page.show_findings(title, interview.review(summary))
-        self.pages.setCurrentWidget(self.review_page)
+        self.show_page(self.review_page)
 
     def save_interview(self, title: str, findings: list[ReviewedFinding]) -> None:
         assert self.marathon_id is not None and self.interview is not None
@@ -122,9 +136,35 @@ class MainWindow(QMainWindow):
             if missing:
                 raise LookupError(f"{' and '.join(missing)} isn't saved")
             assert marathon is not None and interview is not None and plan is not None
-            self.plan_page.show_plan(interview.title, marathon.basics, plan)
+            self.plan_page.show_plan(
+                marathon_id, interview.title, marathon.basics, plan
+            )
         except Exception as error:  # noqa: BLE001  the learner must never be left stuck here
             traceback.print_exc()
             self.building_page.show_load_error(f"Couldn't open the plan: {error}")
             return
-        self.pages.setCurrentWidget(self.plan_page)
+        self.show_page(self.plan_page)
+
+    def open_settings(self) -> None:
+        """Show Settings, remembering the marathon screen to return to with Plan."""
+        current = self.pages.currentWidget()
+        if current is not self.settings_page:
+            self.back_to = current
+            self.pages.setCurrentWidget(self.settings_page)
+
+    def close_settings(self) -> None:
+        """Plan: back to where the learner is in their marathon."""
+        if self.pages.currentWidget() is self.settings_page:
+            self.pages.setCurrentWidget(self.back_to or self.basics_form)
+
+    def show_page(self, page: QWidget) -> None:
+        """Move the marathon on to `page`; if Settings is open, it waits until Plan."""
+        if self.pages.currentWidget() is self.settings_page:
+            self.back_to = page
+        else:
+            self.pages.setCurrentWidget(page)
+
+    def page_changed(self) -> None:
+        # The tabs always show which one is in view, however the page changed.
+        on_settings = self.pages.currentWidget() is self.settings_page
+        self.top_bar.show_current("settings" if on_settings else "plan")

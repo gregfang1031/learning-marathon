@@ -223,3 +223,32 @@ def test_a_plan_that_fails_to_open_does_not_strand_the_learner(
     assert window.pages.currentWidget() is building
     assert "Couldn't open the plan: a bug in the plan page" in building.error.text()
     assert not building.see_plan_button.isHidden()  # the way to try again
+
+
+def test_the_settings_tab_opens_settings_and_plan_returns(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    window = make_window(qtbot, connection, ScriptedChannel([]))
+    bar = window.top_bar
+    assert bar.plan_button.isChecked()
+
+    bar.settings_button.click()
+    assert window.pages.currentWidget() is window.settings_page
+    assert bar.settings_button.isChecked() and not bar.plan_button.isChecked()
+
+    bar.plan_button.click()
+    assert window.pages.currentWidget() is window.basics_form
+    assert bar.plan_button.isChecked()
+
+
+def test_a_step_that_finishes_while_settings_are_open_waits_for_plan(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    window = make_window(qtbot, connection, ScriptedChannel([]))
+    window.top_bar.settings_button.click()
+
+    window.show_page(window.plan_page)  # as when the build finishes
+
+    assert window.pages.currentWidget() is window.settings_page
+    window.top_bar.plan_button.click()
+    assert window.pages.currentWidget() is window.plan_page

@@ -1,7 +1,18 @@
 """Small building blocks the screens share."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QLabel, QLayout, QVBoxLayout, QWidget
+from typing import Literal
+
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QLabel,
+    QLayout,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from learning_marathon.ui import theme
 
@@ -56,3 +67,125 @@ def restyle(widget: QWidget) -> None:
     # Qt applies style sheet rules for a property only when the widget is polished again.
     widget.style().unpolish(widget)
     widget.style().polish(widget)
+
+
+IconTone = Literal["muted", "text", "accent"]
+
+
+class IconLabel(QLabel):
+    """One of the icons in `ui/icons/`, drawn in a theme color.
+
+    A style sheet can't color an icon drawn in a label, so the label redraws it whenever the
+    app's colors change (a Windows or Settings switch between light and dark).
+    """
+
+    def __init__(self, name: str, tone: IconTone = "muted") -> None:
+        super().__init__()
+        self.name = name
+        self.tone: IconTone = tone
+        self.setFixedSize(theme.ICON_SIZE, theme.ICON_SIZE)
+        self.redraw()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            self.redraw()
+
+    def redraw(self) -> None:
+        icon = theme_icon(self.name, self.tone)
+        self.setPixmap(icon.pixmap(theme.ICON_SIZE, theme.ICON_SIZE))
+
+
+def theme_icon(name: str, tone: IconTone = "muted") -> QIcon:
+    """An icon from `ui/icons/` in the current theme's color for `tone`."""
+    palette = theme.current_palette
+    color = {
+        "muted": palette.text_muted,
+        "text": palette.text,
+        "accent": palette.accent,
+    }[tone]
+    return QIcon(theme.icon_url(name, color))
+
+
+class IconButton(QPushButton):
+    """A button with an icon beside its word; the icon follows light and dark mode."""
+
+    def __init__(self, icon: str, text: str, role: str = "secondary") -> None:
+        super().__init__(text)
+        self.icon_name = icon
+        self.setProperty("role", role)
+        self.setIcon(theme_icon(icon, "text"))
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            self.setIcon(theme_icon(self.icon_name, "text"))
+
+
+def make_chip(icon: str, text: str) -> QFrame:
+    """A small rounded chip: an icon with a word or number, never an icon alone."""
+    chip = QFrame()
+    chip.setProperty("role", "chip")
+    row = QHBoxLayout(chip)
+    row.setContentsMargins(theme.SPACE_S + 2, 2, theme.SPACE_S + 4, 2)
+    row.setSpacing(theme.SPACE_S)
+    row.addWidget(IconLabel(icon))
+    label = make_label("chip_text", text)
+    label.setWordWrap(False)
+    row.addWidget(label)
+    return chip
+
+
+def chip_row(chips: list[QFrame]) -> QHBoxLayout:
+    row = QHBoxLayout()
+    row.setSpacing(theme.SPACE_S)
+    for chip in chips:
+        row.addWidget(chip)
+    row.addStretch()
+    return row
+
+
+def make_stat(value: str, label: str) -> QFrame:
+    """A small tile: a big value with a word under it."""
+    tile = QFrame()
+    tile.setProperty("role", "stat")
+    column = QVBoxLayout(tile)
+    column.setContentsMargins(
+        theme.SPACE_M, theme.SPACE_S, theme.SPACE_M, theme.SPACE_S
+    )
+    column.setSpacing(0)
+    column.addWidget(make_label("stat_value", value))
+    column.addWidget(make_label("stat_label", label))
+    return tile
+
+
+class CircleLabel(QLabel):
+    """A module's number in a circle: filled for the module the learner is on, a check once
+    it is finished, outlined for the rest."""
+
+    def __init__(self, number: int) -> None:
+        super().__init__()
+        self.number = number
+        self.state = "upcoming"
+        self.setProperty("role", "circle")
+        self.setFixedSize(theme.CIRCLE_SIZE, theme.CIRCLE_SIZE)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.set_state("upcoming")
+
+    def set_state(self, state: str) -> None:
+        self.state = state
+        self.setProperty("state", state)
+        restyle(self)
+        self.draw()
+
+    def changeEvent(self, event: QEvent) -> None:
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.PaletteChange:
+            self.draw()
+
+    def draw(self) -> None:
+        if self.state == "done":
+            icon = theme_icon("check", "accent")
+            self.setPixmap(icon.pixmap(theme.ICON_SIZE, theme.ICON_SIZE))
+        else:
+            self.setText(str(self.number))

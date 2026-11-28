@@ -12,6 +12,7 @@ from learning_marathon.storage.plans import (
     get_plan,
     save_module_tracks,
     save_outline,
+    set_track_state,
 )
 
 BASICS = MarathonBasics(
@@ -145,3 +146,32 @@ def test_tracks_saved_before_steps_existed_still_load(
         SavedTrack("Italian Game", "", ["Play the first five moves."], 30)
     ]
     connection.close()
+
+
+def test_a_track_can_be_ticked_skipped_and_opened_again(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Plan.", MODULES)
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+
+    for state in ("done", "skipped", "open"):
+        set_track_state(connection, marathon_id, 1, 2, state)  # type: ignore[arg-type]
+        plan = get_plan(connection, marathon_id)
+        assert plan is not None and plan.modules[0].tracks[1].state == state
+    with pytest.raises(ValueError):
+        set_track_state(connection, marathon_id, 1, 9, "done")
+    with pytest.raises(sqlite3.IntegrityError):
+        set_track_state(connection, marathon_id, 1, 1, "finished")  # type: ignore[arg-type]
+
+
+def test_writing_a_module_again_clears_its_ticks(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Plan.", MODULES)
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+    set_track_state(connection, marathon_id, 1, 1, "done")
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+    plan = get_plan(connection, marathon_id)
+    assert plan is not None and all(t.state == "open" for t in plan.modules[0].tracks)

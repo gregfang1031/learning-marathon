@@ -29,6 +29,7 @@ from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.storage.plans import (
     SavedModule,
+    SavedPlan,
     SavedSource,
     SavedTrack,
     save_module_tracks,
@@ -413,3 +414,40 @@ def describe_outline(outline: PlanOutline) -> str:
             f"  Outcome: {module.outcome}"
         )
     return "\n".join(lines)
+
+
+def module_finished(module: SavedModule) -> bool:
+    """Every track is ticked or skipped (a module not written yet isn't finished)."""
+    return bool(module.tracks) and all(t.state != "open" for t in module.tracks)
+
+
+def current_module(plan: SavedPlan) -> int | None:
+    """The index of the first module not finished, or None once all are."""
+    for index, module in enumerate(plan.modules):
+        if not module_finished(module):
+            return index
+    return None
+
+
+def percent_done(plan: SavedPlan) -> int:
+    """How much of the plan is done, weighted by minutes.
+
+    Ticked minutes out of the plan's minutes: skipped tracks leave the total, and a module
+    not written yet counts by its outline minutes.
+    """
+    done = 0
+    total = 0
+    for module in plan.modules:
+        if not module.tracks:
+            total += module.minutes
+            continue
+        for track in module.tracks:
+            if track.state == "skipped":
+                continue
+            total += track.minutes
+            if track.state == "done":
+                done += track.minutes
+    if not total:
+        # Nothing left to count: done if every module is finished (all skipped, say).
+        return 100 if plan.modules and current_module(plan) is None else 0
+    return round(100 * done / total)

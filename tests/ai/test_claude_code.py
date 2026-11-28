@@ -326,8 +326,15 @@ def test_progress_is_reported_as_the_run_streams(fake_run: FakeRun) -> None:
     assert reply == Capital(city="Paris")
     assert heard == [
         Progress("search", "flat wash tutorial"),
-        Progress("found", "https://example.com/flat-wash", "Flat washes"),
-        Progress("found", "https://example.org/graded", "Graded washes"),
+        Progress(
+            "found",
+            "https://example.com/flat-wash",
+            "Flat washes",
+            "flat wash tutorial",
+        ),
+        Progress(
+            "found", "https://example.org/graded", "Graded washes", "flat wash tutorial"
+        ),
     ]
 
 

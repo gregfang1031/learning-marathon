@@ -266,13 +266,14 @@ def progress_from_event(event: dict[str, Any]) -> list[Progress]:
         results = (
             tool_result.get("results", []) if isinstance(tool_result, dict) else []
         )
+        asked = tool_result.get("query") if isinstance(tool_result, dict) else None
+        query = asked.strip() if isinstance(asked, str) else ""
         for result in results if isinstance(results, list) else []:
             links = result.get("content", []) if isinstance(result, dict) else []
             for link in links if isinstance(links, list) else []:
                 if isinstance(link, dict) and isinstance(link.get("url"), str):
-                    found.append(
-                        Progress("found", link["url"], str(link.get("title", "")))
-                    )
+                    title = str(link.get("title", ""))
+                    found.append(Progress("found", link["url"], title, query))
     return found
 
 

@@ -3,6 +3,10 @@ sources of the modules written in full so far."""
 
 import sqlite3
 from dataclasses import dataclass, field
+from typing import Literal
+
+# A track starts open; the learner ticks it done or skips it.
+TrackState = Literal["open", "done", "skipped"]
 
 
 @dataclass(frozen=True)
@@ -20,6 +24,7 @@ class SavedTrack:
     steps: list[str]
     minutes: int
     sources: list[SavedSource] = field(default_factory=list)
+    state: TrackState = "open"
 
 
 @dataclass(frozen=True)
@@ -105,14 +110,16 @@ def save_module_tracks(
         connection.execute("DELETE FROM plan_tracks WHERE module_id = ?", (module_id,))
         for track_position, track in enumerate(tracks, start=1):
             cursor = connection.execute(
-                "INSERT INTO plan_tracks (module_id, position, title, knowledge, minutes)"
-                " VALUES (?, ?, ?, ?, ?)",
+                "INSERT INTO plan_tracks"
+                " (module_id, position, title, knowledge, minutes, state)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
                 (
                     module_id,
                     track_position,
                     track.title,
                     track.knowledge,
                     track.minutes,
+                    track.state,
                 ),
             )
             track_id = cursor.lastrowid
@@ -156,8 +163,14 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
         (marathon_id,),
     ).fetchall():
         tracks = []
-        for track_id, track_title, knowledge, track_minutes in connection.execute(
-            "SELECT id, title, knowledge, minutes FROM plan_tracks"
+        for (
+            track_id,
+            track_title,
+            knowledge,
+            track_minutes,
+            state,
+        ) in connection.execute(
+            "SELECT id, title, knowledge, minutes, state FROM plan_tracks"
             " WHERE module_id = ? ORDER BY position",
             (module_id,),
         ).fetchall():
@@ -177,7 +190,7 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
                 )
             ]
             tracks.append(
-                SavedTrack(track_title, knowledge, steps, track_minutes, sources)
+                SavedTrack(track_title, knowledge, steps, track_minutes, sources, state)
             )
         modules.append(
             SavedModule(
@@ -192,3 +205,24 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
             )
         )
     return SavedPlan(overview=row[0], modules=modules)
+
+
+def set_track_state(
+    connection: sqlite3.Connection,
+    marathon_id: int,
+    module_position: int,
+    track_position: int,
+    state: TrackState,
+) -> None:
+    """Tick a track off, skip it, or open it again."""
+    with connection:
+        updated = connection.execute(
+            "UPDATE plan_tracks SET state = ? WHERE position = ? AND module_id ="
+            " (SELECT id FROM plan_modules WHERE marathon_id = ? AND position = ?)",
+            (state, track_position, marathon_id, module_position),
+        )
+        if updated.rowcount == 0:
+            raise ValueError(
+                f"Marathon {marathon_id} has no track {track_position} in module "
+                f"{module_position}."
+            )
