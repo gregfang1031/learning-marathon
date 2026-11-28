@@ -98,6 +98,11 @@ MIGRATIONS: list[str] = [
         SELECT id, 1, instructions FROM plan_tracks WHERE instructions <> '';
     ALTER TABLE plan_tracks DROP COLUMN instructions;
     """,
+    # 5: the learner ticks a track off when they finish it, or skips it.
+    """
+    ALTER TABLE plan_tracks ADD COLUMN state TEXT NOT NULL DEFAULT 'open'
+        CHECK (state IN ('open', 'done', 'skipped'));
+    """,
 ]
 
 

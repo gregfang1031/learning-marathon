@@ -9,8 +9,9 @@ import os
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QSettings, Qt
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import QApplication, QGraphicsDropShadowEffect, QWidget
 
@@ -57,8 +58,25 @@ DARK = Palette(
 
 FONT = "Segoe UI"
 QUESTION_FONT = "Georgia"  # a serif for interview questions, so the question stands out
+# The same serif sets apart text to read (the AI's knowledge, focus and overviews) from the
+# sans-serif buttons, labels and facts around it.
+READING_FONT = QUESTION_FONT
 FONT_SIZE_PT = 10
 QUESTION_FONT_SIZE_PT = 15
+# Sizes, largest first, so each kind of content is found at a glance.
+TITLE_SIZE_PT = FONT_SIZE_PT + 8  # a plan's title
+HEADING_SIZE_PT = FONT_SIZE_PT + 5  # a card's or a module's heading
+SUBHEADING_SIZE_PT = FONT_SIZE_PT + 2  # a track's title
+READING_SIZE_PT = FONT_SIZE_PT + 1
+META_SIZE_PT = FONT_SIZE_PT - 1  # chips and small facts
+LABEL_SIZE_PT = FONT_SIZE_PT - 2  # small spaced capitals naming a part (FOCUS)
+# Spacing, smallest first: inside a part, between parts, between sections.
+SPACE_S = 6
+SPACE_M = 12
+SPACE_L = 22
+ICON_SIZE = 16
+CIRCLE_SIZE = 26  # the number circle beside each module
+TOP_BAR_HEIGHT = 48
 DOT_SIZE = 8
 DOT_SPACING = 6
 ANSWER_HEIGHT = 110
@@ -67,6 +85,8 @@ REVIEW_PART_WIDTH = 460  # each part of the review card takes about three quarte
 REVIEW_PART_SPACING = 22
 CARD_RADIUS = 12
 FIELD_RADIUS = 8
+CHIP_RADIUS = 11  # fully round ends at chip height
+PROGRESS_HEIGHT = 6
 CARD_PADDING = 32  # airy: generous space inside cards
 PAGE_MARGIN = 40  # and around them
 FIELD_SPACING = 14
@@ -127,7 +147,80 @@ def style_sheet(palette: Palette) -> str:
     }}
     QMainWindow, QStackedWidget > QWidget {{ background: {p.page}; }}
     QFrame[role="card"] {{ background: {p.surface}; border-radius: {CARD_RADIUS}px; }}
-    QLabel[role="heading"] {{ font-size: {FONT_SIZE_PT + 5}pt; font-weight: 600; }}
+    QLabel[role="heading"] {{ font-size: {HEADING_SIZE_PT}pt; font-weight: 600; }}
+    QLabel[role="title"] {{ font-size: {TITLE_SIZE_PT}pt; font-weight: 600; }}
+    QLabel[role="reading"] {{
+        font-family: "{READING_FONT}";
+        font-size: {READING_SIZE_PT}pt;
+    }}
+    QLabel[role="label"] {{
+        color: {p.text_muted};
+        font-size: {LABEL_SIZE_PT}pt;
+        font-weight: 600;
+        letter-spacing: 1px;
+    }}
+    QLabel[role="meta"] {{ color: {p.text_muted}; font-size: {META_SIZE_PT}pt; }}
+    QFrame[role="chip"] {{ background: {p.page}; border-radius: {CHIP_RADIUS}px; }}
+    QLabel[role="chip_text"] {{ font-size: {META_SIZE_PT}pt; }}
+    QFrame[role="outcome"] {{ background: {p.accent_soft}; border-radius: {FIELD_RADIUS}px; }}
+    QLabel[role="outcome"] {{ color: {p.text}; }}
+    QLabel[role="kind"] {{
+        color: {p.text_muted};
+        font-size: {LABEL_SIZE_PT}pt;
+        font-weight: 600;
+        letter-spacing: 1px;
+    }}
+    QLabel[role="stat_value"] {{ font-size: {HEADING_SIZE_PT}pt; font-weight: 600; }}
+    QLabel[role="stat_label"] {{ color: {p.text_muted}; font-size: {META_SIZE_PT}pt; }}
+    QFrame[role="stat"] {{ background: {p.page}; border-radius: {FIELD_RADIUS}px; }}
+    QLabel[role="circle"] {{
+        border: 1px solid {p.border};
+        border-radius: {CIRCLE_SIZE // 2}px;
+        color: {p.text_muted};
+        font-size: {META_SIZE_PT}pt;
+        font-weight: 600;
+    }}
+    QLabel[role="circle"][state="current"] {{
+        background: {p.accent};
+        border: 1px solid {p.accent};
+        color: {p.on_accent};
+    }}
+    QLabel[role="circle"][state="done"] {{
+        background: {p.accent_soft};
+        border: 1px solid {p.accent_soft};
+        color: {p.accent};
+    }}
+    QFrame[role="line"] {{ background: {p.border}; }}
+    QFrame[role="line"][state="done"] {{ background: {p.accent}; }}
+    QLabel[role="track_title"] {{ font-size: {SUBHEADING_SIZE_PT}pt; font-weight: 600; }}
+    QFrame[role="track"][state="done"] QLabel[role="track_title"] {{ color: {p.text_muted}; }}
+    QFrame[role="track"][state="skipped"] QLabel[role="track_title"] {{
+        color: {p.text_muted};
+        text-decoration: line-through;
+    }}
+    QFrame[role="top_bar"] {{ background: {p.surface}; border-bottom: 1px solid {p.border}; }}
+    QLabel[role="app_name"] {{ font-weight: 600; }}
+    QPushButton[role="tab"], QPushButton[role="segment"] {{
+        background: transparent;
+        border: none;
+        border-radius: {FIELD_RADIUS}px;
+        padding: 6px 14px;
+        color: {p.text_muted};
+    }}
+    QPushButton[role="tab"]:hover, QPushButton[role="segment"]:hover {{ color: {p.text}; }}
+    QPushButton[role="tab"]:checked, QPushButton[role="segment"]:checked {{
+        background: {p.accent_soft};
+        color: {p.text};
+        font-weight: 600;
+    }}
+    QFrame[role="segments"] {{ border: 1px solid {p.border}; border-radius: {FIELD_RADIUS}px; }}
+    QProgressBar {{
+        background: {p.page};
+        border: none;
+        border-radius: {PROGRESS_HEIGHT // 2}px;
+        max-height: {PROGRESS_HEIGHT}px;
+    }}
+    QProgressBar::chunk {{ background: {p.accent}; border-radius: {PROGRESS_HEIGHT // 2}px; }}
     QLabel[role="field"] {{ color: {p.text_muted}; }}
     QLabel[role="error"] {{ color: {p.error}; }}
     QLabel[role="hint"] {{ color: {p.text_muted}; }}
@@ -219,8 +312,6 @@ def style_sheet(palette: Palette) -> str:
     QListWidget[role="modules"] {{ background: transparent; border: none; }}
     QListWidget[role="modules"]::item {{
         border-radius: {FIELD_RADIUS}px;
-        padding: {MODULE_ROW_PADDING_Y}px {MODULE_ROW_PADDING_X}px;
-        margin-bottom: {MODULE_ROW_GAP}px;
         color: {p.text};
     }}
     QListWidget[role="modules"]::item:hover {{ background: {p.page}; }}
@@ -269,15 +360,53 @@ def apply_theme(app: QApplication) -> None:
     # Fusion draws every widget the same way on every Windows version, so the style sheet
     # looks as designed.
     app.setStyle("Fusion")
+    restyle(app)
+    app.styleHints().colorSchemeChanged.connect(lambda: restyle(app))
+
+
+# The palette in use, for the few things a style sheet can't color (icons).
+current_palette = LIGHT
+
+ThemeChoice = Literal["system", "light", "dark"]
+THEME_CHOICES: tuple[ThemeChoice, ...] = ("system", "light", "dark")
+THEME_SETTING = "appearance/theme"
+
+
+def saved_theme() -> ThemeChoice:
+    value = QSettings().value(THEME_SETTING, "system")
+    return value if value in THEME_CHOICES else "system"  # type: ignore[return-value]
+
+
+# The learner's choice in Settings; "system" follows Windows.
+chosen_theme: ThemeChoice = "system"
+
+
+def restyle(app: QApplication) -> None:
+    """Color the app for the chosen theme, or for Windows' light or dark mode."""
+    global current_palette
+    if chosen_theme == "system":
+        current_palette = palette_for(app.styleHints().colorScheme())
+    else:
+        current_palette = LIGHT if chosen_theme == "light" else DARK
+    app.setStyleSheet(style_sheet(current_palette))
+    # Set last, so widgets that redraw on a palette change (icons) see the new colors.
+    app.setPalette(qt_palette(current_palette))
+
+
+def choose_theme(app: QApplication, choice: ThemeChoice) -> None:
+    """Follow Windows, or always use light or dark; saved for the next time the app opens."""
+    global chosen_theme
+    chosen_theme = choice
+    # Also tell Qt, so the parts Windows draws (such as the title bar) match where it can.
     hints = app.styleHints()
-
-    def restyle() -> None:
-        palette = palette_for(hints.colorScheme())
-        app.setPalette(qt_palette(palette))
-        app.setStyleSheet(style_sheet(palette))
-
-    restyle()
-    hints.colorSchemeChanged.connect(restyle)
+    if choice == "system":
+        hints.unsetColorScheme()
+    else:
+        hints.setColorScheme(
+            Qt.ColorScheme.Light if choice == "light" else Qt.ColorScheme.Dark
+        )
+    QSettings().setValue(THEME_SETTING, choice)
+    restyle(app)
 
 
 def add_card_shadow(card: QWidget) -> None:

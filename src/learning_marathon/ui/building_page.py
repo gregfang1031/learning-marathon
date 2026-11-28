@@ -13,6 +13,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QScrollArea,
     QVBoxLayout,
@@ -35,9 +36,12 @@ from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
+    CircleLabel,
+    IconLabel,
     card_layout,
     clear_layout,
     make_card,
+    make_chip,
     make_label,
     restyle,
 )
@@ -65,7 +69,8 @@ class BuildingPage(QWidget):
         self.searches: list[SearchLines] = []
 
         self.heading = make_label("heading", "Building your plan!")
-        self.steps = [make_label("step"), make_label("step")]
+        self.stepper = Stepper()
+        self.status = make_label("meta")
         self.search_box = QVBoxLayout()
         self.search_box.setSpacing(theme.FIELD_SPACING // 2)
         self.notice = make_label("error", UNREADABLE_NOTICE)
@@ -88,8 +93,8 @@ class BuildingPage(QWidget):
         progress_card = make_card()
         inside = card_layout(progress_card)
         inside.addWidget(self.heading)
-        for step in self.steps:
-            inside.addWidget(step)
+        inside.addWidget(self.stepper)
+        inside.addWidget(self.status)
         inside.addSpacing(theme.FIELD_SPACING)
         inside.addLayout(self.search_box)
         inside.addWidget(self.notice)
@@ -235,31 +240,31 @@ class BuildingPage(QWidget):
         self.see_plan_button.setVisible(True)
 
     def set_steps(self, outline_state: str, module_state: str) -> None:
-        texts = {
-            "running": "Step 1 of 2: writing your outline…",
-            "done": "Step 1 of 2: outline ready",
-            "waiting": "Step 1 of 2: your outline",
-        }
-        module_texts = {
-            "running": "Step 2 of 2: writing module 1, with web search…",
-            "done": "Step 2 of 2: module 1 ready",
-            "waiting": "Step 2 of 2: module 1",
-        }
-        for label, state, text in (
-            (self.steps[0], outline_state, texts[outline_state]),
-            (self.steps[1], module_state, module_texts[module_state]),
-        ):
-            label.setText(text)
-            label.setProperty("state", state)
-            restyle(label)
+        self.stepper.set_states(outline_state, module_state)
+        if outline_state == "running":
+            self.status.setText("Writing your outline…")
+        elif module_state == "running":
+            self.status.setText("Writing module 1, with web search…")
+        elif module_state == "done":
+            self.status.setText("Outline and module 1 are ready.")
+        else:
+            self.status.setText("")
 
     def show_progress(self, progress: Progress) -> None:
         if progress.kind == "search":
             self.add_search(progress.text)
         elif progress.kind == "found":
-            if not self.searches:
-                self.add_search("")  # results with no search before them still show
-            self.searches[-1].add_result(progress.title or progress.text)
+            self.search_for(progress.query).add_result(progress.title or progress.text)
+
+    def search_for(self, query: str) -> "SearchLines":
+        """The search a result answers. Searches can run at once, so it isn't always the
+        latest one; a result that names no known search goes under the latest."""
+        for lines in reversed(self.searches):
+            if query and lines.text == query:
+                return lines
+        if not self.searches:
+            self.add_search("")  # results with no search before them still show
+        return self.searches[-1]
 
     def add_search(self, query: str) -> None:
         lines = SearchLines(query)
@@ -291,27 +296,68 @@ class BuildingPage(QWidget):
         return self.basics, self.interview
 
 
+class Stepper(QWidget):
+    """The two steps of writing a plan, as circles joined by a line."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.circles = [CircleLabel(1), CircleLabel(2)]
+        self.line = QFrame()
+        self.line.setProperty("role", "line")
+        self.line.setFixedHeight(2)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, theme.SPACE_S, 0, theme.SPACE_S)
+        row.setSpacing(theme.SPACE_S)
+        row.addWidget(self.circles[0])
+        row.addWidget(make_label("", "Outline"))
+        row.addWidget(self.line, stretch=1)
+        row.addWidget(self.circles[1])
+        row.addWidget(make_label("", "Module 1"))
+
+    def set_states(self, outline_state: str, module_state: str) -> None:
+        circle_state = {"waiting": "upcoming", "running": "current", "done": "done"}
+        self.circles[0].set_state(circle_state[outline_state])
+        self.circles[1].set_state(circle_state[module_state])
+        self.line.setProperty("state", "done" if outline_state == "done" else "")
+        restyle(self.line)
+
+
 class SearchLines(QWidget):
-    """One web search: its query, and under it the titles of the results it found."""
+    """One web search: its query and how many results it found, then the first titles."""
 
     def __init__(self, query: str) -> None:
         super().__init__()
         self.found = 0
+        self.text = query
         self.query = make_label("search", f"“{query}”" if query else "Search results")
+        self.count = make_chip("link", "")
+        self.count.setVisible(False)
+        heading = QHBoxLayout()
+        heading.setSpacing(theme.SPACE_S)
+        heading.addWidget(IconLabel("search"), alignment=Qt.AlignmentFlag.AlignTop)
+        heading.addWidget(self.query, stretch=1)
+        heading.addWidget(self.count, alignment=Qt.AlignmentFlag.AlignTop)
         self.titles = QVBoxLayout()
-        self.titles.setContentsMargins(theme.RESULT_INDENT, 0, 0, 0)
+        self.titles.setContentsMargins(theme.RESULT_INDENT + theme.ICON_SIZE, 0, 0, 0)
         self.titles.setSpacing(0)
         self.more = make_label("result")
         self.more.setVisible(False)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
         column.setSpacing(2)
-        column.addWidget(self.query)
+        column.addLayout(heading)
         column.addLayout(self.titles)
         self.titles.addWidget(self.more)
 
     def add_result(self, title: str) -> None:
         self.found += 1
+        chip_text = next(
+            label
+            for label in self.count.findChildren(QLabel)
+            if label.property("role") == "chip_text"
+        )
+        chip_text.setText(f"{self.found} {'result' if self.found == 1 else 'results'}")
+        self.count.setVisible(True)
         if self.found <= TITLES_PER_SEARCH:
             # Before the "and N more" line, which stays last.
             self.titles.insertWidget(

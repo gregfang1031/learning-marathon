@@ -1,72 +1,116 @@
 """The plan page: every module listed on the left, the chosen one in full on the right.
 
 A module shows its focus, what it builds on and its outcome, then its tracks, each in its own
-field with Knowledge, Steps and Links as dropdowns. Modules after the first are written when
-the learner reaches them, so until then they show only their outline.
+field with Knowledge, Steps and Links as dropdowns. The learner ticks a track off when they
+finish it, or skips it; progress is weighted by minutes. Modules after the first are written
+when the learner reaches them, so until then they show only their outline.
 """
 
 import html
+import sqlite3
+from collections.abc import Callable
 from datetime import date
 
-from PySide6.QtCore import QRect, QSize, Qt
+from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
+    QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
     QListWidget,
+    QListWidgetItem,
+    QProgressBar,
+    QPushButton,
     QScrollArea,
-    QStyle,
     QToolButton,
     QVBoxLayout,
     QWidget,
 )
 
 from learning_marathon.core.guardrails import normalize_link
-from learning_marathon.core.plan import Schedule, schedule
+from learning_marathon.core.plan import (
+    Schedule,
+    current_module,
+    module_finished,
+    percent_done,
+    schedule,
+)
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.storage.plans import (
     SavedModule,
     SavedPlan,
     SavedSource,
     SavedTrack,
+    TrackState,
+    get_plan,
+    set_track_state,
 )
 from learning_marathon.ui import theme
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
+    CircleLabel,
+    IconLabel,
     card_layout,
+    chip_row,
     clear_layout,
     make_card,
+    make_chip,
     make_label,
+    make_stat,
+    restyle,
 )
 
 NOT_WRITTEN = "written when you get here"
+KIND_ICONS = {
+    "video": "video",
+    "article": "file-text",
+    "course": "school",
+    "book": "book",
+    "tool": "tool",
+    "exercise": "list-check",
+}
 
 
 class PlanPage(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, connection: sqlite3.Connection) -> None:
         super().__init__()
+        self.connection = connection
+        self.marathon_id = 0
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
+        self.module_index = 0
 
-        self.title = make_label("heading")
-        self.details = make_label("hint")
-        self.overview = make_label("hint")
+        self.title = make_label("title")
+        self.stats = QHBoxLayout()
+        self.stats.setSpacing(theme.SPACE_S)
+        self.dates = QHBoxLayout()
+        self.progress = QProgressBar()
+        self.progress.setTextVisible(False)
+        self.progress.setRange(0, 100)
+        self.overview = make_label("reading")
         self.too_long = make_label("error")
         self.too_long.setVisible(False)
+        self.error = make_label("error")
+        self.error.setVisible(False)
         self.module_list = ModuleList()
         self.module_list.currentRowChanged.connect(self.show_module)
         list_card = make_card()
         list_card.setFixedWidth(theme.MODULE_LIST_WIDTH)
         inside = card_layout(list_card)
-        for widget in (self.title, self.details, self.overview, self.too_long):
+        inside.setSpacing(theme.SPACE_M)
+        inside.addWidget(self.title)
+        inside.addLayout(self.stats)
+        inside.addLayout(self.dates)
+        inside.addWidget(self.progress)
+        for widget in (self.overview, self.too_long, self.error):
             inside.addWidget(widget)
-        inside.addSpacing(theme.FIELD_SPACING)
+        inside.addSpacing(theme.SPACE_S)
         inside.addWidget(self.module_list)
 
         # Rebuilt each time a module is chosen.
         self.detail = QVBoxLayout()
-        self.detail.setSpacing(theme.FIELD_SPACING)
+        self.detail.setSpacing(theme.SPACE_L)
         detail_card = make_card()
         card_layout(detail_card).addLayout(self.detail)
 
@@ -93,14 +137,33 @@ class PlanPage(QWidget):
         page.setContentsMargins(0, 0, 0, 0)
         page.addWidget(self.scroll_area)
 
-    def show_plan(self, title: str, basics: MarathonBasics, plan: SavedPlan) -> None:
+    def show_plan(
+        self, marathon_id: int, title: str, basics: MarathonBasics, plan: SavedPlan
+    ) -> None:
+        self.marathon_id = marathon_id
         self.plan = plan
         paced = schedule([module.minutes for module in plan.modules], basics)
         self.schedule = paced
         self.title.setText(title)
-        self.details.setText(
-            f"{basics.hours_per_week:g} hours a week · "
-            f"{show_date(basics.start_date)} to {show_date(basics.end_date)}"
+        weeks = round(((basics.end_date - basics.start_date).days + 1) / 7)
+        clear_layout(self.stats)
+        self.percent = make_stat("0%", "done")
+        for tile in (
+            make_stat(str(weeks), "weeks"),
+            make_stat(f"{basics.hours_per_week:g} h", "a week"),
+            self.percent,
+        ):
+            self.stats.addWidget(tile, stretch=1)
+        clear_layout(self.dates)
+        self.dates.addLayout(
+            chip_row(
+                [
+                    make_chip(
+                        "calendar",
+                        f"{show_date(basics.start_date)} to {show_date(basics.end_date)}",
+                    )
+                ]
+            )
         )
         self.overview.setText(plan.overview)
         self.overview.setVisible(bool(plan.overview.strip()))
@@ -109,64 +172,116 @@ class PlanPage(QWidget):
             f"{paced.available_minutes} you have."
         )
         self.too_long.setVisible(not paced.fits)
+        self.error.setVisible(False)
 
-        # Filled, and module 1 chosen, without signals, so module 1 is drawn once, below.
+        # Filled, and the current module chosen, without signals, so it is drawn once, below.
+        start = current_module(plan) or 0
         self.module_list.blockSignals(True)
         self.module_list.clear()
         for index, module in enumerate(plan.modules):
-            self.module_list.addItem(
-                f"{index + 1}. {module.title}\n{self.weeks_line(index, module)}"
+            self.module_list.add_row(
+                ModuleRow(index, module, self.weeks_line(index, module))
             )
         if plan.modules:
-            self.module_list.setCurrentRow(0)
+            self.module_list.setCurrentRow(start)
         self.module_list.blockSignals(False)
         self.module_list.fit_height()
+        self.show_progress()
         if plan.modules:
-            self.show_module(0)
+            self.show_module(start)
 
     def show_module(self, index: int) -> None:
         plan, plan_schedule = self.require_plan()
         if not 0 <= index < len(plan.modules):
             return  # the list was cleared
+        self.module_index = index
         module = plan.modules[index]
         clear_layout(self.detail)
 
-        self.detail.addWidget(make_label("heading", module.title))
+        heading = QVBoxLayout()
+        heading.setSpacing(theme.SPACE_S)
+        heading.addWidget(make_label("heading", module.title))
         first, last = plan_schedule.weeks[index]
         weeks = f"Week {first}" if first == last else f"Weeks {first}–{last}"
-        facts = [weeks, f"{module.minutes} min"]
+        chips = [
+            make_chip("calendar", weeks),
+            make_chip("clock", f"{module.minutes} min"),
+        ]
         if module.tracks:
-            facts.append(f"{len(module.tracks)} tracks")
-        self.detail.addWidget(make_label("hint", " · ".join(facts)))
-        self.add_field("Focus", module.focus)
-        if module.builds_on.strip():
-            self.add_field("Builds on", module.builds_on)
-        self.add_field("Outcome", module.outcome)
+            chips.append(make_chip("list-check", f"{len(module.tracks)} tracks"))
+        if module.dropped_sources and not module.results_unreadable:
+            chips.append(make_chip("link-off", dropped_note(module.dropped_sources)))
+        heading.addLayout(chip_row(chips))
+        self.detail.addLayout(heading)
         if module.results_unreadable:
             # Every link was left out, but not because the searches came back empty.
             self.detail.addWidget(make_label("error", UNREADABLE_NOTICE))
-        elif module.dropped_sources:
-            self.detail.addWidget(
-                make_label("hint", dropped_note(module.dropped_sources))
-            )
+
+        self.add_field("Focus", module.focus)
+        if module.builds_on.strip():
+            self.add_field("Builds on", module.builds_on)
+        self.detail.addWidget(outcome_box(module.outcome))
 
         if not module.tracks:
             self.detail.addWidget(make_label("hint", f"Its tracks are {NOT_WRITTEN}."))
         for track_index, track in enumerate(module.tracks):
-            self.detail.addWidget(TrackField(track, opened=track_index == 0))
+            self.detail.addWidget(
+                TrackField(
+                    track,
+                    opened=track_index == 0,
+                    on_state=lambda state, at=track_index: self.set_state(at, state),
+                )
+            )
         self.scroll_area.verticalScrollBar().setValue(0)
+
+    def set_state(self, track_index: int, state: TrackState) -> bool:
+        """Save a tick or a skip, then show the progress it makes. False if it didn't save."""
+        try:
+            set_track_state(
+                self.connection,
+                self.marathon_id,
+                self.module_index + 1,
+                track_index + 1,
+                state,
+            )
+            plan = get_plan(self.connection, self.marathon_id)
+        except (sqlite3.Error, ValueError) as error:
+            self.error.setText(f"Couldn't save that: {error}")
+            self.error.setVisible(True)
+            return False
+        self.error.setVisible(False)
+        if plan is not None:
+            self.plan = plan
+            self.show_progress()
+        return True
+
+    def show_progress(self) -> None:
+        plan, _ = self.require_plan()
+        percent = percent_done(plan)
+        value = self.percent.findChildren(QLabel)[0]
+        value.setText(f"{percent}%")
+        self.progress.setValue(percent)
+        current = current_module(plan)
+        for index, module in enumerate(plan.modules):
+            if module_finished(module):
+                state = "done"
+            elif index == current:
+                state = "current"
+            else:
+                state = "upcoming"
+            self.module_list.row_at(index).set_state(state)
 
     def add_field(self, name: str, text: str) -> None:
         field = QVBoxLayout()
-        field.setSpacing(2)
-        field.addWidget(make_label("field", name))
-        field.addWidget(make_label("", text))
+        field.setSpacing(theme.SPACE_S)
+        field.addWidget(make_label("label", name.upper()))
+        field.addWidget(make_label("reading", text))
         self.detail.addLayout(field)
 
     def weeks_line(self, index: int, module: SavedModule) -> str:
         _, plan_schedule = self.require_plan()
         first, last = plan_schedule.weeks[index]
-        weeks = f"week {first}" if first == last else f"weeks {first}–{last}"
+        weeks = f"Weeks {first}–{last}" if first != last else f"Week {first}"
         return weeks if module.tracks else f"{weeks}\n{NOT_WRITTEN}"
 
     def require_plan(self) -> tuple[SavedPlan, Schedule]:
@@ -175,21 +290,59 @@ class PlanPage(QWidget):
         return self.plan, self.schedule
 
 
+class ModuleRow(QWidget):
+    """One module in the list: its number circle, its title and its weeks."""
+
+    def __init__(self, index: int, module: SavedModule, weeks: str) -> None:
+        super().__init__()
+        self.circle = CircleLabel(index + 1)
+        self.name = make_label("", module.title)
+        self.weeks = make_label("meta", weeks)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        text.addWidget(self.name)
+        text.addWidget(self.weeks)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(
+            theme.MODULE_ROW_PADDING_X,
+            theme.MODULE_ROW_PADDING_Y,
+            theme.MODULE_ROW_PADDING_X,
+            theme.MODULE_ROW_PADDING_Y,
+        )
+        row.setSpacing(theme.SPACE_M)
+        row.addWidget(self.circle, alignment=Qt.AlignmentFlag.AlignTop)
+        row.addLayout(text, stretch=1)
+
+    def set_state(self, state: str) -> None:
+        self.circle.set_state(state)
+
+
 class ModuleList(QListWidget):
-    """The plan's modules, one wrapping row each.
+    """The plan's modules, one row each, chosen with the mouse or the arrow keys.
 
     It is as tall as all its rows, so the whole page scrolls rather than the list.
     """
 
     def __init__(self) -> None:
         super().__init__()
+        self.rows: list[ModuleRow] = []
         self.setProperty("role", "modules")
-        self.setWordWrap(True)
-        self.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.setFrameShape(QFrame.Shape.NoFrame)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setResizeMode(QListWidget.ResizeMode.Adjust)
+
+    def clear(self) -> None:
+        super().clear()
+        self.rows = []
+
+    def add_row(self, row: ModuleRow) -> None:
+        item = QListWidgetItem()
+        self.addItem(item)
+        self.setItemWidget(item, row)
+        self.rows.append(row)
+
+    def row_at(self, index: int) -> ModuleRow:
+        return self.rows[index]
 
     def resizeEvent(self, event: QResizeEvent) -> None:
         super().resizeEvent(event)
@@ -198,50 +351,94 @@ class ModuleList(QListWidget):
     def fit_height(self) -> None:
         """Give each row the height its wrapped text needs, and the list their total."""
         width = self.viewport().width()
-        # Qt draws the text inside the padding and its own small margin on each side.
-        margin = self.style().pixelMetric(
-            QStyle.PixelMetric.PM_FocusFrameHMargin, None, self
-        )
-        text_width = max(width - 2 * (theme.MODULE_ROW_PADDING_X + margin + 1), 1)
         total = 0
-        for row in range(self.count()):
-            item = self.item(row)
-            text = self.fontMetrics().boundingRect(
-                QRect(0, 0, text_width, 100_000), Qt.TextFlag.TextWordWrap, item.text()
-            )
-            height = (
-                text.height() + 2 * theme.MODULE_ROW_PADDING_Y + theme.MODULE_ROW_GAP
-            )
-            item.setSizeHint(QSize(width, height))
+        for index, row in enumerate(self.rows):
+            height = row.heightForWidth(width)
+            if height < 0:
+                height = row.sizeHint().height()
+            height += theme.MODULE_ROW_GAP
+            self.item(index).setSizeHint(QSize(width, height))
             total += height
         self.setFixedHeight(total + 2 * self.frameWidth())
 
 
 class TrackField(QFrame):
-    """One track in its own field: its title and minutes, then three dropdowns."""
+    """One track in its own field: a tick box, its title and facts, then three dropdowns."""
 
-    def __init__(self, track: SavedTrack, *, opened: bool) -> None:
+    def __init__(
+        self,
+        track: SavedTrack,
+        *,
+        opened: bool,
+        on_state: Callable[[TrackState], bool] = lambda state: True,
+    ) -> None:
         super().__init__()
+        self.on_state = on_state
+        self.state: TrackState = track.state
         self.setProperty("role", "track")
         column = QVBoxLayout(self)
         pad = theme.CARD_PADDING // 2
         column.setContentsMargins(pad, pad, pad, pad)
-        column.setSpacing(4)
+        column.setSpacing(theme.SPACE_S)
+
+        self.tick = QCheckBox()
+        self.tick.setAccessibleName(f"Done: {track.title}")
+        self.tick.setToolTip("Tick it off when you finish this track")
+        self.tick.toggled.connect(self.ticked)
+        self.skip_button = QPushButton()
+        self.skip_button.setProperty("role", "secondary")
+        self.skip_button.clicked.connect(self.skip_clicked)
         heading = QHBoxLayout()
+        heading.setSpacing(theme.SPACE_M)
+        heading.addWidget(self.tick)
         heading.addWidget(make_label("track_title", track.title), stretch=1)
-        heading.addWidget(make_label("hint", f"{track.minutes} min"))
+        links = sum(1 for s in track.sources if normalize_link(s.url) is not None)
+        facts = [make_chip("clock", f"{track.minutes} min")]
+        if links:
+            facts.append(
+                make_chip("link", f"{links} {'link' if links == 1 else 'links'}")
+            )
+        for chip in facts:
+            heading.addWidget(chip)
+        heading.addWidget(self.skip_button)
         column.addLayout(heading)
 
         steps = "\n".join(
             f"{number}. {step}" for number, step in enumerate(track.steps, start=1)
         )
         self.sections = [
-            Section("Knowledge", text_body(track.knowledge), opened=opened),
-            Section("Steps", text_body(steps), opened=opened),
+            Section("Knowledge", text_body(track.knowledge, "reading"), opened=opened),
+            Section("Steps", text_body(steps, ""), opened=opened),
             Section("Links", links_body(track.sources), opened=opened),
         ]
         for section in self.sections:
             column.addWidget(section)
+        self.show_state(track.state)
+
+    def ticked(self, checked: bool) -> None:
+        self.change_to("done" if checked else "open")
+
+    def skip_clicked(self) -> None:
+        self.change_to("open" if self.state == "skipped" else "skipped")
+
+    def change_to(self, state: TrackState) -> None:
+        """Show the new state only if it was saved; otherwise put the old one back."""
+        previous = self.state
+        self.show_state(state)
+        if not self.on_state(state):
+            self.show_state(previous)
+
+    def show_state(self, state: TrackState) -> None:
+        self.state = state
+        self.tick.blockSignals(True)
+        self.tick.setChecked(state == "done")
+        self.tick.blockSignals(False)
+        self.tick.setEnabled(state != "skipped")
+        self.skip_button.setText("Unskip" if state == "skipped" else "Skip")
+        self.setProperty("state", state)
+        restyle(self)
+        for label in self.findChildren(QLabel):
+            restyle(label)
 
 
 class Section(QWidget):
@@ -258,7 +455,7 @@ class Section(QWidget):
         self.header.toggled.connect(self.set_open)
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
-        column.setSpacing(2)
+        column.setSpacing(theme.SPACE_S)
         column.addWidget(self.header)
         column.addWidget(body)
         self.header.setChecked(opened)
@@ -270,11 +467,27 @@ class Section(QWidget):
         self.body.setVisible(opened)
 
 
-def text_body(text: str) -> QWidget:
+def outcome_box(text: str) -> QFrame:
+    """The module's outcome, set apart: it is what the learner works toward."""
+    box = QFrame()
+    box.setProperty("role", "outcome")
+    row = QHBoxLayout(box)
+    row.setContentsMargins(theme.SPACE_M, theme.SPACE_M, theme.SPACE_M, theme.SPACE_M)
+    row.setSpacing(theme.SPACE_M)
+    row.addWidget(IconLabel("target", "accent"), alignment=Qt.AlignmentFlag.AlignTop)
+    column = QVBoxLayout()
+    column.setSpacing(theme.SPACE_S)
+    column.addWidget(make_label("label", "OUTCOME"))
+    column.addWidget(make_label("outcome", text))
+    row.addLayout(column, stretch=1)
+    return box
+
+
+def text_body(text: str, role: str) -> QWidget:
     body = QWidget()
     column = QVBoxLayout(body)
     column.setContentsMargins(theme.SECTION_INDENT, 0, 0, 0)
-    column.addWidget(make_label("", text))
+    column.addWidget(make_label(role, text))
     return body
 
 
@@ -282,16 +495,24 @@ def links_body(sources: list[SavedSource]) -> QWidget:
     body = QWidget()
     column = QVBoxLayout(body)
     column.setContentsMargins(theme.SECTION_INDENT, 0, 0, 0)
-    column.setSpacing(2)
+    column.setSpacing(theme.SPACE_S)
     shown = 0
     for source in sources:
         # Only web links become clickable; the database already refuses anything else.
         if normalize_link(source.url) is None:
             continue
-        column.addWidget(link_label(source.title or source.url, source.url))
-        column.addWidget(
-            make_label("hint", f"{source.kind.capitalize()} · {source.why}")
+        row = QHBoxLayout()
+        row.setSpacing(theme.SPACE_S)
+        row.addWidget(
+            IconLabel(KIND_ICONS.get(source.kind, "link")),
+            alignment=Qt.AlignmentFlag.AlignTop,
         )
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        text.addWidget(link_label(source.title or source.url, source.url))
+        text.addWidget(make_label("meta", f"{source.kind.upper()} · {source.why}"))
+        row.addLayout(text, stretch=1)
+        column.addLayout(row)
         shown += 1
     if not shown:
         column.addWidget(make_label("hint", "No links for this track."))

@@ -19,8 +19,11 @@ from learning_marathon.core.plan import (
     SourceDraft,
     TrackDraft,
     available_minutes,
+    current_module,
+    module_finished,
     module_request,
     outline_request,
+    percent_done,
     planned_minutes,
     save_plan_outline,
     save_written_module,
@@ -31,7 +34,7 @@ from learning_marathon.core.plan import (
 from learning_marathon.storage.database import open_database
 from learning_marathon.storage.interviews import SavedFinding, SavedInterview, SavedTurn
 from learning_marathon.storage.marathons import add_marathon
-from learning_marathon.storage.plans import get_plan
+from learning_marathon.storage.plans import SavedModule, SavedPlan, SavedTrack, get_plan
 
 INTERVIEW = SavedInterview(
     title="A watercolor lake",
@@ -311,3 +314,45 @@ def test_sanity_limits_reject_a_strange_outline() -> None:
     # A single module of more than 100 hours.
     with pytest.raises(ValueError):
         ModuleOutline(title="T", focus="F", builds_on="", outcome="O", minutes=6001)
+
+
+def progress_plan(*states: str) -> SavedPlan:
+    tracks = [
+        SavedTrack(f"T{i}", "K", ["S"], minutes, [], state)  # type: ignore[arg-type]
+        for i, (minutes, state) in enumerate(zip([20, 40], states, strict=True))
+    ]
+    return SavedPlan(
+        "Plan.",
+        [
+            SavedModule("One", "F", "", "O", 60, tracks),
+            SavedModule("Two", "F", "", "O", 300),  # not written yet
+        ],
+    )
+
+
+@pytest.mark.parametrize(
+    ("states", "percent", "current"),
+    [
+        (("open", "open"), 0, 0),
+        (("done", "open"), 6, 0),  # 20 of 360 minutes
+        (("done", "skipped"), 6, 1),  # 20 of 320: skipped minutes leave the total
+        (("done", "done"), 17, 1),  # 60 of 360
+    ],
+)
+def test_progress_is_weighted_by_minutes(
+    states: tuple[str, str], percent: int, current: int
+) -> None:
+    plan = progress_plan(*states)
+    assert percent_done(plan) == percent
+    assert current_module(plan) == current
+
+
+def test_a_module_not_written_yet_is_never_finished() -> None:
+    assert not module_finished(SavedModule("Two", "F", "", "O", 300))
+
+
+def test_a_plan_with_every_track_skipped_is_all_done() -> None:
+    tracks = [SavedTrack("T", "K", ["S"], 20, [], "skipped")]
+    plan = SavedPlan("Plan.", [SavedModule("One", "F", "", "O", 20, tracks)])
+    assert current_module(plan) is None
+    assert percent_done(plan) == 100

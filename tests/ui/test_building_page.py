@@ -4,6 +4,7 @@ from collections.abc import Iterator
 import pytest
 from examples import BASICS
 from fakes import ScriptedChannel, WithProgress
+from PySide6.QtWidgets import QLabel
 from pytestqt.qtbot import QtBot
 
 from learning_marathon.ai.channel import AiError
@@ -109,7 +110,8 @@ def test_the_outline_then_module_1_are_written_and_saved(
         "1. Kit and first washes · week 1",
         "2. Mixing colors · weeks 2–3",
     ]
-    assert page.steps[1].text() == "Step 2 of 2: module 1 ready"
+    assert [c.state for c in page.stepper.circles] == ["done", "done"]
+    assert page.status.text() == "Outline and module 1 are ready."
     assert page.heading.text() == "Your plan is ready!"
     assert [s.query.text() for s in page.searches] == ["“flat wash tutorial”"]
     plan = get_plan(connection, marathon_id)
@@ -240,3 +242,52 @@ def test_a_plan_that_cannot_be_opened_can_be_tried_again(
     with qtbot.waitSignal(page.built) as built:
         page.see_plan_button.click()
     assert built.args == [marathon_id]
+
+
+def test_results_are_listed_under_their_own_search(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    # Claude Code runs searches at once, so both queries come before any results.
+    events = [
+        Progress("search", "flat wash tutorial"),
+        Progress("search", "graded wash tutorial"),
+        Progress(
+            "found", "https://example.com/flat", "Flat washes", "flat wash tutorial"
+        ),
+        Progress(
+            "found", "https://example.com/g", "Graded washes", "graded wash tutorial"
+        ),
+    ]
+    page, _, marathon_id = make_page(
+        qtbot, connection, [OUTLINE, WithProgress(DETAIL, events)]
+    )
+
+    with qtbot.waitSignal(page.built):
+        page.start(marathon_id, BASICS, INTERVIEW)
+
+    first, second = page.searches
+    assert [first.found, second.found] == [1, 1]
+
+
+def test_the_stepper_shows_which_step_is_running(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _, marathon_id = make_page(qtbot, connection, [OUTLINE, AiError("x")])
+    page.start(marathon_id, BASICS, INTERVIEW)
+    qtbot.waitUntil(lambda: page.try_again_button.isVisible())
+    # The outline is done; module 1 was running when it failed.
+    assert [c.state for c in page.stepper.circles] == ["done", "current"]
+
+
+def test_each_search_shows_how_many_results_it_found(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _, marathon_id = make_page(
+        qtbot, connection, [OUTLINE, WithProgress(DETAIL, SEARCHED)]
+    )
+    with qtbot.waitSignal(page.built):
+        page.start(marathon_id, BASICS, INTERVIEW)
+    assert not page.searches[0].count.isHidden()
+    assert "1 result" in [
+        label.text() for label in page.searches[0].count.findChildren(QLabel)
+    ]

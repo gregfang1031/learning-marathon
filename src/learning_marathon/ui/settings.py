@@ -1,0 +1,140 @@
+"""Settings, and the top bar whose tabs lead to them.
+
+Settings never open a separate window: they are a tab in the one window, beside Plan.
+"""
+
+from collections.abc import Callable
+
+from PySide6.QtCore import Signal
+from PySide6.QtGui import QShowEvent
+from PySide6.QtWidgets import (
+    QApplication,
+    QButtonGroup,
+    QFrame,
+    QHBoxLayout,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from learning_marathon.ui import theme
+from learning_marathon.ui.theme import ThemeChoice, choose_theme, saved_theme
+from learning_marathon.ui.widgets import IconButton, card_layout, make_card, make_label
+
+THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
+    ("system", "System", "device-desktop"),
+    ("light", "Light", "sun"),
+    ("dark", "Dark", "moon"),
+]
+
+
+class TopBar(QFrame):
+    """A slim bar on every screen: the app's name, and its tabs, Plan and Settings.
+
+    The tab for the screen in view is highlighted. Plan always returns to where the learner
+    is in their marathon (the form, the interview, the build or the plan).
+    """
+
+    plan_clicked = Signal()
+    settings_clicked = Signal()
+
+    def __init__(self, app_name: str) -> None:
+        super().__init__()
+        self.setProperty("role", "top_bar")
+        self.setFixedHeight(theme.TOP_BAR_HEIGHT)
+        self.plan_button = IconButton("list-check", "Plan", role="tab")
+        self.settings_button = IconButton("settings", "Settings", role="tab")
+        self.tabs = QButtonGroup(self)
+        self.tabs.setExclusive(True)
+        for button in (self.plan_button, self.settings_button):
+            button.setCheckable(True)
+            self.tabs.addButton(button)
+        self.plan_button.clicked.connect(self.plan_clicked)
+        self.settings_button.clicked.connect(self.settings_clicked)
+        row = QHBoxLayout(self)
+        row.setContentsMargins(theme.PAGE_MARGIN // 2, 0, theme.PAGE_MARGIN // 2, 0)
+        row.setSpacing(theme.SPACE_S)
+        row.addWidget(make_label("app_name", app_name))
+        row.addStretch()
+        row.addWidget(self.plan_button)
+        row.addWidget(self.settings_button)
+        self.show_current("plan")
+
+    def show_current(self, tab: str) -> None:
+        button = self.settings_button if tab == "settings" else self.plan_button
+        button.setChecked(True)
+
+
+class SettingsPanel(QWidget):
+    """The settings, in a card. The first is Appearance: System, Light or Dark."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.theme_buttons = QButtonGroup(self)
+        self.theme_buttons.setExclusive(True)
+        segments = QFrame()
+        segments.setProperty("role", "segments")
+        segment_row = QHBoxLayout(segments)
+        segment_row.setContentsMargins(2, 2, 2, 2)
+        segment_row.setSpacing(2)
+        self.choices: dict[ThemeChoice, QPushButton] = {}
+        for choice, label, icon in THEME_OPTIONS:
+            button = IconButton(icon, label, role="segment")
+            button.setCheckable(True)
+            button.clicked.connect(self.picker(choice))
+            self.theme_buttons.addButton(button)
+            segment_row.addWidget(button)
+            self.choices[choice] = button
+
+        card = make_card()
+        card.setMaximumWidth(theme.CARD_MAX_WIDTH)
+        inside = card_layout(card)
+        inside.setSpacing(theme.SPACE_M)
+        inside.addWidget(make_label("heading", "Settings"))
+        inside.addSpacing(theme.SPACE_S)
+        inside.addWidget(make_label("label", "APPEARANCE"))
+        inside.addWidget(
+            make_label("hint", "System follows your Windows light or dark mode.")
+        )
+        row = QHBoxLayout()
+        row.addWidget(segments)
+        row.addStretch()
+        inside.addLayout(row)
+
+        # Centered with stretches, as the other pages' cards are, so the card gets the room
+        # its wrapped text needs.
+        centered = QHBoxLayout()
+        centered.addStretch()
+        centered.addWidget(card, stretch=1)
+        centered.addStretch()
+        page = QVBoxLayout(self)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.addLayout(centered)
+        page.addStretch()
+        self.show_saved()
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self.show_saved()  # the other copy of these settings may have changed them
+
+    def show_saved(self) -> None:
+        self.choices[saved_theme()].setChecked(True)
+
+    def picker(self, choice: ThemeChoice) -> Callable[[], None]:
+        return lambda: self.pick_theme(choice)
+
+    def pick_theme(self, choice: ThemeChoice) -> None:
+        app = QApplication.instance()
+        if isinstance(app, QApplication):
+            choose_theme(app, choice)
+
+
+class SettingsPage(QWidget):
+    """The Settings tab's page: the settings, centered like the other pages' cards."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.panel = SettingsPanel()
+        page = QVBoxLayout(self)
+        page.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
+        page.addWidget(self.panel, stretch=1)
