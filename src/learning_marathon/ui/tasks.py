@@ -16,6 +16,9 @@ class AiTasks(QObject):
 
     def __init__(self) -> None:
         super().__init__()
+        # Whether a task is running, and the marathon it belongs to: None for a lookup in
+        # Global settings, which belongs to no marathon.
+        self.active = False
         self.marathon_id: int | None = None
         self.label = ""
         # Every AI call since the app opened, for the AI activity tab.
@@ -24,14 +27,18 @@ class AiTasks(QObject):
         # marathon's steps wait for it.
         self.in_settings = False
 
-    def start(self, marathon_id: int, label: str, *, in_settings: bool = False) -> None:
+    def start(
+        self, marathon_id: int | None, label: str, *, in_settings: bool = False
+    ) -> None:
+        self.active = True
         self.marathon_id = marathon_id
         self.label = label
         self.in_settings = in_settings
         self.changed.emit()
 
-    def finish(self, marathon_id: int) -> None:
-        if self.marathon_id == marathon_id:
+    def finish(self, marathon_id: int | None) -> None:
+        if self.active and self.marathon_id == marathon_id:
+            self.active = False
             self.marathon_id = None
             self.label = ""
             self.in_settings = False
@@ -40,13 +47,13 @@ class AiTasks(QObject):
     def busy_for_another(self, marathon_id: int | None) -> bool:
         """Some other marathon's AI step, or a lookup in Settings, is running, so this
         one's has to wait."""
-        if self.marathon_id is None:
+        if not self.active:
             return False
         return self.in_settings or self.marathon_id != marathon_id
 
     @property
     def busy(self) -> bool:
-        return self.marathon_id is not None
+        return self.active
 
     def wait_note(self) -> str:
         if self.in_settings:
