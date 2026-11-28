@@ -1,11 +1,12 @@
-"""Tests for the Claude Code channel with `subprocess.run` replaced, so nothing is really run."""
+"""Tests for the Claude Code channel with `subprocess.Popen` replaced, so nothing is really run."""
 
+import io
 import json
 import os
-import subprocess
 import sys
 import threading
 import time
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,12 @@ from learning_marathon.ai.channel import (
     ChannelUnavailableError,
     Tier,
 )
-from learning_marathon.ai.claude_code import OTHER_BILLING_VARIABLES, ClaudeCodeChannel
+from learning_marathon.ai.claude_code import (
+    OTHER_BILLING_VARIABLES,
+    ClaudeCodeChannel,
+    progress_from_event,
+)
+from learning_marathon.ai.progress import Progress
 
 FAKE_CLAUDE = r"C:\fake\claude.exe"
 
@@ -37,21 +43,38 @@ REQUEST = AiRequest(
 )
 
 
+class FakeStdin:
+    def __init__(self) -> None:
+        self.written = ""
+
+    def write(self, data: str) -> None:
+        self.written += data
+
+    def close(self) -> None:
+        pass
+
+
 class FakeRun:
-    """Stands in for `subprocess.Popen`: records the call and plays back a set result."""
+    """Stands in for `subprocess.Popen`: records the call and streams back set output.
+
+    With `hang`, the output never ends until the process is killed, as a stuck run would.
+    """
 
     def __init__(
         self, stdout: str = "", returncode: int = 0, error: Exception | None = None
     ):
-        self.stdout = stdout
+        self.stdout_text = stdout
         self.returncode = returncode
         self.error = error
+        self.hang = False
         self.called = False
-        self.killed = False
+        self.killed = threading.Event()
         self.command: list[str] = []
         self.options: dict[str, Any] = {}
         self.folder_was_empty = False
         self.instructions_sent = ""
+        self.stdin = FakeStdin()
+        self.stderr = io.StringIO("")
 
     def __call__(self, command: list[str], **options: Any) -> "FakeRun":
         self.called = True
@@ -65,17 +88,18 @@ class FakeRun:
             raise self.error
         return self
 
-    def communicate(
-        self, input: str | None = None, timeout: float | None = None
-    ) -> tuple[str, str]:
-        if input is not None:
-            self.options["input"] = input
-        if isinstance(self.error, subprocess.TimeoutExpired) and not self.killed:
-            raise self.error
-        return self.stdout, ""
+    @property
+    def stdout(self) -> Iterator[str]:
+        if self.hang:
+            self.killed.wait(timeout=10)
+            return iter([])
+        return iter(self.stdout_text.splitlines(keepends=True))
+
+    def wait(self) -> int:
+        return self.returncode
 
     def kill(self) -> None:
-        self.killed = True
+        self.killed.set()
 
 
 def claude_output(**fields: Any) -> str:
@@ -115,7 +139,7 @@ def test_task_goes_in_by_stdin_and_schema_by_flag(fake_run: FakeRun) -> None:
     ClaudeCodeChannel().run(REQUEST)
     schema = json.loads(fake_run.command[fake_run.command.index("--json-schema") + 1])
 
-    assert fake_run.options["input"] == REQUEST.task
+    assert fake_run.stdin.written == REQUEST.task
     assert schema == Capital.model_json_schema()
 
 
@@ -149,25 +173,25 @@ def test_too_long_request_is_refused_before_running(fake_run: FakeRun) -> None:
 
 
 def test_error_result_raises(fake_run: FakeRun) -> None:
-    fake_run.stdout = claude_output(is_error=True, result="Not logged in")
+    fake_run.stdout_text = claude_output(is_error=True, result="Not logged in")
     with pytest.raises(AiError, match="Not logged in"):
         ClaudeCodeChannel().run(REQUEST)
 
 
 def test_missing_structured_output_raises(fake_run: FakeRun) -> None:
-    fake_run.stdout = claude_output(result="Paris")
+    fake_run.stdout_text = claude_output(result="Paris")
     with pytest.raises(BadReplyError):
         ClaudeCodeChannel().run(REQUEST)
 
 
 def test_reply_of_the_wrong_shape_raises(fake_run: FakeRun) -> None:
-    fake_run.stdout = claude_output(structured_output={"town": "Paris"})
+    fake_run.stdout_text = claude_output(structured_output={"town": "Paris"})
     with pytest.raises(BadReplyError):
         ClaudeCodeChannel().run(REQUEST)
 
 
 def test_output_that_is_not_json_raises(fake_run: FakeRun) -> None:
-    fake_run.stdout = "something went wrong"
+    fake_run.stdout_text = "something went wrong"
     fake_run.returncode = 1
     with pytest.raises(AiError, match="something went wrong"):
         ClaudeCodeChannel().run(REQUEST)
@@ -198,11 +222,14 @@ def test_program_that_fails_to_start_raises_unavailable(fake_run: FakeRun) -> No
         ClaudeCodeChannel().run(REQUEST)
 
 
-def test_timeout_raises_and_stops_the_process(fake_run: FakeRun) -> None:
-    fake_run.error = subprocess.TimeoutExpired("claude", 1)
+def test_timeout_raises_and_stops_the_process(
+    fake_run: FakeRun, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(claude_code, "TIMEOUT_SECONDS", 0.2)
+    fake_run.hang = True
     with pytest.raises(AiError, match="did not answer"):
         ClaudeCodeChannel().run(REQUEST)
-    assert fake_run.killed
+    assert fake_run.killed.is_set()
 
 
 def test_a_cancelled_channel_refuses_new_calls(fake_run: FakeRun) -> None:
@@ -247,3 +274,178 @@ def test_temporary_folders_are_removed(fake_run: FakeRun) -> None:
     ]
     assert not Path(fake_run.options["cwd"]).exists()
     assert not Path(instructions_file).parent.exists()
+
+
+SEARCH_EVENT = {
+    "type": "assistant",
+    "message": {
+        "content": [
+            {
+                "type": "tool_use",
+                "name": "WebSearch",
+                "input": {"query": "flat wash tutorial"},
+            }
+        ]
+    },
+}
+RESULTS_EVENT = {
+    "type": "user",
+    "message": {
+        "content": [{"type": "tool_result", "content": "Web search results..."}]
+    },
+    "tool_use_result": {
+        "query": "flat wash tutorial",
+        "results": [
+            {
+                "tool_use_id": "t1",
+                "content": [
+                    {"title": "Flat washes", "url": "https://example.com/flat-wash"},
+                    {"title": "Graded washes", "url": "https://example.org/graded"},
+                ],
+            }
+        ],
+    },
+}
+
+
+def stream(*events: dict[str, Any]) -> str:
+    return "".join(json.dumps(event) + "\n" for event in events)
+
+
+def test_progress_is_reported_as_the_run_streams(fake_run: FakeRun) -> None:
+    fake_run.stdout_text = stream(
+        {"type": "system", "subtype": "init"},
+        SEARCH_EVENT,
+        RESULTS_EVENT,
+        json.loads(claude_output(structured_output={"city": "Paris"})),
+    )
+    heard: list[Progress] = []
+
+    reply = ClaudeCodeChannel().run(REQUEST, heard.append)
+
+    assert reply == Capital(city="Paris")
+    assert heard == [
+        Progress("search", "flat wash tutorial"),
+        Progress("found", "https://example.com/flat-wash", "Flat washes"),
+        Progress("found", "https://example.org/graded", "Graded washes"),
+    ]
+
+
+def test_lines_that_are_not_events_are_skipped(fake_run: FakeRun) -> None:
+    fake_run.stdout_text = "warming up\n" + claude_output(
+        structured_output={"city": "Paris"}
+    )
+    assert ClaudeCodeChannel().run(REQUEST) == Capital(city="Paris")
+
+
+def test_a_stream_without_a_result_is_an_error(fake_run: FakeRun) -> None:
+    fake_run.stdout_text = stream(SEARCH_EVENT)
+    with pytest.raises(AiError, match="no result"):
+        ClaudeCodeChannel().run(REQUEST)
+
+
+def test_the_run_streams_its_events(fake_run: FakeRun) -> None:
+    ClaudeCodeChannel().run(REQUEST)
+    command = fake_run.command
+    assert command[command.index("--output-format") + 1] == "stream-json"
+    assert "--verbose" in command  # Claude Code needs it to stream in print mode
+
+
+def test_web_search_is_the_only_tool_when_allowed(fake_run: FakeRun) -> None:
+    request = AiRequest("Find.", "Find a tutorial.", Capital, web_search=True)
+    ClaudeCodeChannel().run(request)
+    command = fake_run.command
+    assert command[command.index("--tools") + 1] == "WebSearch"
+    assert command[command.index("--allowedTools") + 1] == "WebSearch"
+
+
+def test_without_web_search_no_tool_is_allowed(fake_run: FakeRun) -> None:
+    ClaudeCodeChannel().run(REQUEST)
+    assert "--allowedTools" not in fake_run.command
+
+
+@pytest.mark.parametrize(
+    "event",
+    [
+        {},
+        {"type": "assistant", "message": "not a dict"},
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "name": "Other"}]},
+        },
+        {
+            "type": "assistant",
+            "message": {"content": [{"type": "tool_use", "name": "WebSearch"}]},
+        },
+        {"type": "user", "tool_use_result": "Structured output provided successfully"},
+        {
+            "type": "user",
+            "tool_use_result": {"results": [{"content": [{"title": "no url"}]}]},
+        },
+    ],
+)
+def test_the_adapter_ignores_events_it_does_not_know(event: dict[str, Any]) -> None:
+    assert progress_from_event(event) == []
+
+
+def test_a_tool_input_of_an_unknown_shape_is_ignored() -> None:
+    event = {
+        "type": "assistant",
+        "message": {
+            "content": [{"type": "tool_use", "name": "WebSearch", "input": "text"}]
+        },
+    }
+    assert progress_from_event(event) == []
+
+
+def test_an_error_result_says_what_claude_code_reported(fake_run: FakeRun) -> None:
+    fake_run.stdout_text = claude_output(
+        is_error=True, subtype="error_during_execution", errors=["Search unavailable"]
+    )
+    fake_run.returncode = 1
+    with pytest.raises(AiError, match="Search unavailable"):
+        ClaudeCodeChannel().run(REQUEST)
+
+
+def test_a_reply_claude_code_could_not_fit_to_the_shape_is_a_bad_reply(
+    fake_run: FakeRun,
+) -> None:
+    fake_run.stdout_text = claude_output(
+        is_error=True, subtype="error_max_structured_output_retries", errors=["..."]
+    )
+    with pytest.raises(BadReplyError):  # so the guardrails give it one more try
+        ClaudeCodeChannel().run(REQUEST)
+
+
+def test_a_failed_exit_is_not_reported_with_the_answer_text(fake_run: FakeRun) -> None:
+    fake_run.stdout_text = claude_output(result="Paris is the capital.")
+    fake_run.returncode = 3
+    with pytest.raises(AiError, match="exit code 3") as raised:
+        ClaudeCodeChannel().run(REQUEST)
+    assert "Paris" not in str(raised.value)
+
+
+def test_an_error_while_reading_stops_the_process_and_is_raised(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A real process prints one search event and would then run for 30 s.
+    monkeypatch.setattr(claude_code.shutil, "which", lambda name: sys.executable)
+    script = (
+        "import sys, time\n"
+        f"print({json.dumps(json.dumps(SEARCH_EVENT))}, flush=True)\n"
+        "time.sleep(30)\n"
+    )
+    monkeypatch.setattr(
+        claude_code, "build_command", lambda *args: [sys.executable, "-c", script]
+    )
+    channel = ClaudeCodeChannel()
+
+    def broken_screen(progress: Progress) -> None:
+        raise RuntimeError("the screen is gone")
+
+    started = time.monotonic()
+    with pytest.raises(RuntimeError, match="the screen is gone"):
+        channel.run(REQUEST, broken_screen)
+
+    assert time.monotonic() - started < 10  # the process was stopped, not waited for
+    assert channel.process is None

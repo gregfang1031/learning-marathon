@@ -13,6 +13,7 @@ from typing import Literal, get_args
 from pydantic import BaseModel, Field
 
 from learning_marathon.ai.channel import AiRequest, Tier
+from learning_marathon.core.guardrails import fence, with_ground_rules
 from learning_marathon.storage.interviews import (
     SavedFinding,
     SavedInterview,
@@ -223,14 +224,17 @@ class Interview:
         self.check_needs_round()
         room = min(MAX_QUESTIONS_PER_ROUND, self.limit - self.asked)
         task = (
-            f"{describe_basics(self.basics)}\n\n{describe_checklist()}\n\n"
-            f"{self.describe_turns()}\n\n"
+            f"{fence('learner_basics', describe_basics(self.basics))}\n\n"
+            f"{describe_checklist()}\n\n"
+            f"{fence('learner_answers', self.describe_turns())}\n\n"
             f"Questions asked so far: {self.asked} of up to {self.limit}, "
             f"{self.topic_questions} of them topic questions. "
             f"This round may have at most {room} question{'s' if room != 1 else ''}. "
             f"{describe_missing(self.missing_items())}"
         )
-        return AiRequest(ROUND_INSTRUCTIONS, task, RoundReply, Tier.STANDARD)
+        return AiRequest(
+            with_ground_rules(ROUND_INSTRUCTIONS), task, RoundReply, Tier.STANDARD
+        )
 
     def take_round(self, reply: RoundReply) -> None:
         """Add the AI's next questions, keeping to the limit and to one question per item."""
@@ -289,10 +293,16 @@ class Interview:
 
     def summary_request(self) -> AiRequest[InterviewSummary]:
         task = (
-            f"{describe_basics(self.basics)}\n\n{describe_checklist(lead_ins=True)}\n\n"
-            f"{self.describe_turns()}"
+            f"{fence('learner_basics', describe_basics(self.basics))}\n\n"
+            f"{describe_checklist(lead_ins=True)}\n\n"
+            f"{fence('learner_answers', self.describe_turns())}"
         )
-        return AiRequest(SUMMARY_INSTRUCTIONS, task, InterviewSummary, Tier.STANDARD)
+        return AiRequest(
+            with_ground_rules(SUMMARY_INSTRUCTIONS),
+            task,
+            InterviewSummary,
+            Tier.STANDARD,
+        )
 
     def review(self, summary: InterviewSummary) -> list[ReviewedFinding]:
         """One line per checklist item the AI covered, in checklist order, then the topic notes,

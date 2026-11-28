@@ -1,0 +1,108 @@
+import sqlite3
+from datetime import date
+
+import pytest
+
+from learning_marathon.storage.marathons import MarathonBasics, add_marathon
+from learning_marathon.storage.plans import (
+    SavedModule,
+    SavedSource,
+    SavedTrack,
+    get_plan,
+    save_module_tracks,
+    save_outline,
+)
+
+BASICS = MarathonBasics(
+    topic="Chess",
+    goal="Beat a friend at chess",
+    hours_per_week=3,
+    start_date=date(2026, 12, 1),
+    end_date=date(2027, 1, 31),
+)
+MODULES = [
+    SavedModule("Openings", "Two openings.", "", "Play both.", 180),
+    SavedModule(
+        "Tactics", "Forks and pins.", "Uses the openings.", "Spot a fork.", 180
+    ),
+]
+TRACKS = [
+    SavedTrack(
+        "Italian Game",
+        "Play the first five moves.",
+        30,
+        [
+            SavedSource(
+                "Italian Game basics", "https://example.com/italian", "video", "Short."
+            )
+        ],
+    ),
+    SavedTrack("Practice", "Play three games.", 45),
+]
+
+
+def test_an_outline_has_no_plan_until_saved(connection: sqlite3.Connection) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    assert get_plan(connection, marathon_id) is None
+    assert get_plan(connection, 999) is None
+
+
+def test_outline_and_tracks_load_back(connection: sqlite3.Connection) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Openings, then tactics.", MODULES)
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+
+    plan = get_plan(connection, marathon_id)
+
+    assert plan is not None
+    assert plan.overview == "Openings, then tactics."
+    assert plan.modules[0].tracks == TRACKS
+    assert plan.modules[1] == MODULES[1]
+
+
+def test_a_new_outline_replaces_the_old_plan(connection: sqlite3.Connection) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Old.", MODULES)
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+    save_outline(connection, marathon_id, "New.", MODULES[:1])
+
+    plan = get_plan(connection, marathon_id)
+
+    assert plan is not None and plan.overview == "New."
+    assert len(plan.modules) == 1 and plan.modules[0].tracks == []
+    assert connection.execute("SELECT COUNT(*) FROM track_sources").fetchone() == (0,)
+
+
+def test_an_outline_for_a_missing_marathon_is_refused(
+    connection: sqlite3.Connection,
+) -> None:
+    with pytest.raises(ValueError):
+        save_outline(connection, 999, "Plan.", MODULES)
+
+
+def test_tracks_for_a_missing_module_are_refused(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    with pytest.raises(ValueError):
+        save_module_tracks(connection, marathon_id, 1, TRACKS)
+
+
+def test_only_web_links_can_be_stored(connection: sqlite3.Connection) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Plan.", MODULES)
+    bad = [
+        SavedTrack("T", "I", 30, [SavedSource("S", "javascript:alert(1)", "tool", "")])
+    ]
+    with pytest.raises(sqlite3.IntegrityError):
+        save_module_tracks(connection, marathon_id, 1, bad)
+
+
+def test_deleting_a_marathon_deletes_its_plan(connection: sqlite3.Connection) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Plan.", MODULES)
+    save_module_tracks(connection, marathon_id, 1, TRACKS)
+    with connection:
+        connection.execute("DELETE FROM marathons WHERE id = ?", (marathon_id,))
+    for table in ("plan_modules", "plan_tracks", "track_sources"):
+        assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
