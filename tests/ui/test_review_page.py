@@ -3,7 +3,7 @@ from PySide6.QtWidgets import QLineEdit
 from pytestqt.qtbot import QtBot
 
 from learning_marathon.core.interview import CHECKLIST, TOPIC_LEAD_IN, ReviewedFinding
-from learning_marathon.ui.review_page import ReviewPage
+from learning_marathon.ui.review_page import GrowingTextEdit, ReviewPage
 
 FINDINGS = [
     ReviewedFinding(
@@ -175,19 +175,31 @@ def test_a_long_part_grows_instead_of_scrolling(qtbot: QtBot) -> None:
     assert line.verticalScrollBar().maximum() == 0  # all of it is visible
 
 
-def test_the_not_covered_hint_sits_on_the_parts_side(qtbot: QtBot) -> None:
-    page = make_page(qtbot)
-    scope = page.lines["scope"]  # a right-hand part that the findings don't cover
-    image = scope.viewport().grab().toImage()
-    background = image.pixelColor(2, image.height() // 2)
-    drawn = [
+def drawn_columns(line: GrowingTextEdit) -> list[int]:
+    """The x positions where something is drawn inside the box."""
+    image = line.viewport().grab().toImage()
+    background = image.pixelColor(1, 1)
+    return [
         x
         for x in range(image.width())
         for y in range(image.height())
         if image.pixelColor(x, y) != background
     ]
-    assert drawn, "the hint should be drawn"
-    assert min(drawn) > image.width() // 3  # it sits toward the right
+
+
+def test_the_not_covered_hint_sits_on_the_parts_side(qtbot: QtBot) -> None:
+    # Neither part is covered by the findings, so both show the hint.
+    page = make_page(qtbot)
+    right, left = page.lines["scope"], page.lines["learning_style"]
+    right_columns, left_columns = drawn_columns(right), drawn_columns(left)
+    assert right_columns and left_columns, "the hint should be drawn"
+    # Text widths differ between fonts, so check which edge the hint is tied to.
+    edge = 2 * int(right.document().documentMargin()) + 8
+    assert max(right_columns) >= right.viewport().width() - edge
+    assert min(left_columns) <= edge
+    assert max(right_columns) > max(left_columns) or min(right_columns) > min(
+        left_columns
+    )
 
 
 def test_tags_in_answers_are_shown_as_written(qtbot: QtBot) -> None:
