@@ -19,6 +19,29 @@ MIGRATIONS: list[str] = [
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) STRICT;
     """,
+    # 2: the interview. Its questions and answers, the reviewed summary, and the title.
+    """
+    ALTER TABLE marathons ADD COLUMN title TEXT;
+    CREATE TABLE interview_turns (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        item TEXT NOT NULL,
+        question TEXT NOT NULL CHECK (question <> ''),
+        answer TEXT CHECK (answer IS NULL OR answer <> ''),  -- NULL: skipped
+        UNIQUE (marathon_id, position)
+    ) STRICT;
+    CREATE TABLE interview_findings (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        item TEXT NOT NULL,
+        summary TEXT NOT NULL CHECK (summary <> ''),
+        evidence TEXT,
+        lead_in TEXT,  -- the AI's own lead-in, for topic parts
+        UNIQUE (marathon_id, position)
+    ) STRICT;
+    """,
 ]
 
 

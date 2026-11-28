@@ -4,6 +4,7 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QStandardPaths
 from PySide6.QtWidgets import QApplication
 
+from learning_marathon.ai.claude_code import ClaudeCodeChannel
 from learning_marathon.storage.database import open_database
 from learning_marathon.ui.main_window import APP_NAME, MainWindow
 from learning_marathon.ui.theme import apply_theme
@@ -30,7 +31,7 @@ def main() -> None:
     set_app_names()
     apply_theme(app)
     connection = open_database(database_path())
-    window = MainWindow(connection)
+    window = MainWindow(connection, ClaudeCodeChannel())
     window.show()
     exit_code = app.exec()
     connection.close()

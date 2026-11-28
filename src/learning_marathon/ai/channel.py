@@ -32,6 +32,11 @@ class Channel(Protocol):
         """Send the request to a model and return its reply, checked against `reply_type`."""
         ...
 
+    def cancel(self) -> None:
+        """Stop the call that is running, if any, and refuse new ones. Used when the app
+        closes, so no AI work keeps running on the user's account after the window is gone."""
+        ...
+
 
 class AiError(Exception):
     """The AI work could not be done."""
