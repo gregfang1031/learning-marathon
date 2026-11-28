@@ -124,6 +124,16 @@ MIGRATIONS: list[str] = [
     """
     ALTER TABLE track_sources ADD COLUMN needs TEXT NOT NULL DEFAULT '';
     """,
+    # 8: the sites one marathon leaves out of its links. The sites every marathon leaves out
+    # are an app setting instead.
+    """
+    CREATE TABLE avoided_sites (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        site TEXT NOT NULL CHECK (site <> ''),
+        UNIQUE (marathon_id, site)
+    ) STRICT;
+    """,
 ]
 
 

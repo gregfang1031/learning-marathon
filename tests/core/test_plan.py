@@ -399,3 +399,32 @@ def test_the_module_prompt_asks_what_each_source_costs_and_needs() -> None:
     assert "what it costs and what it takes beyond a" in MODULE_INSTRUCTIONS
     assert "the app the lesson is done in (even a free one)" in MODULE_INSTRUCTIONS
     assert "isn't free for someone without that app" in MODULE_INSTRUCTIONS
+
+
+def test_the_sites_to_leave_out_are_fenced_into_the_module_request() -> None:
+    request = module_request(
+        BASICS, INTERVIEW, OUTLINE, 2, avoided=["skillshare.com", "domestika.org"]
+    )
+    assert "<avoided_sites>\n- skillshare.com\n- domestika.org\n</avoided_sites>" in (
+        request.task
+    )
+    assert "Never cite a source from a site in <avoided_sites>" in MODULE_INSTRUCTIONS
+    assert "<avoided_sites>" not in module_request(BASICS, INTERVIEW, OUTLINE, 2).task
+
+
+def test_a_link_from_a_site_left_out_is_dropped_without_a_note() -> None:
+    channel = ScriptedChannel([WithProgress(DETAIL, FOUND)])
+
+    written = write_module(
+        channel,
+        BASICS,
+        INTERVIEW,
+        OUTLINE,
+        1,
+        avoided=["skillshare.com", "example.com"],
+    )
+
+    # Both found links are on example.com, so only the invented one is "dropped".
+    assert [track.sources for track in written.tracks] == [[], []]
+    assert written.dropped_sources == 1
+    assert "- example.com" in channel.requests[0].task
