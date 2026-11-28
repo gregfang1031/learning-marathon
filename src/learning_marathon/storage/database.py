@@ -103,6 +103,22 @@ MIGRATIONS: list[str] = [
     ALTER TABLE plan_tracks ADD COLUMN state TEXT NOT NULL DEFAULT 'open'
         CHECK (state IN ('open', 'done', 'skipped'));
     """,
+    # 6: the learner's feedback on each module, and their advice when they ask for a module
+    # to be written again. Tied to the module's number, not its tracks, so it outlives a
+    # rewrite; every entry is kept.
+    """
+    CREATE TABLE module_feedback (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        module_position INTEGER NOT NULL CHECK (module_position > 0),
+        kind TEXT NOT NULL CHECK (kind IN ('review', 'regenerate')),
+        difficulty TEXT CHECK (difficulty IN ('too_easy', 'about_right', 'too_hard')),
+        time_taken TEXT CHECK (time_taken IN ('less', 'about', 'more')),
+        fit TEXT CHECK (fit IN ('liked', 'ok', 'not_for_me')),
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    """,
 ]
 
 

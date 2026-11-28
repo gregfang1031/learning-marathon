@@ -25,6 +25,7 @@ from learning_marathon.core.guardrails import (
     with_ground_rules,
 )
 from learning_marathon.core.interview import CHECKLIST, TOPIC_LEAD_IN, describe_basics
+from learning_marathon.storage.feedback import SavedFeedback
 from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.storage.plans import (
@@ -142,6 +143,20 @@ How to write the tracks:
   checklist to compare against, a reference to match, a self-test, or something to show
   someone.
 - Stay within this module's focus in the outline.
+- The task may include the learner's feedback on earlier modules, and on this one if they asked
+  for it to be written again. Use it, but keep this module's focus and outcome from the
+  outline: feedback changes how the module teaches, not what it reaches.
+  - Difficulty: if earlier modules felt too hard, take smaller steps, show a demonstration or
+    worked example before each new skill, and start with an easy win. If too easy, skip what
+    they have shown they can do and give harder variations.
+  - Time: if tracks took longer than planned, give each one less to do, so it fits their
+    session; if they finished early, add a stretch step at the end.
+  - Fit: if a module wasn't for them, change the kind of activities and sources (for example
+    more hands-on making, or a different teaching style), guided by how they said they learn.
+  - Their own words matter most. Later feedback outweighs earlier feedback, and a pattern
+    across modules outweighs a single remark.
+  - If they asked for this module to be written again, fix each point they raised, and keep
+    what they didn't complain about.
 
 Sources:
 - Find every source with web search in this task, and copy its link exactly as the search
@@ -282,14 +297,22 @@ def module_request(
     interview: SavedInterview,
     outline: PlanOutline,
     position: int,
+    feedback: list[SavedFeedback] | None = None,
 ) -> AiRequest[ModuleDetail]:
     if not 1 <= position <= len(outline.modules):
         raise ValueError(f"The outline has no module {position}.")
     module = outline.modules[position - 1]
+    # The learner's feedback is their own words, so it is fenced as information too.
+    said = (
+        f"{fence('learner_feedback', describe_feedback(feedback, outline))}\n\n"
+        if feedback
+        else ""
+    )
     # The module's title is AI text, so it is named only inside the fenced outline.
     task = (
         f"{describe_learner(basics, interview)}\n\n"
         f"{fence('plan_outline', describe_outline(outline))}\n\n"
+        f"{said}"
         f"Write module {position} of the outline in full ({module.minutes} minutes)."
     )
     return AiRequest(
@@ -317,11 +340,11 @@ def write_module(
     outline: PlanOutline,
     position: int,
     on_progress: ProgressCallback = ignore_progress,
+    feedback: list[SavedFeedback] | None = None,
 ) -> GroundedModule:
     found = FoundLinks(on_progress)
-    detail = ask_ai(
-        channel, module_request(basics, interview, outline, position), found
-    )
+    request = module_request(basics, interview, outline, position, feedback)
+    detail = ask_ai(channel, request, found)
     return ground(detail, found)
 
 
@@ -451,3 +474,68 @@ def percent_done(plan: SavedPlan) -> int:
         # Nothing left to count: done if every module is finished (all skipped, say).
         return 100 if plan.modules and current_module(plan) is None else 0
     return round(100 * done / total)
+
+
+DIFFICULTY_WORDS = {
+    "too_easy": "too easy",
+    "about_right": "about right",
+    "too_hard": "too hard",
+}
+TIME_WORDS = {
+    "less": "took less time than planned",
+    "about": "took about as long as planned",
+    "more": "took more time than planned",
+}
+FIT_WORDS = {"liked": "liked it", "ok": "it was OK", "not_for_me": "not for them"}
+
+
+def describe_feedback(feedback: list[SavedFeedback], outline: PlanOutline) -> str:
+    """The learner's feedback, oldest first, one line per entry."""
+    lines = []
+    for entry in feedback:
+        index = entry.module_position - 1
+        title = (
+            outline.modules[index].title if 0 <= index < len(outline.modules) else ""
+        )
+        module = f"Module {entry.module_position}" + (f" ({title})" if title else "")
+        if entry.kind == "regenerate":
+            lines.append(
+                f"{module}, asked to write it again: {entry.note or '(no reason)'}"
+            )
+            continue
+        parts = []
+        if entry.difficulty:
+            parts.append(f"difficulty {DIFFICULTY_WORDS[entry.difficulty]}")
+        if entry.time_taken:
+            parts.append(TIME_WORDS[entry.time_taken])
+        if entry.fit:
+            parts.append(FIT_WORDS[entry.fit])
+        if entry.note:
+            parts.append(f"in their words: {entry.note}")
+        lines.append(f"{module}: {'; '.join(parts) or '(nothing filled in)'}")
+    return "\n".join(lines)
+
+
+def outline_from_plan(plan: SavedPlan) -> PlanOutline:
+    """The saved plan's outline, as the module writer sees it."""
+    return PlanOutline(
+        overview=plan.overview,
+        modules=[
+            ModuleOutline(
+                title=m.title,
+                focus=m.focus,
+                builds_on=m.builds_on,
+                outcome=m.outcome,
+                minutes=m.minutes,
+            )
+            for m in plan.modules
+        ],
+    )
+
+
+def can_write(plan: SavedPlan, index: int) -> bool:
+    """A module not written yet can be written once every track before it is ticked or
+    skipped."""
+    if plan.modules[index].tracks:
+        return False
+    return index == 0 or module_finished(plan.modules[index - 1])

@@ -4,10 +4,16 @@ from dataclasses import replace
 
 import pytest
 from examples import BASICS
+from fakes import ScriptedChannel, WithProgress
 from PySide6.QtWidgets import QLabel, QWidget
 from pytestqt.qtbot import QtBot
 
+from learning_marathon.ai.channel import AiError
+from learning_marathon.ai.progress import Progress
+from learning_marathon.core.plan import ModuleDetail, SourceDraft, TrackDraft
 from learning_marathon.storage.database import open_database
+from learning_marathon.storage.feedback import get_feedback
+from learning_marathon.storage.interviews import SavedInterview, save_interview
 from learning_marathon.storage.marathons import add_marathon
 from learning_marathon.storage.plans import (
     SavedModule,
@@ -18,7 +24,13 @@ from learning_marathon.storage.plans import (
     save_module_tracks,
     save_outline,
 )
-from learning_marathon.ui.plan_page import PlanPage, Section, TrackField
+from learning_marathon.ui.plan_page import (
+    FeedbackForm,
+    PlanPage,
+    RegenerateBox,
+    Section,
+    TrackField,
+)
 from learning_marathon.ui.widgets import UNREADABLE_NOTICE
 
 TRACKS = [
@@ -64,10 +76,11 @@ def make_page(
     connection: sqlite3.Connection,
     plan: SavedPlan | None = None,
     marathon_id: int | None = None,
+    channel: ScriptedChannel | None = None,
 ) -> PlanPage:
     if plan is None or marathon_id is None:
         marathon_id, plan = saved_plan(connection)
-    page = PlanPage(connection)
+    page = PlanPage(connection, channel or ScriptedChannel([]))  # type: ignore[arg-type]
     qtbot.addWidget(page)
     page.show_plan(marathon_id, "A watercolor lake", BASICS, plan)
     page.show()
@@ -284,3 +297,247 @@ def test_rows_get_all_the_height_their_text_needs(
     qtbot.waitUntil(lambda: page.module_list.rows[1].height() > 0)
     for row in page.module_list.rows:
         assert row.height() >= row.heightForWidth(row.width())
+
+
+MODULE_2 = ModuleDetail(
+    tracks=[
+        TrackDraft(
+            title="Mix three greens",
+            knowledge="Yellow and blue make green; a touch of red mutes it.",
+            steps=["Mix three greens.", "Paint a swatch of each."],
+            minutes=20,
+            sources=[
+                SourceDraft(
+                    title="Mixing greens",
+                    url="https://example.com/greens",
+                    kind="video",
+                    why="Short.",
+                )
+            ],
+        )
+    ]
+)
+SEARCHED = [
+    Progress("search", "mixing greens watercolor"),
+    Progress(
+        "found",
+        "https://example.com/greens",
+        "Mixing greens",
+        "mixing greens watercolor",
+    ),
+]
+
+
+def page_with_interview(
+    qtbot: QtBot, connection: sqlite3.Connection, replies: list[object]
+) -> tuple[PlanPage, ScriptedChannel]:
+    marathon_id, plan = saved_plan(connection)
+    save_interview(connection, marathon_id, SavedInterview("A watercolor lake", [], []))
+    channel = ScriptedChannel(replies)  # type: ignore[arg-type]
+    return make_page(qtbot, connection, plan, marathon_id, channel), channel
+
+
+def finish_module_1(page: PlanPage) -> None:
+    first, second = page.findChildren(TrackField)
+    first.tick.click()
+    second.skip_button.click()
+
+
+def write_button(page: PlanPage):  # type: ignore[no-untyped-def]
+    from PySide6.QtWidgets import QPushButton
+
+    return next(
+        b for b in page.findChildren(QPushButton) if b.text() == "Write this module"
+    )
+
+
+def test_a_later_module_can_be_written_once_the_one_before_is_finished(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(
+        qtbot, connection, [WithProgress(MODULE_2, SEARCHED)]
+    )
+    page.module_list.setCurrentRow(1)
+    assert not write_button(page).isEnabled()
+    qtbot.waitUntil(lambda: "Finish or skip module 1's tracks first." in texts(page))
+
+    page.module_list.setCurrentRow(0)
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    assert write_button(page).isEnabled()
+
+    write_button(page).click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+
+    plan = get_plan(connection, page.marathon_id)
+    assert plan is not None
+    assert [t.title for t in plan.modules[1].tracks] == ["Mix three greens"]
+    assert channel.requests[0].task.endswith(
+        "Write module 2 of the outline in full (300 minutes)."
+    )
+    qtbot.waitUntil(lambda: len(page.findChildren(TrackField)) == 1)
+    assert (
+        page.module_list.rows[1].weeks.text() == "Weeks 2–3"
+    )  # no longer "not written"
+
+
+def test_saved_feedback_goes_into_the_next_module_prompt(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(qtbot, connection, [MODULE_2])
+    form = page.findChildren(FeedbackForm)[0]
+    form.groups["difficulty"].button(2).click()  # Too hard
+    form.note.setPlainText("Too much reading, I'd rather paint more")
+    form.save_button.click()
+    assert form.result.text() == "Saved! It shapes the modules still to come."
+    feedback = get_feedback(connection, page.marathon_id)
+    assert [(f.kind, f.difficulty) for f in feedback] == [("review", "too_hard")]
+
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+
+    task = channel.requests[0].task
+    assert "<learner_feedback>" in task
+    assert (
+        "Module 1 (Kit and washes): difficulty too hard; in their words: Too much reading"
+        in task
+    )
+
+
+def test_empty_feedback_is_not_saved(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _ = page_with_interview(qtbot, connection, [])
+    form = page.findChildren(FeedbackForm)[0]
+    form.save_button.click()
+    assert form.result.text() == "Pick an answer or write a note first!"
+    assert get_feedback(connection, page.marathon_id) == []
+
+
+def test_writing_a_module_again_uses_the_advice_and_clears_its_ticks(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(qtbot, connection, [MODULE_2])
+    page.findChildren(TrackField)[0].tick.click()
+
+    page.open_regenerate()
+    box = page.findChildren(RegenerateBox)[0]
+    box.advice.setPlainText("More painting, less reading")
+    box.write_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+
+    plan = get_plan(connection, page.marathon_id)
+    assert plan is not None
+    assert [t.title for t in plan.modules[0].tracks] == ["Mix three greens"]
+    assert all(t.state == "open" for t in plan.modules[0].tracks)
+    assert [f.kind for f in get_feedback(connection, page.marathon_id)] == [
+        "regenerate"
+    ]
+    assert (
+        "asked to write it again: More painting, less reading"
+        in channel.requests[0].task
+    )
+
+
+def test_a_failed_write_can_be_tried_again(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(
+        qtbot, connection, [AiError("Not logged in"), MODULE_2]
+    )
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    writer = page.writer
+    assert writer is not None
+    qtbot.waitUntil(lambda: writer.try_again_button.isVisibleTo(page))
+    assert "Not logged in" in writer.error.text()
+
+    writer.try_again_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+    assert len(channel.requests) == 2
+
+
+def test_a_failed_write_can_be_cancelled_and_frees_the_page(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _ = page_with_interview(qtbot, connection, [AiError("Not logged in")])
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    writer = page.writer
+    assert writer is not None
+    qtbot.waitUntil(lambda: writer.cancel_button.isVisibleTo(page))
+
+    writer.cancel_button.click()
+
+    assert page.writing_index is None and page.writer is None
+    qtbot.waitUntil(lambda: write_button(page).isEnabled())
+
+
+def test_a_write_finishing_elsewhere_keeps_what_you_are_typing(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _ = page_with_interview(qtbot, connection, [MODULE_2])
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    page.module_list.setCurrentRow(0)  # back to module 1 while module 2 is written
+    form = page.findChildren(FeedbackForm)[0]
+    form.note.setPlainText("Half-written thought")
+
+    qtbot.waitUntil(lambda: page.writing_index is None)
+
+    assert form.note.toPlainText() == "Half-written thought"
+    plan = get_plan(connection, page.marathon_id)
+    assert plan is not None and plan.modules[1].tracks
+
+
+def test_a_failed_save_saves_again_without_asking_the_ai(
+    qtbot: QtBot, connection: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from learning_marathon.ui import plan_page
+
+    real_save = plan_page.save_written_module
+    calls: list[int] = []
+
+    def save_once_failing(*args: object) -> None:
+        calls.append(1)
+        if len(calls) == 1:
+            raise sqlite3.OperationalError("database is locked")
+        real_save(*args)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(plan_page, "save_written_module", save_once_failing)
+    page, channel = page_with_interview(qtbot, connection, [MODULE_2])
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    writer = page.writer
+    assert writer is not None
+    qtbot.waitUntil(lambda: writer.try_again_button.isVisibleTo(page))
+
+    writer.try_again_button.click()
+
+    assert page.writing_index is None
+    assert len(channel.requests) == 1  # saved again, not asked again
+
+
+def test_the_more_menu_opens_the_box_to_write_again(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    from PySide6.QtWidgets import QToolButton
+
+    page, _ = page_with_interview(qtbot, connection, [])
+    more = next(
+        b
+        for b in page.findChildren(QToolButton)
+        if b.toolTip() == "More for this module"
+    )
+    menu = more.menu()
+    assert menu is not None
+    menu.actions()[0].trigger()
+    qtbot.waitUntil(lambda: bool(page.findChildren(RegenerateBox)))
+    page.findChildren(RegenerateBox)[0].cancel_button.click()
+    qtbot.waitUntil(lambda: not page.findChildren(RegenerateBox))

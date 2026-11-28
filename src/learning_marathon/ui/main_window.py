@@ -60,7 +60,7 @@ class MainWindow(QMainWindow):
         self.review_page.approved.connect(self.save_interview)
         self.building_page = BuildingPage(connection, channel)
         self.building_page.built.connect(self.show_plan)
-        self.plan_page = PlanPage(connection)
+        self.plan_page = PlanPage(connection, channel)
         self.settings_page = SettingsPage()
         for page in (
             self.basics_form,

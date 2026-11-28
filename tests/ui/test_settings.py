@@ -19,7 +19,9 @@ def test_choosing_a_theme_recolors_the_app_and_is_remembered(qtbot: QtBot) -> No
         assert theme.saved_theme() == "dark"
         panel.choices["light"].click()
         assert theme.current_palette is theme.LIGHT
-        assert SettingsPanel().choices["light"].isChecked()  # a second copy agrees
+        second = SettingsPanel()
+        qtbot.addWidget(second)  # closed with the test, before Qt shuts down
+        assert second.choices["light"].isChecked()  # a second copy agrees
     finally:
         panel.choices["system"].click()
     assert theme.saved_theme() == "system"
