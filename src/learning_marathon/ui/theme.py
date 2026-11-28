@@ -24,6 +24,7 @@ class Palette:
     border: str  # input outlines
     accent: str  # the one main button per screen, focus outlines
     accent_hover: str
+    accent_soft: str  # behind the chosen item in a list
     on_accent: str  # text on the accent color
     error: str
 
@@ -36,6 +37,7 @@ LIGHT = Palette(
     border="#D3D1C7",
     accent="#0F6E56",
     accent_hover="#085041",
+    accent_soft="#E1F5EE",
     on_accent="#E1F5EE",
     error="#A32D2D",
 )
@@ -48,6 +50,7 @@ DARK = Palette(
     border="#5F5E5A",
     accent="#1D9E75",
     accent_hover="#5DCAA5",
+    accent_soft="#085041",
     on_accent="#04342C",
     error="#F09595",
 )
@@ -68,6 +71,13 @@ CARD_PADDING = 32  # airy: generous space inside cards
 PAGE_MARGIN = 40  # and around them
 FIELD_SPACING = 14
 CARD_MAX_WIDTH = 640
+WIDE_PAGE_MAX_WIDTH = 1080  # two cards side by side
+RESULT_INDENT = 16  # result titles sit under their search
+MODULE_LIST_WIDTH = 300  # the plan page's list of modules
+MODULE_ROW_PADDING_X = 10
+MODULE_ROW_PADDING_Y = 8
+MODULE_ROW_GAP = 2
+SECTION_INDENT = 18  # a dropdown's text sits under its arrow
 SHADOW_BLUR = 24
 SHADOW_ALPHA = 40  # out of 255: a soft shadow that works on light and dark pages
 ARROW_SIZE = 12
@@ -122,6 +132,11 @@ def style_sheet(palette: Palette) -> str:
     QLabel[role="error"] {{ color: {p.error}; }}
     QLabel[role="hint"] {{ color: {p.text_muted}; }}
     QLabel[role="cheer"] {{ font-weight: 600; }}
+    QLabel[role="step"] {{ color: {p.text_muted}; }}
+    QLabel[role="step"][state="running"] {{ color: {p.accent}; font-weight: 600; }}
+    QLabel[role="step"][state="done"] {{ color: {p.text}; }}
+    QLabel[role="search"] {{ font-weight: 600; }}
+    QLabel[role="result"] {{ color: {p.text_muted}; font-size: {FONT_SIZE_PT - 1}pt; }}
     QLabel[role="lead"] {{
         font-family: "{QUESTION_FONT}";
         font-size: {FONT_SIZE_PT + 3}pt;
@@ -201,6 +216,29 @@ def style_sheet(palette: Palette) -> str:
     }}
     QPushButton[role="secondary"]:hover {{ border: 1px solid {p.accent}; }}
     QStatusBar {{ background: {p.page}; color: {p.text_muted}; }}
+    QListWidget[role="modules"] {{ background: transparent; border: none; }}
+    QListWidget[role="modules"]::item {{
+        border-radius: {FIELD_RADIUS}px;
+        padding: {MODULE_ROW_PADDING_Y}px {MODULE_ROW_PADDING_X}px;
+        margin-bottom: {MODULE_ROW_GAP}px;
+        color: {p.text};
+    }}
+    QListWidget[role="modules"]::item:hover {{ background: {p.page}; }}
+    QListWidget[role="modules"]::item:selected {{
+        background: {p.accent_soft};
+        color: {p.text};
+    }}
+    QFrame[role="track"] {{
+        border: 1px solid {p.border};
+        border-radius: {FIELD_RADIUS}px;
+    }}
+    QToolButton[role="section"] {{
+        border: none;
+        background: transparent;
+        color: {p.text_muted};
+        padding: 2px 0;
+    }}
+    QLabel[role="track_title"] {{ font-weight: 600; }}
     """
 
 
@@ -219,6 +257,7 @@ def qt_palette(palette: Palette) -> QPalette:
         QPalette.ColorRole.PlaceholderText: palette.text_muted,
         QPalette.ColorRole.Highlight: palette.accent,
         QPalette.ColorRole.HighlightedText: palette.on_accent,
+        QPalette.ColorRole.Link: palette.accent,
     }
     for role, color in roles.items():
         qt.setColor(role, QColor(color))

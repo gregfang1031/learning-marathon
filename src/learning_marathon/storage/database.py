@@ -77,6 +77,27 @@ MIGRATIONS: list[str] = [
         UNIQUE (track_id, position)
     ) STRICT;
     """,
+    # 4: each track holds some knowledge and a list of steps, in place of one block of
+    # instructions. Each module counts the links left out because no search returned them,
+    # and notes whether its search results couldn't be read at all.
+    """
+    ALTER TABLE plan_modules ADD COLUMN dropped_sources INTEGER NOT NULL DEFAULT 0
+        CHECK (dropped_sources >= 0);
+    ALTER TABLE plan_modules ADD COLUMN results_unreadable INTEGER NOT NULL DEFAULT 0
+        CHECK (results_unreadable IN (0, 1));
+    ALTER TABLE plan_tracks ADD COLUMN knowledge TEXT NOT NULL DEFAULT '';
+    CREATE TABLE track_steps (
+        id INTEGER PRIMARY KEY,
+        track_id INTEGER NOT NULL REFERENCES plan_tracks (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        text TEXT NOT NULL CHECK (text <> ''),
+        UNIQUE (track_id, position)
+    ) STRICT;
+    -- A track saved before this keeps its instructions, as its one step.
+    INSERT INTO track_steps (track_id, position, text)
+        SELECT id, 1, instructions FROM plan_tracks WHERE instructions <> '';
+    ALTER TABLE plan_tracks DROP COLUMN instructions;
+    """,
 ]
 
 

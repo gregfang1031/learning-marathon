@@ -1,53 +1,75 @@
-"""Running a slow AI call on a background thread, so the window never freezes."""
+"""Running slow AI work on a background thread, so the window never freezes.
 
+A job is any function that takes a progress callback and returns a result. Its progress events
+and its result come back to the window as signals, on the main thread, where it is safe to
+change widgets.
+"""
+
+import traceback
 from collections.abc import Callable
 from typing import Any
 
 from PySide6.QtCore import QObject, QRunnable, QThreadPool, Signal
 
 from learning_marathon.ai.channel import AiError, AiRequest, Channel
+from learning_marathon.ai.progress import Progress, ProgressCallback
+from learning_marathon.core.guardrails import ask_ai
+
+type Job = Callable[[ProgressCallback], object]
 
 
 class WorkerSignals(QObject):
-    # Created on the main thread, so whatever these signals call runs on the main thread too,
-    # where it is safe to change widgets.
+    # Created on the main thread, so whatever these signals call runs on the main thread too.
     succeeded = Signal(object)
     failed = Signal(str)
+    progressed = Signal(object)
 
 
 class AiWorker(QRunnable):
-    def __init__(self, channel: Channel, request: AiRequest[Any]) -> None:
+    def __init__(self, job: Job) -> None:
         super().__init__()
-        self.channel = channel
-        self.request = request
+        self.job = job
         self.signals = WorkerSignals()
 
     def run(self) -> None:
         try:
-            reply = self.channel.run(self.request)
+            result = self.job(self.report_progress)
         except AiError as error:
             self.report(self.signals.failed, str(error))
         except Exception as error:  # noqa: BLE001  a bug must still reach the screen
-            self.report(self.signals.failed, f"Something went wrong: {error}")
+            traceback.print_exc()  # the full story, for whoever fixes the bug
+            self.report(self.signals.failed, f"Something went wrong: {error!r}")
         else:
-            self.report(self.signals.succeeded, reply)
+            self.report(self.signals.succeeded, result)
+
+    def report_progress(self, progress: Progress) -> None:
+        self.report(self.signals.progressed, progress)
 
     def report(self, signal: Any, value: object) -> None:
         try:
             signal.emit(value)
-        except RuntimeError:
-            pass  # the window was closed while the call ran; there is no one left to tell
+        except RuntimeError as error:
+            if "deleted" not in str(error):
+                raise
+            # The window was closed while the call ran; there is no one left to tell.
+
+
+def ask(channel: Channel, request: AiRequest[Any]) -> Job:
+    """A job that sends one request through the guardrails' retry (ADR-0005)."""
+    return lambda on_progress: ask_ai(channel, request, on_progress)
 
 
 def run_in_background(
-    channel: Channel,
-    request: AiRequest[Any],
+    job: Job,
     on_success: Callable[[Any], None],
     on_failure: Callable[[str], None],
+    on_progress: Callable[[Progress], None] | None = None,
 ) -> AiWorker:
-    """Start the call on Qt's thread pool. Keep the returned worker while it runs."""
-    worker = AiWorker(channel, request)
+    """Start the job on Qt's thread pool. Keep the returned worker while it runs."""
+    worker = AiWorker(job)
     worker.signals.succeeded.connect(on_success)
     worker.signals.failed.connect(on_failure)
+    if on_progress is not None:
+        worker.signals.progressed.connect(on_progress)
     QThreadPool.globalInstance().start(worker)
     return worker

@@ -10,7 +10,6 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
-    QLayout,
     QPushButton,
     QScrollArea,
     QTextEdit,
@@ -25,10 +24,11 @@ from learning_marathon.core.interview import (
     ReviewedFinding,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.widgets import clear_layout, make_label, restyle
 
 
 class ReviewPage(QWidget):
-    # Sent with (title, findings) when the learner presses Save.
+    # Sent with (title, findings) when the learner presses Build my plan.
     approved = Signal(str, object)
 
     def __init__(self) -> None:
@@ -42,7 +42,7 @@ class ReviewPage(QWidget):
         self.topic_box = QVBoxLayout()
         self.topic_box.setSpacing(theme.REVIEW_PART_SPACING)
         self.result = make_label("hint")
-        self.save_button = QPushButton("Save")
+        self.save_button = QPushButton("Build my plan")
         self.save_button.setProperty("role", "primary")
         self.save_button.clicked.connect(self.save)
 
@@ -135,11 +135,6 @@ class ReviewPage(QWidget):
         ]
         self.approved.emit(self.title, findings)
 
-    def show_saved(self) -> None:
-        self.result.setProperty("role", "hint")
-        self.result.setText("Saved! Nice work!")
-        restyle(self.result)
-
     def show_error(self, message: str) -> None:
         self.result.setProperty("role", "error")
         self.result.setText(message)
@@ -216,35 +211,7 @@ def make_part(
     return row
 
 
-def clear_layout(layout: QLayout) -> None:
-    while layout.count():
-        item = layout.takeAt(0)
-        if item is None:
-            break
-        if (widget := item.widget()) is not None:
-            # Detach it now, so it's gone from the card at once, then let Qt delete it.
-            widget.setParent(None)
-            widget.deleteLater()
-        elif (inner := item.layout()) is not None:
-            clear_layout(inner)
-
-
 def evidence_note(evidence: str | None) -> str:
     if evidence is None:
         return "No quote from your answers backs this part."
     return f"From your answers: “{evidence}”"
-
-
-def make_label(role: str, text: str = "") -> QLabel:
-    label = QLabel(text)
-    label.setProperty("role", role)
-    label.setWordWrap(True)
-    # The text can come from the AI or the learner, so tags in it ("<div>") stay as written.
-    label.setTextFormat(Qt.TextFormat.PlainText)
-    return label
-
-
-def restyle(widget: QWidget) -> None:
-    # Qt applies style sheet rules for a property only when the widget is polished again.
-    widget.style().unpolish(widget)
-    widget.style().polish(widget)

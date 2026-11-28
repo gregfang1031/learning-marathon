@@ -108,8 +108,10 @@ def test_a_failed_save_is_shown_as_an_error(qtbot: QtBot) -> None:
     page.show_error("Couldn't save the interview: disk full")
     assert page.result.text() == "Couldn't save the interview: disk full"
     assert page.result.property("role") == "error"
-    page.show_saved()
-    assert page.result.property("role") == "hint"
+
+
+def test_the_button_builds_the_plan(qtbot: QtBot) -> None:
+    assert make_page(qtbot).save_button.text() == "Build my plan"
 
 
 def test_topic_notes_continue_the_card(qtbot: QtBot) -> None:

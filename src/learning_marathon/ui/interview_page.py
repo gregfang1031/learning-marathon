@@ -21,7 +21,7 @@ from learning_marathon.core.interview import (
     Turn,
 )
 from learning_marathon.ui import theme
-from learning_marathon.ui.worker import AiWorker, run_in_background
+from learning_marathon.ui.worker import AiWorker, ask, run_in_background
 
 
 class InterviewPage(QWidget):
@@ -153,7 +153,7 @@ class InterviewPage(QWidget):
         self.status.setText(waiting)
         self.retry = lambda: self.call_ai(request, on_success, waiting)
         self.worker = run_in_background(
-            self.channel, request, on_success, self.ai_failed
+            ask(self.channel, request), on_success, self.ai_failed
         )
 
     def ai_failed(self, message: str) -> None:

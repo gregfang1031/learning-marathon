@@ -2,7 +2,7 @@
 
 Two kinds of AI call, both on top of the guardrails:
 - the outline: every module's title, focus, what it builds on, outcome and minutes;
-- one module in full: its tracks, each with instructions, minutes and sources found by web
+- one module in full: its tracks, each with knowledge, steps, minutes and sources found by web
   search. A source counts only if its link came up in that call's own search results.
 
 The app, not the AI, decides which weeks each module falls in (`schedule`), so a plan can be
@@ -12,7 +12,7 @@ re-paced at once when dates or hours change, and it can say when a plan doesn't 
 import math
 import sqlite3
 from dataclasses import dataclass
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field
 
@@ -41,6 +41,7 @@ MAX_MODULES = 20
 MAX_MODULE_MINUTES = 100 * 60
 MAX_TRACKS = 40
 MAX_TRACK_MINUTES = 4 * 60
+MAX_STEPS = 12
 # The plan fills this share of the learner's time. Learners usually go slower than a plan
 # expects, so the rest is left free for catching up.
 PLANNED_SHARE = 0.8
@@ -49,8 +50,9 @@ HOW_THE_APP_USES_THE_PLAN = """\
 How the study app uses the plan:
 - The plan is a series of modules, in order, that takes one learner from where they start to the
   finish line they described. Each module ends with something they can make or do.
-- Each module is made of tracks. A track is one study sitting; the learner ticks it off when they
-  finish it, and the app shows their progress from the ticks.
+- Each module is made of tracks. A track is one study sitting: some knowledge to learn, steps to
+  follow and links to learn from. The learner ticks it off when they finish it, and the app
+  shows their progress from the ticks.
 - The app paces the plan: it places the modules into weeks from each module's minutes and the
   learner's minutes per week, and warns them if the plan needs more time than they have.
 - The plan's outline is written first, then module 1 in full. Each later module is written in
@@ -118,8 +120,10 @@ covers, what it builds on and what the learner can make or do at its end.
 
 For each track, in order, write:
 - title: a few words.
-- instructions: what to do in this sitting, in two to four plain sentences, ending with
-  something to make or try, so the learner knows when to tick it off.
+- knowledge: what the learner needs to know for this sitting, in two to five plain sentences:
+  the key idea, why it matters, and a common mistake to avoid when there is one.
+- steps: what to do in this sitting, as two to six short steps in order. The last step makes or
+  tries something, so the learner knows when to tick the track off.
 - minutes: how long the sitting takes.
 - sources: one or two resources that teach exactly this track. For each give its title, its
   link, its kind (video, article, course, book, tool or exercise) and why: one sentence on why
@@ -145,19 +149,25 @@ Sources:
 - Prefer sources from established teachers, publishers, or the official documentation of a tool.
 - Respect the learner's limits on sources: if they want free sources, every source is free.
 
-The examples below show the level of detail wanted in instructions, from topics unlike most
-learners'. They are not content or a structure to copy.
+The examples below show the level of detail wanted in knowledge and steps, from topics unlike
+most learners'. They are not content or a structure to copy.
 <examples>
 <example>
-Too vague: "Watch a video about verb endings and practice them."
-Better: "Without looking, write the present-tense endings of -ar verbs from the last track, then
-check them. Watch the first ten minutes of the source on -er and -ir verbs. Write eight
-sentences about your week using verbs of all three kinds, and underline each ending."
+Too vague: knowledge "Verbs change their endings." steps "Watch a video about verb endings.",
+"Practice them."
+Better: knowledge "In the present tense, a Spanish verb drops its -ar, -er or -ir and adds an
+ending for who is doing it: hablo, hablas, habla. The -er and -ir endings match except for
+nosotros and vosotros, so learn them as one set with two differences." steps "Without looking,
+write the -ar endings from the last track, then check them.", "Watch the first ten minutes of the
+source on -er and -ir verbs.", "Write eight sentences about your week using verbs of all three
+kinds, and underline each ending."
 </example>
 <example>
-Too vague: "Practice dribbling."
-Better: "Dribble 20 times with each hand while standing still, then walk the length of the court
-and back keeping the ball below your waist. Film one run and compare your hand position with the
+Too vague: knowledge "Dribbling is important." steps "Practice dribbling."
+Better: knowledge "Control the ball with your fingertips, not your palm, and push it down rather
+than slapping it. Keeping it below your waist with your eyes up makes it harder to steal."
+steps "Dribble 20 times with each hand while standing still.", "Walk the length of the court and
+back, keeping the ball below your waist.", "Film one run and compare your hand position with the
 drill video; note one thing to fix next time."
 </example>
 </examples>
@@ -189,7 +199,10 @@ class SourceDraft(BaseModel):
 
 class TrackDraft(BaseModel):
     title: str = Field(min_length=1)
-    instructions: str = Field(min_length=1)
+    knowledge: str = Field(min_length=1)
+    steps: list[Annotated[str, Field(min_length=1)]] = Field(
+        min_length=1, max_length=MAX_STEPS
+    )
     minutes: int = Field(ge=5, le=MAX_TRACK_MINUTES)
     sources: list[SourceDraft] = Field(max_length=3)
 
@@ -354,12 +367,15 @@ def save_written_module(
         [
             SavedTrack(
                 track.title,
-                track.instructions,
+                track.knowledge,
+                list(track.steps),
                 track.minutes,
                 [SavedSource(s.title, s.url, s.kind, s.why) for s in track.sources],
             )
             for track in module.tracks
         ],
+        module.dropped_sources,
+        module.results_unreadable,
     )
 
 

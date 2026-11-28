@@ -3,6 +3,7 @@ from datetime import date
 
 import pytest
 
+from learning_marathon.storage import database
 from learning_marathon.storage.marathons import MarathonBasics, add_marathon
 from learning_marathon.storage.plans import (
     SavedModule,
@@ -29,7 +30,8 @@ MODULES = [
 TRACKS = [
     SavedTrack(
         "Italian Game",
-        "Play the first five moves.",
+        "Both sides develop toward the center.",
+        ["Play the first five moves."],
         30,
         [
             SavedSource(
@@ -37,7 +39,7 @@ TRACKS = [
             )
         ],
     ),
-    SavedTrack("Practice", "Play three games.", 45),
+    SavedTrack("Practice", "Use what you learned.", ["Play three games."], 45),
 ]
 
 
@@ -92,7 +94,9 @@ def test_only_web_links_can_be_stored(connection: sqlite3.Connection) -> None:
     marathon_id = add_marathon(connection, BASICS)
     save_outline(connection, marathon_id, "Plan.", MODULES)
     bad = [
-        SavedTrack("T", "I", 30, [SavedSource("S", "javascript:alert(1)", "tool", "")])
+        SavedTrack(
+            "T", "K", ["S"], 30, [SavedSource("S", "javascript:alert(1)", "tool", "")]
+        )
     ]
     with pytest.raises(sqlite3.IntegrityError):
         save_module_tracks(connection, marathon_id, 1, bad)
@@ -106,3 +110,38 @@ def test_deleting_a_marathon_deletes_its_plan(connection: sqlite3.Connection) ->
         connection.execute("DELETE FROM marathons WHERE id = ?", (marathon_id,))
     for table in ("plan_modules", "plan_tracks", "track_sources"):
         assert connection.execute(f"SELECT COUNT(*) FROM {table}").fetchone() == (0,)
+
+
+def test_tracks_saved_before_steps_existed_still_load(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A database at schema version 3, with a track that has one block of instructions.
+    monkeypatch.setattr(database, "MIGRATIONS", database.MIGRATIONS[:3])
+    connection = database.open_database(":memory:")
+    marathon_id = add_marathon(connection, BASICS)
+    with connection:
+        connection.execute(
+            "UPDATE marathons SET plan_overview = 'Plan.' WHERE id = ?", (marathon_id,)
+        )
+        module = connection.execute(
+            "INSERT INTO plan_modules"
+            " (marathon_id, position, title, focus, builds_on, outcome, minutes)"
+            " VALUES (?, 1, 'Openings', 'Two openings.', '', 'Play both.', 180)",
+            (marathon_id,),
+        )
+        connection.execute(
+            "INSERT INTO plan_tracks (module_id, position, title, instructions, minutes)"
+            " VALUES (?, 1, 'Italian Game', 'Play the first five moves.', 30)",
+            (module.lastrowid,),
+        )
+    monkeypatch.undo()
+
+    database.migrate(connection)
+
+    plan = get_plan(connection, marathon_id)
+    assert plan is not None
+    # Its instructions become its one step, so nothing written is lost.
+    assert plan.modules[0].tracks == [
+        SavedTrack("Italian Game", "", ["Play the first five moves."], 30)
+    ]
+    connection.close()

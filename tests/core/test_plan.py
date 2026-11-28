@@ -78,7 +78,8 @@ DETAIL = ModuleDetail(
     tracks=[
         TrackDraft(
             title="Flat wash",
-            instructions="Paint five even rectangles.",
+            knowledge="Load the brush fully and keep the paper tilted.",
+            steps=["Paint five even rectangles."],
             minutes=20,
             sources=[
                 source("https://example.com/flat"),
@@ -87,7 +88,8 @@ DETAIL = ModuleDetail(
         ),
         TrackDraft(
             title="Graded wash",
-            instructions="Fade one color to water.",
+            knowledge="Add water to the brush with each stroke.",
+            steps=["Fade one color to water."],
             minutes=20,
             sources=[source("https://example.com/graded/")],
         ),
@@ -164,7 +166,8 @@ def test_a_found_link_with_stray_spaces_is_saved_clean(
         tracks=[
             TrackDraft(
                 title="Flat wash",
-                instructions="Paint five even rectangles.",
+                knowledge="Load the brush fully and keep the paper tilted.",
+                steps=["Paint five even rectangles."],
                 minutes=20,
                 sources=[source(" https://example.com/flat ")],
             )
@@ -246,6 +249,10 @@ def test_an_outline_and_a_written_module_are_saved(
     assert plan.overview == "From first washes to a finished lake."
     assert [m.title for m in plan.modules] == ["Supplies and washes", "Color mixing"]
     assert [t.title for t in plan.modules[0].tracks] == ["Flat wash", "Graded wash"]
+    assert plan.modules[0].dropped_sources == 1  # the invented link, for the plan page
+    first = plan.modules[0].tracks[0]
+    assert first.knowledge == "Load the brush fully and keep the paper tilted."
+    assert first.steps == ["Paint five even rectangles."]
     assert plan.modules[0].tracks[0].sources[0].url == "https://example.com/flat"
     assert plan.modules[1].tracks == []  # written when the learner reaches it
 
@@ -256,14 +263,21 @@ def test_an_outline_and_a_written_module_are_saved(
         {"tracks": []},
         {
             "tracks": [
-                {"title": "T", "instructions": "I", "minutes": 300, "sources": []}
+                {
+                    "title": "T",
+                    "knowledge": "K",
+                    "steps": ["S"],
+                    "minutes": 300,
+                    "sources": [],
+                }
             ]
         },
         {
             "tracks": [
                 {
                     "title": "T",
-                    "instructions": "I",
+                    "knowledge": "K",
+                    "steps": ["S"],
                     "minutes": 20,
                     "sources": [
                         {
