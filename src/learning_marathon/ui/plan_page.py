@@ -77,6 +77,9 @@ from learning_marathon.ui.widgets import (
 from learning_marathon.ui.worker import AiWorker, Job, run_in_background
 
 NOT_WRITTEN = "written when you get here"
+# A needs line longer than this is cut short in its chip; the whole line is its tooltip.
+NEEDS_CHIP_CHARS = 48
+
 KIND_ICONS = {
     "video": "video",
     "article": "file-text",
@@ -253,7 +256,10 @@ class PlanPage(QWidget):
             make_chip("clock", f"{module.minutes} min"),
         ]
         if module.tracks:
-            chips.append(make_chip("list-check", f"{len(module.tracks)} tracks"))
+            count = len(module.tracks)
+            chips.append(
+                make_chip("list-check", f"{count} track{'' if count == 1 else 's'}")
+            )
         if module.dropped_sources and not module.results_unreadable:
             chips.append(make_chip("link-off", dropped_note(module.dropped_sources)))
         heading.addLayout(chip_row(chips))
@@ -746,12 +752,29 @@ def links_body(sources: list[SavedSource]) -> QWidget:
         text.setSpacing(0)
         text.addWidget(link_label(source.title or source.url, source.url))
         text.addWidget(make_label("meta", f"{source.kind.upper()} · {source.why}"))
+        if source.needs.strip():
+            text.addSpacing(theme.SPACE_S)
+            text.addLayout(chip_row([needs_chip(source.needs)]))
         row.addLayout(text, stretch=1)
         column.addLayout(row)
         shown += 1
     if not shown:
         column.addWidget(make_label("hint", "No links for this track."))
     return body
+
+
+def needs_chip(needs: str) -> QFrame:
+    """What a source costs and takes beyond a browser, as the AI wrote it. A source saved
+    before this was recorded has none, and shows no chip rather than a guess."""
+    needs = needs.strip()
+    short = (
+        needs
+        if len(needs) <= NEEDS_CHIP_CHARS
+        else needs[: NEEDS_CHIP_CHARS - 1].rstrip() + "…"
+    )
+    chip = make_chip("coin", short)
+    chip.setToolTip(needs)
+    return chip
 
 
 def link_label(text: str, url: str) -> QLabel:

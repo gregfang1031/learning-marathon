@@ -30,9 +30,10 @@ from learning_marathon.ui.plan_page import (
     RegenerateBox,
     Section,
     TrackField,
+    needs_chip,
 )
 from learning_marathon.ui.tasks import AiTasks
-from learning_marathon.ui.widgets import UNREADABLE_NOTICE
+from learning_marathon.ui.widgets import UNREADABLE_NOTICE, IconLabel
 
 TRACKS = [
     SavedTrack(
@@ -42,7 +43,11 @@ TRACKS = [
         20,
         [
             SavedSource(
-                "Flat <b>washes</b>", "https://example.com/a?x=1&y=2", "video", "Short."
+                "Flat <b>washes</b>",
+                "https://example.com/a?x=1&y=2",
+                "video",
+                "Short.",
+                "Free trial, needs Procreate on an iPad",
             )
         ],
     ),
@@ -313,6 +318,7 @@ MODULE_2 = ModuleDetail(
                     url="https://example.com/greens",
                     kind="video",
                     why="Short.",
+                    needs="Paid, needs Procreate on an iPad",
                 )
             ],
         )
@@ -566,3 +572,37 @@ def test_the_more_menu_opens_the_box_to_write_again(
     qtbot.waitUntil(lambda: bool(page.findChildren(RegenerateBox)))
     page.findChildren(RegenerateBox)[0].cancel_button.click()
     qtbot.waitUntil(lambda: not page.findChildren(RegenerateBox))
+
+
+def test_each_link_shows_its_cost_and_what_it_needs(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    field = make_page(qtbot, connection).findChildren(TrackField)[0]
+    assert "Free trial, needs Procreate on an iPad" in texts(field)
+    assert any(icon.name == "coin" for icon in field.findChildren(IconLabel))
+
+
+def test_a_link_saved_before_needs_lines_existed_shows_none(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    marathon_id, saved = saved_plan(connection)
+    old = SavedTrack(
+        "T", "K", ["S"], 20, [SavedSource("Old", "https://example.com/o", "video", "")]
+    )
+    plan = replace(
+        saved, modules=[replace(saved.modules[0], tracks=[old]), saved.modules[1]]
+    )
+    page = make_page(qtbot, connection, plan, marathon_id)
+    icons = page.findChildren(TrackField)[0].findChildren(IconLabel)
+    assert not any(icon.name == "coin" for icon in icons)
+    assert "1 track" in texts(page)  # one track, not "1 tracks"
+
+
+def test_a_long_needs_text_is_cut_short_with_all_of_it_on_hover() -> None:
+    needs = (
+        "A drawing tablet with pressure support and a paid Clip Studio Paint licence"
+    )
+    chip = needs_chip(needs)
+    shown = chip.findChildren(QLabel)[-1].text()
+    assert shown.endswith("…") and len(shown) < len(needs)
+    assert chip.toolTip() == needs

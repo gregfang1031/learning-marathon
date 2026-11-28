@@ -128,8 +128,11 @@ For each track, in order, write:
   tries something, so the learner knows when to tick the track off.
 - minutes: how long the sitting takes.
 - sources: one or two resources that teach exactly this track. For each give its title, its
-  link, its kind (video, article, course, book, tool or exercise) and why: one sentence on why
-  it suits this learner.
+  link, its kind (video, article, course, book, tool or exercise), why: one sentence on why
+  it suits this learner, and needs: in a few words, what it costs and what it takes beyond a
+  web browser. Say first whether it is free, free with an account, a free trial or paid, then
+  name the app the lesson is done in (even a free one), a device or an account it needs, such
+  as "Free, done in the Krita app" or "Paid course, needs a drawing tablet".
 
 How to write the tracks:
 - Size each track to the session length the learner prefers. Together the tracks should come
@@ -163,7 +166,12 @@ Sources:
   result gave it. Don't open the pages. Never give a link from memory.
 - Use at most {MAX_SEARCHES_PER_MODULE} searches.
 - Prefer sources from established teachers, publishers, or the official documentation of a tool.
-- Respect the learner's limits on sources: if they want free sources, every source is free.
+- Every source must be usable with what the learner has and within their budget, as their
+  answers on budget and equipment say. Leave out a source that needs an app, a device or an
+  account they didn't say they have, or that costs more than they want to spend. A free lesson
+  that only works inside a paid app isn't free for someone without that app.
+- Judge cost and needs from the search result. When it doesn't say, put what is unsure in
+  needs, such as "Free, may need an account".
 
 The examples below show the level of detail wanted in knowledge and steps, from topics unlike
 most learners'. They are not content or a structure to copy.
@@ -211,6 +219,7 @@ class SourceDraft(BaseModel):
     url: str = Field(min_length=1)
     kind: SourceKind
     why: str
+    needs: str
 
 
 class TrackDraft(BaseModel):
@@ -394,7 +403,10 @@ def save_written_module(
                 track.knowledge,
                 list(track.steps),
                 track.minutes,
-                [SavedSource(s.title, s.url, s.kind, s.why) for s in track.sources],
+                [
+                    SavedSource(s.title, s.url, s.kind, s.why, s.needs)
+                    for s in track.sources
+                ],
             )
             for track in module.tracks
         ],

@@ -57,6 +57,7 @@ DETAIL = ModuleDetail(
                     url="https://example.com/flat",
                     kind="video",
                     why="Short.",
+                    needs="Free",
                 )
             ],
         )

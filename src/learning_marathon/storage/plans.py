@@ -15,6 +15,8 @@ class SavedSource:
     url: str
     kind: str
     why: str
+    # What it costs and takes beyond a web browser, in the AI's words; "" if not recorded.
+    needs: str = ""
 
 
 @dataclass(frozen=True)
@@ -131,10 +133,11 @@ def save_module_tracks(
                 ],
             )
             connection.executemany(
-                "INSERT INTO track_sources (track_id, position, title, url, kind, why)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO track_sources"
+                " (track_id, position, title, url, kind, why, needs)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)",
                 [
-                    (track_id, source_position, s.title, s.url, s.kind, s.why)
+                    (track_id, source_position, s.title, s.url, s.kind, s.why, s.needs)
                     for source_position, s in enumerate(track.sources, start=1)
                 ],
             )
@@ -184,7 +187,7 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
             sources = [
                 SavedSource(*values)
                 for values in connection.execute(
-                    "SELECT title, url, kind, why FROM track_sources"
+                    "SELECT title, url, kind, why, needs FROM track_sources"
                     " WHERE track_id = ? ORDER BY position",
                     (track_id,),
                 )
