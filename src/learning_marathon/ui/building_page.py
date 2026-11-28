@@ -1,0 +1,322 @@
+"""The screen shown while the plan is written: progress on the left, the outline on the right.
+
+Step 1 writes the outline and saves it. Step 2 writes module 1 with web search, showing each
+search with the titles of the results it found. If module 1 fails, the outline stays and only
+module 1 is tried again.
+"""
+
+import sqlite3
+from collections.abc import Callable
+from typing import Any
+
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QFrame,
+    QHBoxLayout,
+    QPushButton,
+    QScrollArea,
+    QVBoxLayout,
+    QWidget,
+)
+
+from learning_marathon.ai.channel import Channel
+from learning_marathon.ai.progress import Progress, ProgressCallback
+from learning_marathon.core.plan import (
+    GroundedModule,
+    PlanOutline,
+    save_plan_outline,
+    save_written_module,
+    schedule,
+    write_module,
+    write_outline,
+)
+from learning_marathon.storage.interviews import SavedInterview
+from learning_marathon.storage.marathons import MarathonBasics
+from learning_marathon.ui import theme
+from learning_marathon.ui.widgets import (
+    UNREADABLE_NOTICE,
+    card_layout,
+    clear_layout,
+    make_card,
+    make_label,
+    restyle,
+)
+from learning_marathon.ui.worker import AiWorker, Job, run_in_background
+
+# Each search lists the first few titles it found and counts the rest, so a run of eight
+# searches stays readable.
+TITLES_PER_SEARCH = 3
+
+
+class BuildingPage(QWidget):
+    # Sent with the marathon's id once its outline and module 1 are saved.
+    built = Signal(int)
+
+    def __init__(self, connection: sqlite3.Connection, channel: Channel) -> None:
+        super().__init__()
+        self.connection = connection
+        self.channel = channel
+        self.marathon_id = 0
+        self.basics: MarathonBasics | None = None
+        self.interview: SavedInterview | None = None
+        self.outline: PlanOutline | None = None
+        self.worker: AiWorker | None = None
+        self.retry: Callable[[], None] = self.write_outline
+        self.searches: list[SearchLines] = []
+
+        self.heading = make_label("heading", "Building your plan!")
+        self.steps = [make_label("step"), make_label("step")]
+        self.search_box = QVBoxLayout()
+        self.search_box.setSpacing(theme.FIELD_SPACING // 2)
+        self.notice = make_label("error", UNREADABLE_NOTICE)
+        self.error = make_label("error")
+        self.try_again_button = QPushButton("Try again")
+        self.try_again_button.setProperty("role", "secondary")
+        self.try_again_button.clicked.connect(lambda: self.retry())
+        # Shown only with the notice, so the learner can read it before moving on.
+        self.see_plan_button = QPushButton("See my plan")
+        self.see_plan_button.setProperty("role", "primary")
+        self.see_plan_button.clicked.connect(lambda: self.built.emit(self.marathon_id))
+        for hidden in (
+            self.notice,
+            self.error,
+            self.try_again_button,
+            self.see_plan_button,
+        ):
+            hidden.setVisible(False)
+
+        progress_card = make_card()
+        inside = card_layout(progress_card)
+        inside.addWidget(self.heading)
+        for step in self.steps:
+            inside.addWidget(step)
+        inside.addSpacing(theme.FIELD_SPACING)
+        inside.addLayout(self.search_box)
+        inside.addWidget(self.notice)
+        inside.addWidget(self.error)
+        retry_row = QHBoxLayout()
+        retry_row.addStretch()
+        retry_row.addWidget(self.try_again_button)
+        retry_row.addWidget(self.see_plan_button)
+        inside.addLayout(retry_row)
+        inside.addStretch()
+
+        self.outline_hint = make_label(
+            "hint", "Your outline shows up here as soon as it's ready!"
+        )
+        self.overview = make_label("hint")
+        self.module_box = QVBoxLayout()
+        self.module_box.setSpacing(theme.FIELD_SPACING // 2)
+        outline_card = make_card()
+        inside = card_layout(outline_card)
+        inside.addWidget(make_label("heading", "Your outline"))
+        inside.addWidget(self.outline_hint)
+        inside.addWidget(self.overview)
+        inside.addLayout(self.module_box)
+        inside.addStretch()
+
+        cards = QWidget()
+        cards.setMaximumWidth(theme.WIDE_PAGE_MAX_WIDTH)
+        row = QHBoxLayout(cards)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(theme.PAGE_MARGIN // 2)
+        row.addWidget(progress_card, stretch=2, alignment=Qt.AlignmentFlag.AlignTop)
+        row.addWidget(outline_card, stretch=3, alignment=Qt.AlignmentFlag.AlignTop)
+
+        # The searches and the outline can be taller than the window, so the page scrolls.
+        centered = QWidget()
+        around = QHBoxLayout(centered)
+        around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
+        around.addStretch()
+        around.addWidget(cards, stretch=1)
+        around.addStretch()
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(centered)
+        page = QVBoxLayout(self)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.addWidget(scroll)
+
+    def start(
+        self, marathon_id: int, basics: MarathonBasics, interview: SavedInterview
+    ) -> None:
+        self.marathon_id = marathon_id
+        self.basics = basics
+        self.interview = interview
+        self.outline = None
+        self.notice.setVisible(False)
+        self.see_plan_button.setVisible(False)
+        self.outline_hint.setVisible(True)
+        self.overview.setVisible(False)
+        clear_layout(self.module_box)
+        self.write_outline()
+
+    def write_outline(self) -> None:
+        basics, interview = self.require_learner()
+        self.set_steps("running", "waiting")
+        self.clear_searches()
+        self.run(
+            lambda progress: write_outline(self.channel, basics, interview, progress),
+            self.take_outline,
+            retry=self.write_outline,
+        )
+
+    def take_outline(self, outline: PlanOutline) -> None:
+        self.hide_error()
+        try:
+            save_plan_outline(self.connection, self.marathon_id, outline)
+        except (sqlite3.Error, ValueError) as error:
+            # Try again saves this outline again; asking the AI for a new one would waste it.
+            self.retry = lambda: self.take_outline(outline)
+            self.show_error(f"Couldn't save the outline: {error}")
+            return
+        self.outline = outline
+        self.show_outline(outline)
+        self.write_module()
+
+    def write_module(self) -> None:
+        basics, interview = self.require_learner()
+        outline = self.outline
+        assert outline is not None
+        self.set_steps("done", "running")
+        self.clear_searches()
+        self.notice.setVisible(False)
+        self.see_plan_button.setVisible(False)
+
+        def job(progress: ProgressCallback) -> GroundedModule:
+            return write_module(self.channel, basics, interview, outline, 1, progress)
+
+        self.run(job, self.take_module, retry=self.write_module)
+
+    def take_module(self, module: GroundedModule) -> None:
+        self.hide_error()
+        try:
+            save_written_module(self.connection, self.marathon_id, 1, module)
+        except (sqlite3.Error, ValueError) as error:
+            # Try again saves this module again, rather than paying for another AI call.
+            self.retry = lambda: self.take_module(module)
+            self.show_error(f"Couldn't save module 1: {error}")
+            return
+        self.set_steps("done", "done")
+        self.heading.setText("Your plan is ready!")
+        if module.results_unreadable:
+            self.notice.setVisible(True)
+            self.see_plan_button.setVisible(True)
+            return
+        self.built.emit(self.marathon_id)
+
+    def run(
+        self, job: Job, on_success: Callable[[Any], None], *, retry: Callable[[], None]
+    ) -> None:
+        self.hide_error()
+        self.retry = retry
+        self.heading.setText("Building your plan!")
+        self.worker = run_in_background(
+            job, on_success, self.ai_failed, self.show_progress
+        )
+
+    def ai_failed(self, message: str) -> None:
+        self.show_error(f"Hit a snag reaching the AI: {message}")
+
+    def show_error(self, message: str) -> None:
+        self.error.setText(message)
+        self.error.setVisible(True)
+        self.try_again_button.setVisible(True)
+
+    def hide_error(self) -> None:
+        self.error.setVisible(False)
+        self.try_again_button.setVisible(False)
+
+    def show_load_error(self, message: str) -> None:
+        """The plan is saved but couldn't be shown; See my plan tries to open it again."""
+        self.error.setText(message)
+        self.error.setVisible(True)
+        self.see_plan_button.setVisible(True)
+
+    def set_steps(self, outline_state: str, module_state: str) -> None:
+        texts = {
+            "running": "Step 1 of 2: writing your outline…",
+            "done": "Step 1 of 2: outline ready",
+            "waiting": "Step 1 of 2: your outline",
+        }
+        module_texts = {
+            "running": "Step 2 of 2: writing module 1, with web search…",
+            "done": "Step 2 of 2: module 1 ready",
+            "waiting": "Step 2 of 2: module 1",
+        }
+        for label, state, text in (
+            (self.steps[0], outline_state, texts[outline_state]),
+            (self.steps[1], module_state, module_texts[module_state]),
+        ):
+            label.setText(text)
+            label.setProperty("state", state)
+            restyle(label)
+
+    def show_progress(self, progress: Progress) -> None:
+        if progress.kind == "search":
+            self.add_search(progress.text)
+        elif progress.kind == "found":
+            if not self.searches:
+                self.add_search("")  # results with no search before them still show
+            self.searches[-1].add_result(progress.title or progress.text)
+
+    def add_search(self, query: str) -> None:
+        lines = SearchLines(query)
+        self.searches.append(lines)
+        self.search_box.addWidget(lines)
+
+    def clear_searches(self) -> None:
+        self.searches = []
+        clear_layout(self.search_box)
+
+    def show_outline(self, outline: PlanOutline) -> None:
+        basics, _ = self.require_learner()
+        plan = schedule([module.minutes for module in outline.modules], basics)
+        self.outline_hint.setVisible(False)
+        self.overview.setText(outline.overview)
+        self.overview.setVisible(bool(outline.overview.strip()))
+        clear_layout(self.module_box)
+        for number, ((first, last), module) in enumerate(
+            zip(plan.weeks, outline.modules, strict=True), start=1
+        ):
+            weeks = f"week {first}" if first == last else f"weeks {first}–{last}"
+            self.module_box.addWidget(
+                make_label("", f"{number}. {module.title} · {weeks}")
+            )
+
+    def require_learner(self) -> tuple[MarathonBasics, SavedInterview]:
+        if self.basics is None or self.interview is None:
+            raise RuntimeError("The building page has no learner yet.")
+        return self.basics, self.interview
+
+
+class SearchLines(QWidget):
+    """One web search: its query, and under it the titles of the results it found."""
+
+    def __init__(self, query: str) -> None:
+        super().__init__()
+        self.found = 0
+        self.query = make_label("search", f"“{query}”" if query else "Search results")
+        self.titles = QVBoxLayout()
+        self.titles.setContentsMargins(theme.RESULT_INDENT, 0, 0, 0)
+        self.titles.setSpacing(0)
+        self.more = make_label("result")
+        self.more.setVisible(False)
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, 0, 0, 0)
+        column.setSpacing(2)
+        column.addWidget(self.query)
+        column.addLayout(self.titles)
+        self.titles.addWidget(self.more)
+
+    def add_result(self, title: str) -> None:
+        self.found += 1
+        if self.found <= TITLES_PER_SEARCH:
+            # Before the "and N more" line, which stays last.
+            self.titles.insertWidget(
+                self.titles.count() - 1, make_label("result", title)
+            )
+        else:
+            self.more.setText(f"and {self.found - TITLES_PER_SEARCH} more")
+            self.more.setVisible(True)

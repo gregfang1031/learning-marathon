@@ -12,9 +12,16 @@ from learning_marathon.core.interview import (
     PlannedQuestion,
     RoundReply,
 )
+from learning_marathon.core.plan import (
+    ModuleDetail,
+    ModuleOutline,
+    PlanOutline,
+    TrackDraft,
+)
 from learning_marathon.storage.database import open_database
 from learning_marathon.storage.interviews import SavedFinding, get_interview
 from learning_marathon.storage.marathons import get_marathon
+from learning_marathon.storage.plans import get_plan
 from learning_marathon.ui.main_window import MainWindow
 
 CHESS_REPLIES = [
@@ -39,6 +46,31 @@ CHESS_REPLIES = [
         ],
     ),
 ]
+
+
+CHESS_OUTLINE = PlanOutline(
+    overview="Openings, then tactics.",
+    modules=[
+        ModuleOutline(
+            title="Openings",
+            focus="Two openings.",
+            builds_on="",
+            outcome="Play both.",
+            minutes=180,
+        )
+    ],
+)
+CHESS_MODULE = ModuleDetail(
+    tracks=[
+        TrackDraft(
+            title="Italian Game",
+            knowledge="Both sides fight for the center.",
+            steps=["Play the first five moves."],
+            minutes=30,
+            sources=[],
+        )
+    ]
+)
 
 
 @pytest.fixture
@@ -70,14 +102,18 @@ def test_window_has_app_title(qtbot: QtBot, connection: sqlite3.Connection) -> N
     assert window.pages.currentWidget() is window.basics_form
 
 
-def test_the_whole_flow_from_form_to_saved_interview(
+def test_the_whole_flow_from_form_to_a_built_plan(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
-    channel = ScriptedChannel(CHESS_REPLIES)
+    channel = ScriptedChannel([*CHESS_REPLIES, CHESS_OUTLINE, CHESS_MODULE])
     window = run_to_review(qtbot, connection, channel)
     review = window.review_page
     assert review.heading.text() == "Chess to beat a friend"
-    review.save_button.click()
+
+    with qtbot.waitSignal(window.building_page.built):
+        review.save_button.click()
+    assert window.pages.currentWidget() is window.plan_page
+    assert window.plan_page.title.text() == "Chess to beat a friend"
 
     saved = get_interview(connection, 1)
     assert saved is not None
@@ -88,7 +124,11 @@ def test_the_whole_flow_from_form_to_saved_interview(
     assert saved.findings == [
         SavedFinding("starting_point", "You know the rules.", "I know the rules")
     ]
-    assert review.result.text() == "Saved! Nice work!"
+    plan = get_plan(connection, 1)
+    assert plan is not None
+    assert [track.title for track in plan.modules[0].tracks] == ["Italian Game"]
+    # The plan was written from the interview as saved.
+    assert "You know the rules." in channel.requests[-2].task
 
 
 def test_a_failed_save_of_the_interview_is_shown(
@@ -164,3 +204,22 @@ def test_the_topic_stands_in_for_a_missing_title(
     replies[-1] = InterviewSummary(topic_notes=[], title="  ", findings=[])
     window = run_to_review(qtbot, connection, ScriptedChannel(replies))
     assert window.review_page.heading.text() == "Chess"
+
+
+def test_a_plan_that_fails_to_open_does_not_strand_the_learner(
+    qtbot: QtBot, connection: sqlite3.Connection, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    channel = ScriptedChannel([*CHESS_REPLIES, CHESS_OUTLINE, CHESS_MODULE])
+    window = run_to_review(qtbot, connection, channel)
+
+    def broken(*args: object) -> None:
+        raise RuntimeError("a bug in the plan page")
+
+    monkeypatch.setattr(window.plan_page, "show_plan", broken)
+    with qtbot.waitSignal(window.building_page.built):
+        window.review_page.save_button.click()
+
+    building = window.building_page
+    assert window.pages.currentWidget() is building
+    assert "Couldn't open the plan: a bug in the plan page" in building.error.text()
+    assert not building.see_plan_button.isHidden()  # the way to try again
