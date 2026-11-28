@@ -11,6 +11,7 @@ from pytestqt.qtbot import QtBot
 from learning_marathon.ai.channel import AiError
 from learning_marathon.ai.progress import Progress
 from learning_marathon.core.plan import ModuleDetail, SourceDraft, TrackDraft
+from learning_marathon.storage.avoided import add_avoided_site
 from learning_marathon.storage.database import open_database
 from learning_marathon.storage.feedback import get_feedback
 from learning_marathon.storage.interviews import SavedInterview, save_interview
@@ -24,6 +25,7 @@ from learning_marathon.storage.plans import (
     save_module_tracks,
     save_outline,
 )
+from learning_marathon.ui.avoid_settings import save_app_avoided_sites
 from learning_marathon.ui.plan_page import (
     FeedbackForm,
     PlanPage,
@@ -606,3 +608,22 @@ def test_a_long_needs_text_is_cut_short_with_all_of_it_on_hover() -> None:
     shown = chip.findChildren(QLabel)[-1].text()
     assert shown.endswith("…") and len(shown) < len(needs)
     assert chip.toolTip() == needs
+
+
+def test_a_module_is_written_without_the_sites_left_out(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(
+        qtbot, connection, [WithProgress(MODULE_2, SEARCHED)]
+    )
+    save_app_avoided_sites(["skillshare.com"])
+    add_avoided_site(connection, page.marathon_id, "domestika.org")
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+
+    task = channel.requests[0].task
+    assert (
+        "<avoided_sites>\n- skillshare.com\n- domestika.org\n</avoided_sites>" in task
+    )

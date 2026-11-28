@@ -16,21 +16,38 @@ class AiTasks(QObject):
         super().__init__()
         self.marathon_id: int | None = None
         self.label = ""
+        # A site lookup in Settings isn't one of the marathon's own steps, so even that
+        # marathon's steps wait for it.
+        self.in_settings = False
 
-    def start(self, marathon_id: int, label: str) -> None:
+    def start(self, marathon_id: int, label: str, *, in_settings: bool = False) -> None:
         self.marathon_id = marathon_id
         self.label = label
+        self.in_settings = in_settings
         self.changed.emit()
 
     def finish(self, marathon_id: int) -> None:
         if self.marathon_id == marathon_id:
             self.marathon_id = None
             self.label = ""
+            self.in_settings = False
             self.changed.emit()
 
     def busy_for_another(self, marathon_id: int | None) -> bool:
-        """Some other marathon's AI step is running, so this one's has to wait."""
-        return self.marathon_id is not None and self.marathon_id != marathon_id
+        """Some other marathon's AI step, or a lookup in Settings, is running, so this
+        one's has to wait."""
+        if self.marathon_id is None:
+            return False
+        return self.in_settings or self.marathon_id != marathon_id
+
+    @property
+    def busy(self) -> bool:
+        return self.marathon_id is not None
 
     def wait_note(self) -> str:
+        if self.in_settings:
+            return (
+                f"Settings is still looking up “{self.label}”. "
+                "One at a time, so this waits for it."
+            )
         return f"“{self.label}” is still being written. One at a time, so this waits for it."

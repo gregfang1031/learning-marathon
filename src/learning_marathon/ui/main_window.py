@@ -75,7 +75,7 @@ class MainWindow(QMainWindow):
         self.building_page = BuildingPage(connection, channel, self.tasks)
         self.building_page.built.connect(self.plan_built)
         self.plan_page = PlanPage(connection, channel, self.tasks)
-        self.settings_page = SettingsPage()
+        self.settings_page = SettingsPage(connection, channel, self.tasks)
         for page in (
             self.home_page,
             self.basics_form,
@@ -260,6 +260,7 @@ class MainWindow(QMainWindow):
 
     def open_settings(self) -> None:
         """The open marathon's Settings tab."""
+        self.settings_page.show_marathon(self.marathon_id)
         self.pages.setCurrentWidget(self.settings_page)
 
     def close_settings(self) -> None:

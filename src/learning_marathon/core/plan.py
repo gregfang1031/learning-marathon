@@ -11,6 +11,7 @@ re-paced at once when dates or hours change, and it can say when a plan doesn't 
 
 import math
 import sqlite3
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -18,6 +19,7 @@ from pydantic import BaseModel, Field
 
 from learning_marathon.ai.channel import AiRequest, Channel, Tier
 from learning_marathon.ai.progress import ProgressCallback, ignore_progress
+from learning_marathon.core.avoid import describe_avoided, is_avoided
 from learning_marathon.core.guardrails import (
     FoundLinks,
     ask_ai,
@@ -166,6 +168,7 @@ Sources:
   result gave it. Don't open the pages. Never give a link from memory.
 - Use at most {MAX_SEARCHES_PER_MODULE} searches.
 - Prefer sources from established teachers, publishers, or the official documentation of a tool.
+- Never cite a source from a site in <avoided_sites>, or from any of its subdomains.
 - Every source must be usable with what the learner has and within their budget, as their
   answers on budget and equipment say. Leave out a source that needs an app, a device or an
   account they didn't say they have, or that costs more than they want to spend. A free lesson
@@ -307,6 +310,7 @@ def module_request(
     outline: PlanOutline,
     position: int,
     feedback: list[SavedFeedback] | None = None,
+    avoided: Collection[str] = (),
 ) -> AiRequest[ModuleDetail]:
     if not 1 <= position <= len(outline.modules):
         raise ValueError(f"The outline has no module {position}.")
@@ -317,11 +321,16 @@ def module_request(
         if feedback
         else ""
     )
+    # Sites the learner wants left out; the app drops any link from them that still comes.
+    leave_out = (
+        f"{fence('avoided_sites', describe_avoided(avoided))}\n\n" if avoided else ""
+    )
     # The module's title is AI text, so it is named only inside the fenced outline.
     task = (
         f"{describe_learner(basics, interview)}\n\n"
         f"{fence('plan_outline', describe_outline(outline))}\n\n"
         f"{said}"
+        f"{leave_out}"
         f"Write module {position} of the outline in full ({module.minutes} minutes)."
     )
     return AiRequest(
@@ -350,24 +359,30 @@ def write_module(
     position: int,
     on_progress: ProgressCallback = ignore_progress,
     feedback: list[SavedFeedback] | None = None,
+    avoided: Collection[str] = (),
 ) -> GroundedModule:
     found = FoundLinks(on_progress)
-    request = module_request(basics, interview, outline, position, feedback)
+    request = module_request(basics, interview, outline, position, feedback, avoided)
     detail = ask_ai(channel, request, found)
-    return ground(detail, found)
+    return ground(detail, found, avoided)
 
 
-def ground(detail: ModuleDetail, found: FoundLinks) -> GroundedModule:
-    """Keep only sources whose links the call's own web searches returned."""
+def ground(
+    detail: ModuleDetail, found: FoundLinks, avoided: Collection[str] = ()
+) -> GroundedModule:
+    """Keep only sources whose links the call's own web searches returned, and leave out
+    any from a site the learner avoids. Those aren't counted as dropped: the learner asked
+    for them to go, so the screen has nothing to warn about."""
     tracks: list[TrackDraft] = []
     dropped = 0
     for track in detail.tracks:
         kept: list[SourceDraft] = []
-        for source in track.sources:
+        wanted = [s for s in track.sources if not is_avoided(s.url, avoided)]
+        for source in wanted:
             if (link := found.link_for(source.url)) is not None:
                 # Keep the link exactly as the search gave it.
                 kept.append(source.model_copy(update={"url": link}))
-        dropped += len(track.sources) - len(kept)
+        dropped += len(wanted) - len(kept)
         tracks.append(track.model_copy(update={"sources": kept}))
     return GroundedModule(tracks, dropped, found.results_unreadable)
 

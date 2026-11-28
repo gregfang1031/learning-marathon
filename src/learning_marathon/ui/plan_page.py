@@ -59,6 +59,7 @@ from learning_marathon.storage.plans import (
     set_track_state,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.avoid_settings import avoided_sites
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
@@ -374,6 +375,7 @@ class PlanPage(QWidget):
                     SavedFeedback(index + 1, "regenerate", note=advice),
                 )
             feedback = get_feedback(self.connection, self.marathon_id)
+            avoided = avoided_sites(self.connection, self.marathon_id)
         except sqlite3.Error as error:
             self.show_error(f"Couldn't read the plan's details: {error}")
             return
@@ -384,7 +386,14 @@ class PlanPage(QWidget):
 
         def job(progress: ProgressCallback) -> GroundedModule:
             return write_module(
-                self.channel, basics, interview, outline, index + 1, progress, feedback
+                self.channel,
+                basics,
+                interview,
+                outline,
+                index + 1,
+                progress,
+                feedback,
+                avoided,
             )
 
         self.regenerating = False

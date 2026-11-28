@@ -20,6 +20,7 @@ from learning_marathon.core.plan import (
     PlanOutline,
     TrackDraft,
 )
+from learning_marathon.storage.avoided import add_avoided_site
 from learning_marathon.storage.database import open_database
 from learning_marathon.storage.interviews import (
     SavedFinding,
@@ -253,6 +254,8 @@ def test_the_settings_tab_opens_settings_and_plan_returns(
     bar.settings_button.click()
     assert window.pages.currentWidget() is window.settings_page
     assert bar.settings_button.isChecked() and not bar.plan_button.isChecked()
+    # A marathon not saved yet has no sites of its own to leave out.
+    assert window.settings_page.avoided.isHidden()
 
     bar.plan_button.click()
     assert window.pages.currentWidget() is window.basics_form
@@ -549,3 +552,20 @@ def test_a_module_write_left_running_is_saved_to_its_own_marathon(
     assert untouched is not None and not untouched.modules[0].tracks
     assert window.plan_page.marathon_id == other
     assert write_button(window).isEnabled()  # the other plan's turn now
+
+
+def test_settings_show_the_open_marathons_sites_to_leave_out(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    marathon_id = add_marathon(connection, CHESS_BASICS)
+    add_avoided_site(connection, marathon_id, "domestika.org")
+    window = make_window(qtbot, connection, ScriptedChannel([]))
+    window.marathon_id = marathon_id  # as when its card is opened
+
+    window.top_bar.settings_button.click()
+    avoided = window.settings_page.avoided
+    assert not avoided.isHidden()
+    assert avoided.this.marathon_id == marathon_id
+    assert any(
+        label.text() == "domestika.org" for label in avoided.this.findChildren(QLabel)
+    )

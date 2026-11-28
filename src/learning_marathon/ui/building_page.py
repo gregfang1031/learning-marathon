@@ -33,6 +33,7 @@ from learning_marathon.core.plan import (
 from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
+from learning_marathon.ui.avoid_settings import avoided_sites
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
@@ -186,9 +187,17 @@ class BuildingPage(QWidget):
         self.clear_searches()
         self.notice.setVisible(False)
         self.see_plan_button.setVisible(False)
+        try:
+            avoided = avoided_sites(self.connection, self.marathon_id)
+        except sqlite3.Error as error:
+            self.retry = self.write_module
+            self.show_error(f"Couldn't read the sites to leave out: {error}")
+            return
 
         def job(progress: ProgressCallback) -> GroundedModule:
-            return write_module(self.channel, basics, interview, outline, 1, progress)
+            return write_module(
+                self.channel, basics, interview, outline, 1, progress, avoided=avoided
+            )
 
         self.run(job, self.take_module, retry=self.write_module)
 

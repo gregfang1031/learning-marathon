@@ -3,6 +3,7 @@
 Settings never open a separate window: they are a tab in the one window, beside Plan.
 """
 
+import sqlite3
 from collections.abc import Callable
 
 from PySide6.QtCore import Signal
@@ -13,11 +14,15 @@ from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QPushButton,
+    QScrollArea,
     QVBoxLayout,
     QWidget,
 )
 
+from learning_marathon.ai.channel import Channel
 from learning_marathon.ui import theme
+from learning_marathon.ui.avoid_settings import AvoidedSites
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.theme import ThemeChoice, choose_theme, saved_theme
 from learning_marathon.ui.widgets import IconButton, card_layout, make_card, make_label
 
@@ -98,7 +103,8 @@ class SettingsPanel(QWidget):
 
         card = make_card()
         card.setMaximumWidth(theme.CARD_MAX_WIDTH)
-        inside = card_layout(card)
+        # Other settings are added below these.
+        self.inside = inside = card_layout(card)
         inside.setSpacing(theme.SPACE_M)
         inside.addWidget(make_label("heading", "Settings"))
         inside.addSpacing(theme.SPACE_S)
@@ -140,11 +146,28 @@ class SettingsPanel(QWidget):
 
 
 class SettingsPage(QWidget):
-    """The Settings tab's page: the settings, centered like the other pages' cards."""
+    """The Settings tab's page: the settings, centered like the other pages' cards. Below
+    the app's own settings come the sites to leave out of the open marathon's links."""
 
-    def __init__(self) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
+    ) -> None:
         super().__init__()
         self.panel = SettingsPanel()
+        self.avoided = AvoidedSites(connection, channel, tasks)
+        self.panel.inside.addSpacing(theme.SPACE_M)
+        self.panel.inside.addWidget(self.avoided)
+        inner = QWidget()
+        around = QVBoxLayout(inner)
+        around.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
+        around.addWidget(self.panel, stretch=1)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidget(inner)
         page = QVBoxLayout(self)
-        page.setContentsMargins(*[theme.PAGE_MARGIN] * 4)
-        page.addWidget(self.panel, stretch=1)
+        page.setContentsMargins(0, 0, 0, 0)
+        page.addWidget(scroll)
+
+    def show_marathon(self, marathon_id: int | None) -> None:
+        self.avoided.show_marathon(marathon_id)
