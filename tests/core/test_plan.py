@@ -73,7 +73,11 @@ OUTLINE = PlanOutline(
 
 def source(url: str) -> SourceDraft:
     return SourceDraft(
-        title="A tutorial", url=url, kind="video", why="Short and clear."
+        title="A tutorial",
+        url=url,
+        kind="video",
+        why="Short and clear.",
+        needs="Free with an account",
     )
 
 
@@ -186,7 +190,9 @@ def test_a_found_link_with_stray_spaces_is_saved_clean(
 
     plan = get_plan(connection, marathon_id)
     assert plan is not None
-    assert plan.modules[0].tracks[0].sources[0].url == "https://example.com/flat"
+    saved = plan.modules[0].tracks[0].sources[0]
+    assert saved.url == "https://example.com/flat"
+    assert saved.needs == "Free with an account"
 
 
 def test_a_module_with_no_search_keeps_its_tracks_but_no_sources() -> None:
@@ -386,3 +392,10 @@ def test_no_feedback_means_no_feedback_block() -> None:
     assert (
         "<learner_feedback>" not in module_request(BASICS, INTERVIEW, OUTLINE, 2).task
     )
+
+
+def test_the_module_prompt_asks_what_each_source_costs_and_needs() -> None:
+    # Every source carries a needs line, and has to fit what the learner has.
+    assert "what it costs and what it takes beyond a" in MODULE_INSTRUCTIONS
+    assert "the app the lesson is done in (even a free one)" in MODULE_INSTRUCTIONS
+    assert "isn't free for someone without that app" in MODULE_INSTRUCTIONS

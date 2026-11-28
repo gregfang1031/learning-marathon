@@ -36,7 +36,11 @@ TRACKS = [
         30,
         [
             SavedSource(
-                "Italian Game basics", "https://example.com/italian", "video", "Short."
+                "Italian Game basics",
+                "https://example.com/italian",
+                "video",
+                "Short.",
+                "Free with an account",
             )
         ],
     ),
@@ -175,3 +179,32 @@ def test_writing_a_module_again_clears_its_ticks(
     save_module_tracks(connection, marathon_id, 1, TRACKS)
     plan = get_plan(connection, marathon_id)
     assert plan is not None and all(t.state == "open" for t in plan.modules[0].tracks)
+
+
+def test_sources_saved_before_needs_lines_existed_have_none(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A database at schema version 6, before sources had a needs line.
+    monkeypatch.setattr(database, "MIGRATIONS", database.MIGRATIONS[:6])
+    connection = database.open_database(":memory:")
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(connection, marathon_id, "Plan.", MODULES)
+    with connection:
+        track = connection.execute(
+            "INSERT INTO plan_tracks (module_id, position, title, minutes)"
+            " SELECT id, 1, 'Italian Game', 30 FROM plan_modules WHERE position = 1"
+        )
+        connection.execute(
+            "INSERT INTO track_sources (track_id, position, title, url, kind, why)"
+            " VALUES (?, 1, 'Basics', 'https://example.com/a', 'video', 'Short.')",
+            (track.lastrowid,),
+        )
+    monkeypatch.undo()
+
+    database.migrate(connection)
+
+    plan = get_plan(connection, marathon_id)
+    assert plan is not None
+    source = plan.modules[0].tracks[0].sources[0]
+    assert source.needs == ""  # unknown, not guessed
+    connection.close()

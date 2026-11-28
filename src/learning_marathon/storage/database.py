@@ -119,6 +119,11 @@ MIGRATIONS: list[str] = [
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     ) STRICT;
     """,
+    # 7: a few words on what each source costs and takes beyond a web browser. Sources
+    # saved before this have none, which is shown as nothing rather than guessed.
+    """
+    ALTER TABLE track_sources ADD COLUMN needs TEXT NOT NULL DEFAULT '';
+    """,
 ]
 
 
