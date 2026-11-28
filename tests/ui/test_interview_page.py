@@ -2,7 +2,7 @@ from examples import BASICS, ask
 from fakes import ScriptedChannel
 from pytestqt.qtbot import QtBot
 
-from learning_marathon.ai.channel import AiError
+from learning_marathon.ai.channel import AiError, BadReplyError
 from learning_marathon.core.interview import (
     Interview,
     InterviewSummary,
@@ -103,6 +103,14 @@ def test_an_ai_failure_can_be_retried(qtbot: QtBot) -> None:
     assert len(channel.requests) == 2
     # Try again sends the same request again.
     assert channel.requests[0].task == channel.requests[1].task
+
+
+def test_a_round_in_the_wrong_shape_is_asked_for_again(qtbot: QtBot) -> None:
+    page, channel = make_page(qtbot, [BadReplyError("no shape"), ask("why")])
+    page.start(Interview(BASICS))
+
+    qtbot.waitUntil(lambda: page.question.text() == "About why?")
+    assert len(channel.requests) == 2  # the guardrails' one retry, with no error shown
 
 
 def test_only_topic_questions_can_be_skipped(qtbot: QtBot) -> None:
