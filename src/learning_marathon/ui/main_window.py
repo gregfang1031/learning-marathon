@@ -21,6 +21,7 @@ from learning_marathon.storage.marathons import (
     get_marathon,
 )
 from learning_marathon.storage.plans import get_plan
+from learning_marathon.ui.activity import ActivityPage
 from learning_marathon.ui.basics_form import BasicsForm
 from learning_marathon.ui.building_page import BuildingPage
 from learning_marathon.ui.home_page import HomePage
@@ -48,6 +49,8 @@ class MainWindow(QMainWindow):
         # A screen taken over by another marathon can't be resumed from where it was.
         self.last_page: dict[int | None, QWidget] = {}
         self.holder: dict[QWidget, int | None] = {}
+        # The screen the AI activity tab was opened over, which decides its other tabs.
+        self.before_activity: QWidget | None = None
         self.setWindowTitle(APP_NAME)
         self.resize(1000, 700)
 
@@ -56,6 +59,11 @@ class MainWindow(QMainWindow):
         self.top_bar.home_clicked.connect(self.go_home)
         self.top_bar.settings_clicked.connect(self.open_settings)
         self.top_bar.plan_clicked.connect(self.close_settings)
+        self.top_bar.activity_clicked.connect(self.open_activity)
+        self.tasks.activity.open_requested.connect(self.open_activity)
+        self.tasks.activity.changed.connect(
+            lambda _: self.top_bar.show_running(self.tasks.activity.running)
+        )
         central = QWidget()
         column = QVBoxLayout(central)
         column.setContentsMargins(0, 0, 0, 0)
@@ -76,6 +84,7 @@ class MainWindow(QMainWindow):
         self.building_page.built.connect(self.plan_built)
         self.plan_page = PlanPage(connection, channel, self.tasks)
         self.settings_page = SettingsPage(connection, channel, self.tasks)
+        self.activity_page = ActivityPage(self.tasks.activity)
         for page in (
             self.home_page,
             self.basics_form,
@@ -84,6 +93,7 @@ class MainWindow(QMainWindow):
             self.building_page,
             self.plan_page,
             self.settings_page,
+            self.activity_page,
         ):
             self.pages.addWidget(page)
         self.pages.currentChanged.connect(self.page_changed)
@@ -263,6 +273,12 @@ class MainWindow(QMainWindow):
         self.settings_page.show_marathon(self.marathon_id)
         self.pages.setCurrentWidget(self.settings_page)
 
+    def open_activity(self) -> None:
+        """The AI activity tab, on any screen."""
+        if self.pages.currentWidget() is not self.activity_page:
+            self.before_activity = self.pages.currentWidget()
+        self.pages.setCurrentWidget(self.activity_page)
+
     def close_settings(self) -> None:
         """Plan: back to where the learner is in their marathon."""
         self.pages.setCurrentWidget(
@@ -283,6 +299,7 @@ class MainWindow(QMainWindow):
         self.holder[page] = marathon_id
         if marathon_id == self.marathon_id and self.pages.currentWidget() not in (
             self.settings_page,
+            self.activity_page,
             self.home_page,
         ):
             self.pages.setCurrentWidget(page)
@@ -290,7 +307,13 @@ class MainWindow(QMainWindow):
     def page_changed(self) -> None:
         # The tabs belong to a marathon, and always show which one is in view.
         current = self.pages.currentWidget()
-        self.top_bar.show_tabs(current is not self.home_page)
-        self.top_bar.show_current(
-            "settings" if current is self.settings_page else "plan"
-        )
+        # Plan and Settings belong to a marathon; AI activity is on every screen.
+        shown_over = self.before_activity if current is self.activity_page else current
+        in_marathon = shown_over is not self.home_page
+        self.top_bar.show_tabs(in_marathon)
+        tabs = {
+            self.settings_page: "settings",
+            self.activity_page: "activity",
+            self.home_page: "home",
+        }
+        self.top_bar.show_current(tabs.get(current, "plan"))

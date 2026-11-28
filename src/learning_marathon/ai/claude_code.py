@@ -246,10 +246,23 @@ def parse_event(line: str) -> dict[str, Any] | None:
 def progress_from_event(event: dict[str, Any]) -> list[Progress]:
     """This channel's adapter: what one Claude Code event says about the work, as Progress."""
     found: list[Progress] = []
+    if event.get("type") == "system" and event.get("subtype") == "init":
+        model = event.get("model")
+        name = f"Claude Code ({model})" if isinstance(model, str) and model else ""
+        found.append(Progress("ready", name or "Claude Code"))
     message = event.get("message")
     content = message.get("content", []) if isinstance(message, dict) else []
     if event.get("type") == "assistant":
         for block in content if isinstance(content, list) else []:
+            if (
+                isinstance(block, dict)
+                and block.get("type") == "text"
+                and isinstance(block.get("text"), str)
+                and block["text"].strip()
+            ):
+                # Text between tool calls is the AI saying what it is doing. The reply
+                # itself comes back as structured output, not as text.
+                found.append(Progress("note", block["text"].strip()))
             if (
                 isinstance(block, dict)
                 and block.get("type") == "tool_use"

@@ -288,6 +288,16 @@ SEARCH_EVENT = {
         ]
     },
 }
+# Text between tool calls: the AI saying what it is doing. Blank text is not a note.
+NOTE_EVENT = {
+    "type": "assistant",
+    "message": {
+        "content": [
+            {"type": "text", "text": "  I'll search for a flat wash tutorial.\n"},
+            {"type": "text", "text": "   "},
+        ]
+    },
+}
 RESULTS_EVENT = {
     "type": "user",
     "message": {
@@ -314,7 +324,8 @@ def stream(*events: dict[str, Any]) -> str:
 
 def test_progress_is_reported_as_the_run_streams(fake_run: FakeRun) -> None:
     fake_run.stdout_text = stream(
-        {"type": "system", "subtype": "init"},
+        {"type": "system", "subtype": "init", "model": "claude-sonnet-5-5"},
+        NOTE_EVENT,
         SEARCH_EVENT,
         RESULTS_EVENT,
         json.loads(claude_output(structured_output={"city": "Paris"})),
@@ -325,6 +336,8 @@ def test_progress_is_reported_as_the_run_streams(fake_run: FakeRun) -> None:
 
     assert reply == Capital(city="Paris")
     assert heard == [
+        Progress("ready", "Claude Code (claude-sonnet-5-5)"),
+        Progress("note", "I'll search for a flat wash tutorial."),
         Progress("search", "flat wash tutorial"),
         Progress(
             "found",
