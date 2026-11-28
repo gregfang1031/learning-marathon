@@ -24,6 +24,7 @@ from learning_marathon.ai.progress import Progress, ProgressCallback
 from learning_marathon.core.plan import (
     GroundedModule,
     PlanOutline,
+    planned_minutes,
     save_plan_outline,
     save_written_module,
     schedule,
@@ -33,6 +34,7 @@ from learning_marathon.core.plan import (
 from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
+from learning_marathon.ui.activity import Activity, count_answers, module_based_on
 from learning_marathon.ui.avoid_settings import avoided_sites
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
@@ -164,6 +166,11 @@ class BuildingPage(QWidget):
             lambda progress: write_outline(self.channel, basics, interview, progress),
             self.take_outline,
             retry=self.write_outline,
+            activity=Activity(
+                f"Planning the modules: {interview.title}",
+                f"your basics · {count_answers(t.answer for t in interview.turns)} interview answers · "
+                f"{planned_minutes(basics)} planned minutes",
+            ),
         )
 
     def take_outline(self, outline: PlanOutline) -> None:
@@ -199,7 +206,21 @@ class BuildingPage(QWidget):
                 self.channel, basics, interview, outline, 1, progress, avoided=avoided
             )
 
-        self.run(job, self.take_module, retry=self.write_module)
+        first = outline.modules[0]
+        self.run(
+            job,
+            self.take_module,
+            retry=self.write_module,
+            activity=Activity(
+                f"Writing module 1: “{first.title}”",
+                module_based_on(
+                    first.focus,
+                    first.minutes,
+                    count_answers(t.answer for t in interview.turns),
+                    avoided,
+                ),
+            ),
+        )
 
     def take_module(self, module: GroundedModule) -> None:
         self.hide_error()
@@ -219,7 +240,12 @@ class BuildingPage(QWidget):
         self.built.emit(self.marathon_id)
 
     def run(
-        self, job: Job, on_success: Callable[[Any], None], *, retry: Callable[[], None]
+        self,
+        job: Job,
+        on_success: Callable[[Any], None],
+        *,
+        retry: Callable[[], None],
+        activity: Activity,
     ) -> None:
         self.hide_error()
         self.retry = retry
@@ -248,7 +274,15 @@ class BuildingPage(QWidget):
             if marathon_id == self.marathon_id:
                 self.show_progress(progress)
 
-        self.worker = run_in_background(job, landed, failed, progressed, owner=self)
+        self.worker = run_in_background(
+            job,
+            landed,
+            failed,
+            progressed,
+            owner=self,
+            activity=activity,
+            log=self.tasks.activity,
+        )
 
     def ai_failed(self, message: str) -> None:
         self.show_error(f"Hit a snag reaching the AI: {message}")

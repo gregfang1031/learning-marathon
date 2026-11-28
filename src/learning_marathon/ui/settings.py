@@ -35,7 +35,8 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
 
 class TopBar(QFrame):
     """A slim bar on every screen. At the left, the app's name with a home icon, which
-    returns to the home screen; inside a marathon, its tabs, Plan and Settings.
+    returns to the home screen; inside a marathon, its tabs, Plan and Settings; and on every
+    screen, the AI activity tab, with a dot while an AI call runs.
 
     The tab for the screen in view is highlighted. Plan always returns to where the learner
     is in their marathon (the form, the interview, the build or the plan).
@@ -44,6 +45,7 @@ class TopBar(QFrame):
     home_clicked = Signal()
     plan_clicked = Signal()
     settings_clicked = Signal()
+    activity_clicked = Signal()
 
     def __init__(self, app_name: str) -> None:
         super().__init__()
@@ -51,13 +53,23 @@ class TopBar(QFrame):
         self.setFixedHeight(theme.TOP_BAR_HEIGHT)
         self.plan_button = IconButton("list-check", "Plan", role="tab")
         self.settings_button = IconButton("settings", "Settings", role="tab")
+        self.activity_button = IconButton("activity", "AI activity", role="tab")
+        self.activity_button.setToolTip("Every AI call since the app opened")
         self.tabs = QButtonGroup(self)
         self.tabs.setExclusive(True)
-        for button in (self.plan_button, self.settings_button):
+        for button in (self.plan_button, self.settings_button, self.activity_button):
             button.setCheckable(True)
             self.tabs.addButton(button)
         self.plan_button.clicked.connect(self.plan_clicked)
         self.settings_button.clicked.connect(self.settings_clicked)
+        self.activity_button.clicked.connect(self.activity_clicked)
+        # Filled while an AI call runs.
+        self.running_dot = QFrame()
+        self.running_dot.setProperty("role", "dot")
+        self.running_dot.setProperty("filled", True)
+        self.running_dot.setFixedSize(theme.DOT_SIZE, theme.DOT_SIZE)
+        self.running_dot.setToolTip("An AI call is running")
+        self.running_dot.setVisible(False)
         row = QHBoxLayout(self)
         row.setContentsMargins(theme.PAGE_MARGIN // 2, 0, theme.PAGE_MARGIN // 2, 0)
         row.setSpacing(theme.SPACE_S)
@@ -68,11 +80,24 @@ class TopBar(QFrame):
         row.addStretch()
         row.addWidget(self.plan_button)
         row.addWidget(self.settings_button)
+        row.addWidget(self.activity_button)
+        row.addWidget(self.running_dot)
         self.show_current("plan")
 
     def show_current(self, tab: str) -> None:
-        button = self.settings_button if tab == "settings" else self.plan_button
+        buttons = {"settings": self.settings_button, "activity": self.activity_button}
+        button = buttons.get(tab, self.plan_button)
+        if tab == "home":
+            # No tab is highlighted on Home.
+            self.tabs.setExclusive(False)
+            for each in self.tabs.buttons():
+                each.setChecked(False)
+            self.tabs.setExclusive(True)
+            return
         button.setChecked(True)
+
+    def show_running(self, running: bool) -> None:
+        self.running_dot.setVisible(running)
 
     def show_tabs(self, visible: bool) -> None:
         """The tabs belong to a marathon, so the home screen has none."""

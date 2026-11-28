@@ -12,12 +12,14 @@ from typing import Literal
 
 @dataclass(frozen=True)
 class Progress:
-    """`search`: the AI searched the web for `text`.
+    """`ready`: the call started, on the channel and model named in `text`.
+    `search`: the AI searched the web for `text`.
     `found`: a search result came back, with its link in `text`, its `title`, and the `query`
     of the search it answers (empty if the channel doesn't say). Searches can run at once,
-    so results don't always follow their own search."""
+    so results don't always follow their own search.
+    `note`: the AI wrote `text` to say what it is doing; its words, not a checked fact."""
 
-    kind: Literal["search", "found"]
+    kind: Literal["ready", "search", "found", "note"]
     text: str
     title: str = ""
     query: str = ""

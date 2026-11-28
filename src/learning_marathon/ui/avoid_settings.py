@@ -27,6 +27,7 @@ from learning_marathon.storage.avoided import (
     remove_avoided_site,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.activity import Activity, activity_hint
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import IconLabel, clear_layout, make_label, restyle
 from learning_marathon.ui.worker import AiWorker, run_in_background
@@ -113,6 +114,9 @@ class SiteList(QWidget):
         self.rows = QVBoxLayout()
         self.rows.setSpacing(theme.SPACE_S)
         self.note = make_label("hint")
+        # Per list: whether a lookup is running for it, which the hint line points to.
+        self.looking: set[object] = set()
+        self.activity_hint = activity_hint(tasks.activity)
 
         column = QVBoxLayout(self)
         column.setContentsMargins(0, 0, 0, 0)
@@ -124,6 +128,7 @@ class SiteList(QWidget):
         entry.addWidget(self.add_button)
         column.addLayout(entry)
         column.addWidget(self.note)
+        column.addWidget(self.activity_hint)
 
     def show_store(self, store: SiteStore, marathon_id: int) -> None:
         """Show this list, inside the marathon whose Settings are open."""
@@ -154,6 +159,7 @@ class SiteList(QWidget):
         self.note.setProperty("role", role)
         self.note.setText(text)
         self.note.setVisible(bool(text))
+        self.activity_hint.setVisible(key in self.looking)
         restyle(self.note)
 
     def row(
@@ -220,16 +226,19 @@ class SiteList(QWidget):
             self.redraw()
             return
         self.tasks.start(marathon_id, name, in_settings=True)
+        self.looking.add(store.key)
         self.field.clear()
         self.notes[store.key] = ("hint", f"Searching the web for “{name}”…")
         self.redraw()
 
         def found(sites: list[str]) -> None:
             self.tasks.finish(marathon_id)
+            self.looking.discard(store.key)
             self.looked_up(store, name, sites)
 
         def failed(error: str) -> None:
             self.tasks.finish(marathon_id)
+            self.looking.discard(store.key)
             self.notes[store.key] = ("error", f"Couldn't look up “{name}”: {error}")
             self.redraw()
 
@@ -238,6 +247,8 @@ class SiteList(QWidget):
             found,
             failed,
             owner=self,
+            activity=Activity(f"Looking up “{name}”", "the name you typed in Settings"),
+            log=self.tasks.activity,
         )
 
     def looked_up(self, store: SiteStore, name: str, sites: list[str]) -> None:

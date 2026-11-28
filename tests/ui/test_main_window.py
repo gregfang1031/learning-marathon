@@ -569,3 +569,51 @@ def test_settings_show_the_open_marathons_sites_to_leave_out(
     assert any(
         label.text() == "domestika.org" for label in avoided.this.findChildren(QLabel)
     )
+
+
+def test_every_ai_call_of_a_new_marathon_shows_in_ai_activity(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = ScriptedChannel([*CHESS_REPLIES, CHESS_OUTLINE, CHESS_MODULE])
+    window = run_to_review(qtbot, connection, channel)
+    with qtbot.waitSignal(window.building_page.built):
+        window.review_page.save_button.click()
+
+    calls = window.tasks.activity.calls
+    titles = [call.activity.title for call in calls]
+    # Each interview round, then the summary, the outline and the first module.
+    rounds = len(calls) - 3
+    assert titles[:rounds] == ["Choosing your next questions: Chess"] * rounds
+    assert titles[rounds:] == [
+        "Summing up your interview: Chess",
+        "Planning the modules: Chess to beat a friend",
+        f"Writing module 1: “{CHESS_OUTLINE.modules[0].title}”",
+    ]
+    assert all(call.state == "done" for call in calls)
+    assert "8 interview answers" in calls[-1].activity.based_on
+
+
+def test_ai_activity_opens_from_home_and_from_a_hint_line(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = HeldChannel(CHESS_REPLIES)
+    window = make_window(qtbot, connection, channel)
+    bar = window.top_bar
+    assert not bar.activity_button.isHidden()  # on Home too, unlike Plan and Settings
+    bar.activity_button.click()
+    assert window.pages.currentWidget() is window.activity_page
+    assert bar.plan_button.isHidden()
+
+    fill_form(window)
+    window.basics_form.start_button.click()  # the first round waits on the held call
+    assert not bar.running_dot.isHidden()
+    hint = window.interview_page.activity_hint
+    assert not hint.isHidden()
+    hint.linkActivated.emit("activity")
+    assert window.pages.currentWidget() is window.activity_page
+    assert not bar.plan_button.isHidden()  # opened over a marathon, so Plan leads back
+
+    bar.plan_button.click()
+    assert window.pages.currentWidget() is window.interview_page
+    channel.release()
+    qtbot.waitUntil(lambda: bar.running_dot.isHidden())

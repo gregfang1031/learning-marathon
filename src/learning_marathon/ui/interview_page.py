@@ -21,6 +21,7 @@ from learning_marathon.core.interview import (
     Turn,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.activity import Activity, activity_hint, count_answers
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.worker import AiWorker, ask, run_in_background
 
@@ -86,6 +87,9 @@ class InterviewPage(QWidget):
         inside.setSpacing(theme.CARD_PADDING // 2)
         inside.addWidget(self.question)
         inside.addWidget(self.status)
+        self.activity_hint = activity_hint(tasks.activity)
+        self.activity_hint.setVisible(False)
+        inside.addWidget(self.activity_hint)
         inside.addWidget(self.answer_box)
         inside.addWidget(self.error)
         inside.addLayout(buttons)
@@ -123,12 +127,20 @@ class InterviewPage(QWidget):
                 interview.round_request(),
                 self.take_round,
                 "Lining up your next questions…",
+                Activity(
+                    f"Choosing your next questions: {interview.basics.topic}",
+                    f"your basics · {count_answers(t.answer for t in interview.turns)} answers so far",
+                ),
             )
         else:
             self.call_ai(
                 interview.summary_request(),
                 self.take_summary,
                 "Putting it all together…",
+                Activity(
+                    f"Summing up your interview: {interview.basics.topic}",
+                    f"your basics · {count_answers(t.answer for t in interview.turns)} answers",
+                ),
             )
 
     def submit_answer(self) -> None:
@@ -152,10 +164,12 @@ class InterviewPage(QWidget):
     def take_summary(self, summary: InterviewSummary) -> None:
         self.summarized.emit(self.require_interview(), summary)
 
-    def call_ai(self, request: Any, on_success: Any, waiting: str) -> None:
+    def call_ai(
+        self, request: Any, on_success: Any, waiting: str, activity: Activity
+    ) -> None:
         self.set_state(thinking=True)
         self.status.setText(waiting)
-        self.retry = lambda: self.call_ai(request, on_success, waiting)
+        self.retry = lambda: self.call_ai(request, on_success, waiting, activity)
         if self.tasks.busy_for_another(self.marathon_id):
             # Try again asks once that's done.
             self.show_error(self.tasks.wait_note(), can_retry=True)
@@ -175,7 +189,12 @@ class InterviewPage(QWidget):
                 self.ai_failed(message)
 
         self.worker = run_in_background(
-            ask(self.channel, request), answered, failed, owner=self
+            ask(self.channel, request),
+            answered,
+            failed,
+            owner=self,
+            activity=activity,
+            log=self.tasks.activity,
         )
 
     def ai_failed(self, message: str) -> None:
@@ -193,6 +212,7 @@ class InterviewPage(QWidget):
         self.error.setVisible(True)
         if can_retry:
             self.status.setVisible(False)
+            self.activity_hint.setVisible(False)
             self.try_again_button.setVisible(True)
 
     def set_state(self, *, thinking: bool) -> None:
@@ -201,6 +221,7 @@ class InterviewPage(QWidget):
         self.skip_button.setVisible(False)
         self.almost_there.setVisible(False)
         self.status.setVisible(thinking)
+        self.activity_hint.setVisible(thinking)
         self.question.setVisible(not thinking)
         self.answer_box.setVisible(not thinking)
         self.next_button.setVisible(not thinking)

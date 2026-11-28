@@ -9,6 +9,7 @@ from real_ai import requires_claude_code
 
 from learning_marathon.ai.channel import AiRequest
 from learning_marathon.ai.claude_code import ClaudeCodeChannel
+from learning_marathon.ai.progress import Progress
 
 pytestmark = requires_claude_code
 
@@ -27,7 +28,10 @@ def test_real_run_returns_a_structured_reply() -> None:
         task="What is the capital of France?",
         reply_type=Capital,
     )
-    assert ClaudeCodeChannel().run(request).city == "Paris"
+    heard: list[Progress] = []
+    assert ClaudeCodeChannel().run(request, heard.append).city == "Paris"
+    # The start names the model the call runs on, for the AI activity tab.
+    assert heard[0].kind == "ready" and heard[0].text.startswith("Claude Code (claude-")
 
 
 def test_real_run_has_no_tools_but_structured_output() -> None:

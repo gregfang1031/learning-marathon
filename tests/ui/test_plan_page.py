@@ -28,6 +28,7 @@ from learning_marathon.storage.plans import (
 from learning_marathon.ui.avoid_settings import save_app_avoided_sites
 from learning_marathon.ui.plan_page import (
     FeedbackForm,
+    ModuleWriter,
     PlanPage,
     RegenerateBox,
     Section,
@@ -627,3 +628,13 @@ def test_a_module_is_written_without_the_sites_left_out(
     assert (
         "<avoided_sites>\n- skillshare.com\n- domestika.org\n</avoided_sites>" in task
     )
+
+
+def test_the_ai_s_notes_show_in_ai_activity_not_among_the_searches(
+    qtbot: QtBot,
+) -> None:
+    writer = ModuleWriter(lambda _: None, lambda _: True, lambda: None)
+    qtbot.addWidget(writer)
+    writer.show_progress(Progress("ready", "Claude Code (claude-sonnet-5-5)"))
+    writer.show_progress(Progress("note", "Looking for washes."))
+    assert writer.searches == []

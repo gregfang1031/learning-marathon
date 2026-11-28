@@ -101,6 +101,8 @@ def test_a_typed_name_is_looked_up_and_its_addresses_suggested(
 
     qtbot.waitUntil(lambda: "Found: domestika.org" in texts(lists.this))
     assert get_avoided_sites(connection, marathon_id) == []  # nothing added unasked
+    (call,) = lists.this.tasks.activity.calls  # the lookup shows in AI activity
+    assert call.activity.title == "Looking up “Domestika”" and call.state == "done"
     assert "<site_name>\nDomestika\n</site_name>" in channel.requests[0].task
     press(lists.this, "Add")  # the first suggestion
     press(lists.this, "Dismiss")  # the second
@@ -146,6 +148,7 @@ def test_a_lookup_finishing_in_another_marathon_lands_in_its_own_list(
     lists, first = make_lists(qtbot, connection, channel, tasks)
     type_in(lists.this, "Domestika")
     assert tasks.busy_for_another(first)  # even this marathon's own steps wait for it
+    assert not lists.this.activity_hint.isHidden()  # points to its steps
     second = add_marathon(connection, BASICS)
     lists.show_marathon(second)
     channel.release()

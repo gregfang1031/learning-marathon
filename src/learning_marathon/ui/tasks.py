@@ -7,6 +7,8 @@ is done, so two runs never compete for the same screen or the same Claude Code s
 
 from PySide6.QtCore import QObject, Signal
 
+from learning_marathon.ui.activity import ActivityLog
+
 
 class AiTasks(QObject):
     # Sent whenever a task starts or finishes, so screens can update what they offer.
@@ -16,6 +18,8 @@ class AiTasks(QObject):
         super().__init__()
         self.marathon_id: int | None = None
         self.label = ""
+        # Every AI call since the app opened, for the AI activity tab.
+        self.activity = ActivityLog()
         # A site lookup in Settings isn't one of the marathon's own steps, so even that
         # marathon's steps wait for it.
         self.in_settings = False

@@ -59,6 +59,12 @@ from learning_marathon.storage.plans import (
     set_track_state,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.activity import (
+    Activity,
+    ActivityLog,
+    count_answers,
+    module_based_on,
+)
 from learning_marathon.ui.avoid_settings import avoided_sites
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
@@ -384,6 +390,19 @@ class PlanPage(QWidget):
             return
         basics, outline = self.basics, outline_from_plan(plan)
 
+        module = outline.modules[index]
+        activity = Activity(
+            f"{'Rewriting' if advice is not None else 'Writing'} module {index + 1}: "
+            f"“{module.title}”",
+            module_based_on(
+                module.focus,
+                module.minutes,
+                count_answers(t.answer for t in interview.turns),
+                avoided,
+                feedback,
+            ),
+        )
+
         def job(progress: ProgressCallback) -> GroundedModule:
             return write_module(
                 self.channel,
@@ -407,6 +426,8 @@ class PlanPage(QWidget):
             self.cancel_write,
             on_start=lambda: self.claim_ai(marathon_id, title),
             on_stop=lambda: self.tasks.finish(marathon_id),
+            activity=activity,
+            log=self.tasks.activity,
         )
         self.show_module(index)
         self.writer.start()
@@ -823,10 +844,14 @@ class ModuleWriter(QWidget):
         *,
         on_start: Callable[[], str | None] = lambda: None,
         on_stop: Callable[[], None] = lambda: None,
+        activity: Activity | None = None,
+        log: ActivityLog | None = None,
     ) -> None:
         """`on_start` claims the AI before each try, or says why it has to wait."""
         super().__init__()
         self.job = job
+        self.activity = activity
+        self.log = log
         self.on_written = on_written
         self.on_start = on_start
         self.on_stop = on_stop
@@ -871,7 +896,12 @@ class ModuleWriter(QWidget):
             self.show_error(waiting)  # Try again starts it once that's done
             return
         self.worker = run_in_background(
-            self.job, self.landed, self.failed, self.show_progress
+            self.job,
+            self.landed,
+            self.failed,
+            self.show_progress,
+            activity=self.activity,
+            log=self.log,
         )
 
     def landed(self, module: GroundedModule) -> None:
@@ -879,6 +909,8 @@ class ModuleWriter(QWidget):
         self.written(module)
 
     def show_progress(self, progress: Progress) -> None:
+        if progress.kind not in ("search", "found"):
+            return  # the start and the AI's notes show in AI activity
         if progress.kind == "search":
             lines = SearchLines(progress.text)
             self.searches.append(lines)
