@@ -33,6 +33,7 @@ from learning_marathon.core.plan import (
 from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
     CircleLabel,
@@ -50,10 +51,13 @@ class BuildingPage(QWidget):
     # Sent with the marathon's id once its outline and module 1 are saved.
     built = Signal(int)
 
-    def __init__(self, connection: sqlite3.Connection, channel: Channel) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
+    ) -> None:
         super().__init__()
         self.connection = connection
         self.channel = channel
+        self.tasks = tasks
         self.marathon_id = 0
         self.basics: MarathonBasics | None = None
         self.interview: SavedInterview | None = None
@@ -211,9 +215,31 @@ class BuildingPage(QWidget):
         self.hide_error()
         self.retry = retry
         self.heading.setText("Building your plan!")
-        self.worker = run_in_background(
-            job, on_success, self.ai_failed, self.show_progress
-        )
+        if self.tasks.busy_for_another(self.marathon_id):
+            self.show_error(
+                self.tasks.wait_note()
+            )  # Try again starts it once that's done
+            return
+        # The result belongs to this marathon, even if the page has moved on by then.
+        marathon_id = self.marathon_id
+        _, interview = self.require_learner()
+        self.tasks.start(marathon_id, interview.title)
+
+        def landed(result: Any) -> None:
+            self.tasks.finish(marathon_id)
+            if marathon_id == self.marathon_id:
+                on_success(result)
+
+        def failed(message: str) -> None:
+            self.tasks.finish(marathon_id)
+            if marathon_id == self.marathon_id:
+                self.ai_failed(message)
+
+        def progressed(progress: Progress) -> None:
+            if marathon_id == self.marathon_id:
+                self.show_progress(progress)
+
+        self.worker = run_in_background(job, landed, failed, progressed, owner=self)
 
     def ai_failed(self, message: str) -> None:
         self.show_error(f"Hit a snag reaching the AI: {message}")

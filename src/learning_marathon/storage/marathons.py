@@ -72,3 +72,11 @@ def get_marathon(connection: sqlite3.Connection, marathon_id: int) -> Marathon |
     # SQLite's CURRENT_TIMESTAMP is in UTC, written as "YYYY-MM-DD HH:MM:SS".
     created_at = datetime.fromisoformat(created).replace(tzinfo=UTC)
     return Marathon(id=id_, basics=basics, created_at=created_at)
+
+
+def list_marathon_ids(connection: sqlite3.Connection) -> list[int]:
+    """Every marathon's id, the newest first."""
+    return [
+        row[0]
+        for row in connection.execute("SELECT id FROM marathons ORDER BY id DESC")
+    ]

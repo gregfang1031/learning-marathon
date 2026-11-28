@@ -29,12 +29,14 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
 
 
 class TopBar(QFrame):
-    """A slim bar on every screen: the app's name, and its tabs, Plan and Settings.
+    """A slim bar on every screen. At the left, the app's name with a home icon, which
+    returns to the home screen; inside a marathon, its tabs, Plan and Settings.
 
     The tab for the screen in view is highlighted. Plan always returns to where the learner
     is in their marathon (the form, the interview, the build or the plan).
     """
 
+    home_clicked = Signal()
     plan_clicked = Signal()
     settings_clicked = Signal()
 
@@ -54,7 +56,10 @@ class TopBar(QFrame):
         row = QHBoxLayout(self)
         row.setContentsMargins(theme.PAGE_MARGIN // 2, 0, theme.PAGE_MARGIN // 2, 0)
         row.setSpacing(theme.SPACE_S)
-        row.addWidget(make_label("app_name", app_name))
+        self.home_button = IconButton("home", app_name, role="home")
+        self.home_button.setToolTip("All your marathons")
+        self.home_button.clicked.connect(self.home_clicked)
+        row.addWidget(self.home_button)
         row.addStretch()
         row.addWidget(self.plan_button)
         row.addWidget(self.settings_button)
@@ -63,6 +68,11 @@ class TopBar(QFrame):
     def show_current(self, tab: str) -> None:
         button = self.settings_button if tab == "settings" else self.plan_button
         button.setChecked(True)
+
+    def show_tabs(self, visible: bool) -> None:
+        """The tabs belong to a marathon, so the home screen has none."""
+        self.plan_button.setVisible(visible)
+        self.settings_button.setVisible(visible)
 
 
 class SettingsPanel(QWidget):

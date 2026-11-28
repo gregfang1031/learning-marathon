@@ -20,16 +20,17 @@ type Job = Callable[[ProgressCallback], object]
 
 class WorkerSignals(QObject):
     # Created on the main thread, so whatever these signals call runs on the main thread too.
+    # With an owner they are deleted along with it, so a late result reaches no one.
     succeeded = Signal(object)
     failed = Signal(str)
     progressed = Signal(object)
 
 
 class AiWorker(QRunnable):
-    def __init__(self, job: Job) -> None:
+    def __init__(self, job: Job, owner: QObject | None = None) -> None:
         super().__init__()
         self.job = job
-        self.signals = WorkerSignals()
+        self.signals = WorkerSignals(owner)
 
     def run(self) -> None:
         try:
@@ -64,9 +65,14 @@ def run_in_background(
     on_success: Callable[[Any], None],
     on_failure: Callable[[str], None],
     on_progress: Callable[[Progress], None] | None = None,
+    *,
+    owner: QObject | None = None,
 ) -> AiWorker:
-    """Start the job on Qt's thread pool. Keep the returned worker while it runs."""
-    worker = AiWorker(job)
+    """Start the job on Qt's thread pool. Keep the returned worker while it runs.
+
+    Give the `owner` whose callbacks these are when they aren't its own methods, so they
+    stop when it is deleted, as Qt does for an object's methods by itself."""
+    worker = AiWorker(job, owner)
     worker.signals.succeeded.connect(on_success)
     worker.signals.failed.connect(on_failure)
     if on_progress is not None:

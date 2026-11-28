@@ -21,6 +21,7 @@ from learning_marathon.core.interview import (
     Turn,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.worker import AiWorker, ask, run_in_background
 
 
@@ -28,9 +29,11 @@ class InterviewPage(QWidget):
     # Sent with (interview, summary) once the AI has summarized the finished interview.
     summarized = Signal(object, object)
 
-    def __init__(self, channel: Channel) -> None:
+    def __init__(self, channel: Channel, tasks: AiTasks) -> None:
         super().__init__()
         self.channel = channel
+        self.tasks = tasks
+        self.marathon_id = 0
         self.interview: Interview | None = None
         self.worker: AiWorker | None = None
         self.retry = self.advance
@@ -104,8 +107,9 @@ class InterviewPage(QWidget):
         page.addLayout(centered)
         page.addStretch(1)
 
-    def start(self, interview: Interview) -> None:
+    def start(self, interview: Interview, marathon_id: int) -> None:
         self.interview = interview
+        self.marathon_id = marathon_id
         self.advance()
 
     def advance(self) -> None:
@@ -152,8 +156,26 @@ class InterviewPage(QWidget):
         self.set_state(thinking=True)
         self.status.setText(waiting)
         self.retry = lambda: self.call_ai(request, on_success, waiting)
+        if self.tasks.busy_for_another(self.marathon_id):
+            # Try again asks once that's done.
+            self.show_error(self.tasks.wait_note(), can_retry=True)
+            return
+        # The reply belongs to this interview, even if the page has moved on by then.
+        interview, marathon_id = self.require_interview(), self.marathon_id
+        self.tasks.start(marathon_id, interview.basics.topic)
+
+        def answered(reply: Any) -> None:
+            self.tasks.finish(marathon_id)
+            if interview is self.interview:
+                on_success(reply)
+
+        def failed(message: str) -> None:
+            self.tasks.finish(marathon_id)
+            if interview is self.interview:
+                self.ai_failed(message)
+
         self.worker = run_in_background(
-            ask(self.channel, request), on_success, self.ai_failed
+            ask(self.channel, request), answered, failed, owner=self
         )
 
     def ai_failed(self, message: str) -> None:
