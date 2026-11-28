@@ -16,7 +16,8 @@ class SavedSource:
 @dataclass(frozen=True)
 class SavedTrack:
     title: str
-    instructions: str
+    knowledge: str
+    steps: list[str]
     minutes: int
     sources: list[SavedSource] = field(default_factory=list)
 
@@ -31,6 +32,10 @@ class SavedModule:
     tracks: list[SavedTrack] = field(
         default_factory=list
     )  # empty until written in full
+    # Links the AI cited that no search in its call returned, so they were left out.
+    dropped_sources: int = 0
+    # The module's searches ran, but the app couldn't read their results.
+    results_unreadable: bool = False
 
 
 @dataclass(frozen=True)
@@ -80,6 +85,8 @@ def save_module_tracks(
     marathon_id: int,
     position: int,
     tracks: list[SavedTrack],
+    dropped_sources: int = 0,
+    results_unreadable: bool = False,
 ) -> None:
     """Save one module's tracks and sources, replacing any it had."""
     with connection:
@@ -90,24 +97,37 @@ def save_module_tracks(
         if row is None:
             raise ValueError(f"Marathon {marathon_id} has no module {position}.")
         module_id = row[0]
+        connection.execute(
+            "UPDATE plan_modules SET dropped_sources = ?, results_unreadable = ?"
+            " WHERE id = ?",
+            (dropped_sources, int(results_unreadable), module_id),
+        )
         connection.execute("DELETE FROM plan_tracks WHERE module_id = ?", (module_id,))
         for track_position, track in enumerate(tracks, start=1):
             cursor = connection.execute(
-                "INSERT INTO plan_tracks (module_id, position, title, instructions, minutes)"
+                "INSERT INTO plan_tracks (module_id, position, title, knowledge, minutes)"
                 " VALUES (?, ?, ?, ?, ?)",
                 (
                     module_id,
                     track_position,
                     track.title,
-                    track.instructions,
+                    track.knowledge,
                     track.minutes,
                 ),
+            )
+            track_id = cursor.lastrowid
+            connection.executemany(
+                "INSERT INTO track_steps (track_id, position, text) VALUES (?, ?, ?)",
+                [
+                    (track_id, step_position, step)
+                    for step_position, step in enumerate(track.steps, start=1)
+                ],
             )
             connection.executemany(
                 "INSERT INTO track_sources (track_id, position, title, url, kind, why)"
                 " VALUES (?, ?, ?, ?, ?, ?)",
                 [
-                    (cursor.lastrowid, source_position, s.title, s.url, s.kind, s.why)
+                    (track_id, source_position, s.title, s.url, s.kind, s.why)
                     for source_position, s in enumerate(track.sources, start=1)
                 ],
             )
@@ -121,17 +141,33 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
     if row is None or row[0] is None:
         return None
     modules = []
-    for module_id, title, focus, builds_on, outcome, minutes in connection.execute(
-        "SELECT id, title, focus, builds_on, outcome, minutes FROM plan_modules"
-        " WHERE marathon_id = ? ORDER BY position",
+    for (
+        module_id,
+        title,
+        focus,
+        builds_on,
+        outcome,
+        minutes,
+        dropped,
+        unreadable,
+    ) in connection.execute(
+        "SELECT id, title, focus, builds_on, outcome, minutes, dropped_sources,"
+        " results_unreadable FROM plan_modules WHERE marathon_id = ? ORDER BY position",
         (marathon_id,),
     ).fetchall():
         tracks = []
-        for track_id, track_title, instructions, track_minutes in connection.execute(
-            "SELECT id, title, instructions, minutes FROM plan_tracks"
+        for track_id, track_title, knowledge, track_minutes in connection.execute(
+            "SELECT id, title, knowledge, minutes FROM plan_tracks"
             " WHERE module_id = ? ORDER BY position",
             (module_id,),
         ).fetchall():
+            steps = [
+                text
+                for (text,) in connection.execute(
+                    "SELECT text FROM track_steps WHERE track_id = ? ORDER BY position",
+                    (track_id,),
+                )
+            ]
             sources = [
                 SavedSource(*values)
                 for values in connection.execute(
@@ -140,6 +176,19 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
                     (track_id,),
                 )
             ]
-            tracks.append(SavedTrack(track_title, instructions, track_minutes, sources))
-        modules.append(SavedModule(title, focus, builds_on, outcome, minutes, tracks))
+            tracks.append(
+                SavedTrack(track_title, knowledge, steps, track_minutes, sources)
+            )
+        modules.append(
+            SavedModule(
+                title,
+                focus,
+                builds_on,
+                outcome,
+                minutes,
+                tracks,
+                dropped,
+                bool(unreadable),
+            )
+        )
     return SavedPlan(overview=row[0], modules=modules)
