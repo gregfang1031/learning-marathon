@@ -1,5 +1,6 @@
 """A fake AI channel for tests: it returns scripted replies instead of calling a model."""
 
+import threading
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import Any
@@ -52,3 +53,30 @@ class ScriptedChannel:
             f"{request.reply_type.__name__}."
         )
         return scripted
+
+
+class HeldChannel(ScriptedChannel):
+    """A scripted channel whose calls wait until `release()`, so a test can move around the
+    app while an AI call is still running."""
+
+    def __init__(self, replies: Iterable[BaseModel | AiError | WithProgress]) -> None:
+        super().__init__(replies)
+        self.released = threading.Event()
+
+    def release(self) -> None:
+        self.released.set()
+
+    def cancel(self) -> None:
+        super().cancel()
+        self.released.set()  # closing the window must never leave a call waiting
+
+    def run[ReplyT: BaseModel](
+        self,
+        request: AiRequest[ReplyT],
+        on_progress: ProgressCallback = ignore_progress,
+    ) -> ReplyT:
+        if not self.released.wait(timeout=10):
+            raise AiError("The held call was never released.")
+        if self.cancelled:
+            raise AiError("Cancelled.")
+        return super().run(request, on_progress)

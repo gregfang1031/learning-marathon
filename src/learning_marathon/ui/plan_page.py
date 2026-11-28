@@ -59,6 +59,7 @@ from learning_marathon.storage.plans import (
     set_track_state,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
     CircleLabel,
@@ -87,15 +88,24 @@ KIND_ICONS = {
 
 
 class PlanPage(QWidget):
-    def __init__(self, connection: sqlite3.Connection, channel: Channel) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
+    ) -> None:
         super().__init__()
         self.connection = connection
         self.channel = channel
+        self.tasks = tasks
+        self.tasks.changed.connect(self.tasks_changed)
         self.marathon_id = 0
         self.basics: MarathonBasics | None = None
-        # The module being written, if any; it keeps writing while another one is shown.
+        # The module being written, if any, and its marathon; it keeps writing while
+        # another module, or another marathon, is shown.
         self.writer: ModuleWriter | None = None
         self.writing_index: int | None = None
+        self.writing_marathon: int | None = None
+        self.write_row: QWidget | None = (
+            None  # the shown module's Write row, if it has one
+        )
         self.regenerating = False
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
@@ -160,12 +170,11 @@ class PlanPage(QWidget):
     def show_plan(
         self, marathon_id: int, title: str, basics: MarathonBasics, plan: SavedPlan
     ) -> None:
+        if marathon_id != self.marathon_id:
+            self.regenerating = False
         self.marathon_id = marathon_id
         self.basics = basics
         self.plan = plan
-        self.writer = None
-        self.writing_index = None
-        self.regenerating = False
         paced = schedule([module.minutes for module in plan.modules], basics)
         self.schedule = paced
         self.title.setText(title)
@@ -224,13 +233,17 @@ class PlanPage(QWidget):
         module = plan.modules[index]
         if self.writer is not None:
             self.writer.setParent(None)  # kept, not deleted, while it writes
+        writing = (
+            self.writing_index if self.writing_marathon == self.marathon_id else None
+        )
         clear_layout(self.detail)
+        self.write_row = None
 
         heading = QVBoxLayout()
         heading.setSpacing(theme.SPACE_S)
         title_row = QHBoxLayout()
         title_row.addWidget(make_label("heading", module.title), stretch=1)
-        if module.tracks and self.writing_index is None:
+        if module.tracks and writing is None:
             title_row.addWidget(self.more_menu(), alignment=Qt.AlignmentFlag.AlignTop)
         heading.addLayout(title_row)
         first, last = plan_schedule.weeks[index]
@@ -254,7 +267,7 @@ class PlanPage(QWidget):
             self.add_field("Builds on", module.builds_on)
         self.detail.addWidget(outcome_box(module.outcome))
 
-        if self.writing_index == index and self.writer is not None:
+        if writing == index and self.writer is not None:
             self.detail.addWidget(self.writer)
         elif self.regenerating:
             self.detail.addWidget(
@@ -265,7 +278,12 @@ class PlanPage(QWidget):
             )
         elif not module.tracks:
             self.detail.addWidget(make_label("hint", f"Its tracks are {NOT_WRITTEN}."))
-            self.detail.addLayout(self.write_row(index))
+            self.write_row = QWidget()
+            row = QHBoxLayout(self.write_row)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(theme.SPACE_M)
+            self.detail.addWidget(self.write_row)
+            self.fill_write_row(index)
         for track_index, track in enumerate(module.tracks):
             self.detail.addWidget(
                 TrackField(
@@ -301,36 +319,46 @@ class PlanPage(QWidget):
         self.regenerating = False
         self.show_module(self.module_index)
 
-    def write_row(self, index: int) -> QHBoxLayout:
-        """The Write this module button, which opens once the module before is finished."""
+    def fill_write_row(self, index: int) -> None:
+        """The Write this module button, which opens once the module before is finished
+        and no other AI task is running."""
+        assert self.write_row is not None
         plan, _ = self.require_plan()
+        row = self.write_row.layout()
+        assert isinstance(row, QHBoxLayout)
+        clear_layout(row)
         button = QPushButton("Write this module")
         button.setProperty("role", "primary")
         button.clicked.connect(lambda: self.start_write(index))
-        button.setEnabled(can_write(plan, index) and self.writing_index is None)
-        row = QHBoxLayout()
-        row.setSpacing(theme.SPACE_M)
+        waiting = self.tasks.busy_for_another(self.marathon_id)
+        mine = self.writer is not None and self.writing_marathon == self.marathon_id
+        button.setEnabled(can_write(plan, index) and not waiting and not mine)
         row.addWidget(button)
-        if not can_write(plan, index):
-            row.addWidget(
-                make_label("hint", f"Finish or skip module {index}'s tracks first."),
-                stretch=1,
-            )
-        elif self.writing_index is not None:
-            row.addWidget(
-                make_label(
-                    "hint",
-                    f"Module {(self.writing_index or 0) + 1} is being written; one at a time.",
-                ),
-                stretch=1,
-            )
+        if waiting:
+            hint = self.tasks.wait_note()
+        elif not can_write(plan, index):
+            hint = f"Finish or skip module {index}'s tracks first."
+        elif mine:
+            hint = f"Module {(self.writing_index or 0) + 1} is being written; one at a time."
+        else:
+            hint = ""
+        if hint:
+            row.addWidget(make_label("hint", hint), stretch=1)
         row.addStretch()
-        return row
 
     def start_write(self, index: int, advice: str | None = None) -> None:
         """Write a module in full, from the outline, the learner's answers and all their
         feedback. With advice, the learner asked for it to be written again."""
         plan, _ = self.require_plan()
+        if self.tasks.busy_for_another(self.marathon_id):
+            self.show_error(self.tasks.wait_note())
+            return
+        if self.writer is not None:
+            if self.writing_marathon == self.marathon_id:
+                return  # this marathon is already writing one
+            # Another marathon's write that failed and was left; it stays unwritten.
+            self.writer.deleteLater()
+            self.writer = None
         try:
             interview = get_interview(self.connection, self.marathon_id)
             if interview is not None and advice is not None:
@@ -354,27 +382,51 @@ class PlanPage(QWidget):
             )
 
         self.regenerating = False
+        marathon_id = self.marathon_id
         self.writing_index = index
+        self.writing_marathon = marathon_id
+        title = self.title.text()
         self.writer = ModuleWriter(
-            job, lambda module: self.module_written(index, module), self.cancel_write
+            job,
+            lambda module: self.module_written(marathon_id, index, module),
+            self.cancel_write,
+            on_start=lambda: self.claim_ai(marathon_id, title),
+            on_stop=lambda: self.tasks.finish(marathon_id),
         )
         self.show_module(index)
         self.writer.start()
 
+    def claim_ai(self, marathon_id: int, label: str) -> str | None:
+        if self.tasks.busy_for_another(marathon_id):
+            return self.tasks.wait_note()
+        self.tasks.start(marathon_id, label)
+        return None
+
     def cancel_write(self) -> None:
         """Give up on a write that failed; the module stays as it was."""
         self.writing_index = None
+        self.writing_marathon = None
         self.writer = None
         self.show_module(self.module_index)
 
-    def module_written(self, index: int, module: GroundedModule) -> bool:
+    def module_written(
+        self, marathon_id: int, index: int, module: GroundedModule
+    ) -> bool:
+        """Save the module to the marathon that asked for it, wherever the page is now."""
         try:
-            save_written_module(self.connection, self.marathon_id, index + 1, module)
-            plan = get_plan(self.connection, self.marathon_id)
+            save_written_module(self.connection, marathon_id, index + 1, module)
+            plan = (
+                get_plan(self.connection, marathon_id)
+                if marathon_id == self.marathon_id
+                else None
+            )
         except (sqlite3.Error, ValueError):
             return False
         self.writing_index = None
+        self.writing_marathon = None
         self.writer = None
+        if marathon_id != self.marathon_id:
+            return True  # saved; this page now shows another marathon
         if plan is not None:
             self.plan = plan
         self.show_progress()
@@ -382,6 +434,12 @@ class PlanPage(QWidget):
         if self.module_index == index:
             self.show_module(index)
         return True
+
+    def tasks_changed(self) -> None:
+        # A task elsewhere starting or finishing changes whether Write this module works.
+        # Only that row is redrawn, so feedback being typed below it stays.
+        if self.write_row is not None:
+            self.fill_write_row(self.module_index)
 
     def save_feedback(
         self, index: int, answers: dict[str, str | None], note: str
@@ -730,10 +788,16 @@ class ModuleWriter(QWidget):
         job: Job,
         on_written: Callable[[GroundedModule], bool],
         on_cancel: Callable[[], None],
+        *,
+        on_start: Callable[[], str | None] = lambda: None,
+        on_stop: Callable[[], None] = lambda: None,
     ) -> None:
+        """`on_start` claims the AI before each try, or says why it has to wait."""
         super().__init__()
         self.job = job
         self.on_written = on_written
+        self.on_start = on_start
+        self.on_stop = on_stop
         self.worker: AiWorker | None = None
         self.searches: list[SearchLines] = []
         self.retry: Callable[[], None] = self.start
@@ -770,9 +834,17 @@ class ModuleWriter(QWidget):
         self.status.setText("Writing this module, with web search…")
         self.searches = []
         clear_layout(self.search_box)
+        waiting = self.on_start()
+        if waiting is not None:
+            self.show_error(waiting)  # Try again starts it once that's done
+            return
         self.worker = run_in_background(
-            self.job, self.written, self.failed, self.show_progress
+            self.job, self.landed, self.failed, self.show_progress
         )
+
+    def landed(self, module: GroundedModule) -> None:
+        self.on_stop()
+        self.written(module)
 
     def show_progress(self, progress: Progress) -> None:
         if progress.kind == "search":
@@ -796,6 +868,7 @@ class ModuleWriter(QWidget):
             self.show_error("Couldn't save this module. Try again to save it.")
 
     def failed(self, message: str) -> None:
+        self.on_stop()
         self.retry = self.start
         self.show_error(f"Hit a snag reaching the AI: {message}")
 

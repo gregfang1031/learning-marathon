@@ -69,7 +69,7 @@ def restyle(widget: QWidget) -> None:
     widget.style().polish(widget)
 
 
-IconTone = Literal["muted", "text", "accent"]
+IconTone = Literal["muted", "text", "accent", "on_accent"]
 
 
 class IconLabel(QLabel):
@@ -103,6 +103,7 @@ def theme_icon(name: str, tone: IconTone = "muted") -> QIcon:
         "muted": palette.text_muted,
         "text": palette.text,
         "accent": palette.accent,
+        "on_accent": palette.on_accent,
     }[tone]
     return QIcon(theme.icon_url(name, color))
 
@@ -113,19 +114,23 @@ class IconButton(QPushButton):
     def __init__(self, icon: str, text: str, role: str = "secondary") -> None:
         super().__init__(text)
         self.icon_name = icon
+        # On the one solid main button the icon matches its light text.
+        self.tone: IconTone = "on_accent" if role == "primary" else "text"
         self.setProperty("role", role)
-        self.setIcon(theme_icon(icon, "text"))
+        self.setIcon(theme_icon(icon, self.tone))
 
     def changeEvent(self, event: QEvent) -> None:
         super().changeEvent(event)
         if event.type() == QEvent.Type.PaletteChange:
-            self.setIcon(theme_icon(self.icon_name, "text"))
+            self.setIcon(theme_icon(self.icon_name, self.tone))
 
 
 def make_chip(icon: str, text: str) -> QFrame:
     """A small rounded chip: an icon with a word or number, never an icon alone."""
     chip = QFrame()
     chip.setProperty("role", "chip")
+    # Always the same height, so its round ends stay round wherever it sits.
+    chip.setFixedHeight(theme.CHIP_HEIGHT)
     row = QHBoxLayout(chip)
     row.setContentsMargins(theme.SPACE_S + 2, 2, theme.SPACE_S + 4, 2)
     row.setSpacing(theme.SPACE_S)

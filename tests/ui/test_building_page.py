@@ -21,6 +21,7 @@ from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import add_marathon
 from learning_marathon.storage.plans import get_plan
 from learning_marathon.ui.building_page import BuildingPage
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import UNREADABLE_NOTICE
 
 INTERVIEW = SavedInterview(title="A watercolor lake", turns=[], findings=[])
@@ -78,7 +79,7 @@ def make_page(
     qtbot: QtBot, connection: sqlite3.Connection, replies: list[object]
 ) -> tuple[BuildingPage, ScriptedChannel, int]:
     channel = ScriptedChannel(replies)  # type: ignore[arg-type]
-    page = BuildingPage(connection, channel)
+    page = BuildingPage(connection, channel, AiTasks())
     qtbot.addWidget(page)
     page.show()
     marathon_id = add_marathon(connection, BASICS)

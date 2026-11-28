@@ -7,6 +7,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from learning_marathon.ai.channel import Channel
+from learning_marathon.core.home import marathon_card, marathon_cards
 from learning_marathon.core.interview import (
     Interview,
     InterviewSummary,
@@ -22,10 +23,12 @@ from learning_marathon.storage.marathons import (
 from learning_marathon.storage.plans import get_plan
 from learning_marathon.ui.basics_form import BasicsForm
 from learning_marathon.ui.building_page import BuildingPage
+from learning_marathon.ui.home_page import HomePage
 from learning_marathon.ui.interview_page import InterviewPage
 from learning_marathon.ui.plan_page import PlanPage
 from learning_marathon.ui.review_page import ReviewPage
 from learning_marathon.ui.settings import SettingsPage, TopBar
+from learning_marathon.ui.tasks import AiTasks
 
 APP_NAME = "Learning Marathon"
 
@@ -35,13 +38,22 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.connection = connection
         self.channel = channel
+        # The marathon in view, or last in view before Home; None for a new one's form.
         self.marathon_id: int | None = None
+        # The one unsaved interview, on the interview and review pages.
         self.interview: Interview | None = None
+        self.tasks = AiTasks()
+        self.tasks.changed.connect(self.tasks_changed)
+        # The screen each marathon is on, and the marathon each shared screen now holds.
+        # A screen taken over by another marathon can't be resumed from where it was.
+        self.last_page: dict[int | None, QWidget] = {}
+        self.holder: dict[QWidget, int | None] = {}
         self.setWindowTitle(APP_NAME)
         self.resize(1000, 700)
 
         self.pages = QStackedWidget()
         self.top_bar = TopBar(APP_NAME)
+        self.top_bar.home_clicked.connect(self.go_home)
         self.top_bar.settings_clicked.connect(self.open_settings)
         self.top_bar.plan_clicked.connect(self.close_settings)
         central = QWidget()
@@ -51,18 +63,21 @@ class MainWindow(QMainWindow):
         column.addWidget(self.top_bar)
         column.addWidget(self.pages, stretch=1)
         self.setCentralWidget(central)
-        self.back_to: QWidget | None = None
+        self.home_page = HomePage()
+        self.home_page.open_marathon.connect(self.open_marathon)
+        self.home_page.new_marathon.connect(self.new_marathon)
         self.basics_form = BasicsForm()
         self.basics_form.submitted.connect(self.start_interview)
-        self.interview_page = InterviewPage(channel)
+        self.interview_page = InterviewPage(channel, self.tasks)
         self.interview_page.summarized.connect(self.show_review)
         self.review_page = ReviewPage()
         self.review_page.approved.connect(self.save_interview)
-        self.building_page = BuildingPage(connection, channel)
-        self.building_page.built.connect(self.show_plan)
-        self.plan_page = PlanPage(connection, channel)
+        self.building_page = BuildingPage(connection, channel, self.tasks)
+        self.building_page.built.connect(self.plan_built)
+        self.plan_page = PlanPage(connection, channel, self.tasks)
         self.settings_page = SettingsPage()
         for page in (
+            self.home_page,
             self.basics_form,
             self.interview_page,
             self.review_page,
@@ -72,6 +87,7 @@ class MainWindow(QMainWindow):
         ):
             self.pages.addWidget(page)
         self.pages.currentChanged.connect(self.page_changed)
+        self.go_home()  # the app opens on the home screen
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # Stop any AI call still running, so nothing keeps working on the user's account.
@@ -79,31 +95,46 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def start_interview(self, basics: MarathonBasics) -> None:
+        if self.tasks.busy_for_another(None):
+            self.statusBar().showMessage(self.tasks.wait_note())
+            return
         try:
-            self.marathon_id = add_marathon(self.connection, basics)
+            marathon_id = add_marathon(self.connection, basics)
         except sqlite3.Error as error:
             # Qt would only print an unhandled error to the terminal, so say it in the window.
             self.statusBar().showMessage(f"Couldn't save the marathon: {error}")
             return
         self.statusBar().clearMessage()
+        self.last_page.pop(None, None)  # the form is done
+        self.marathon_id = marathon_id
+        self.begin_interview(marathon_id, basics)
+
+    def begin_interview(self, marathon_id: int, basics: MarathonBasics) -> None:
+        # One unsaved interview at a time: one left unsaved elsewhere starts again later.
         self.interview = Interview(basics)
-        self.pages.setCurrentWidget(self.interview_page)
-        self.interview_page.start(self.interview)
+        self.holder[self.review_page] = None
+        self.enter(self.interview_page, marathon_id)
+        self.interview_page.start(self.interview, marathon_id)
 
     def show_review(self, interview: Interview, summary: InterviewSummary) -> None:
+        marathon_id = self.holder.get(self.interview_page)
+        if interview is not self.interview or marathon_id is None:
+            return  # an interview the learner has since left; it isn't saved
         # The AI's title heads the review card; the topic stands in if it gave none.
         title = summary.title.strip() or interview.basics.topic
         self.review_page.show_findings(title, interview.review(summary))
-        self.show_page(self.review_page)
+        self.show_page(self.review_page, marathon_id)
 
     def save_interview(self, title: str, findings: list[ReviewedFinding]) -> None:
-        assert self.marathon_id is not None and self.interview is not None
+        marathon_id = self.holder.get(self.review_page)
+        assert marathon_id is not None and self.interview is not None
+        if self.tasks.busy_for_another(marathon_id):
+            self.review_page.show_error(self.tasks.wait_note())
+            return
         try:
-            save_reviewed(
-                self.connection, self.marathon_id, self.interview, title, findings
-            )
+            save_reviewed(self.connection, marathon_id, self.interview, title, findings)
             # The plan is written from the interview as saved, the learner's edits included.
-            saved = get_interview(self.connection, self.marathon_id)
+            saved = get_interview(self.connection, marathon_id)
         except (sqlite3.Error, ValueError, RuntimeError) as error:
             self.review_page.show_error(f"Couldn't save the interview: {error}")
             return
@@ -112,14 +143,24 @@ class MainWindow(QMainWindow):
                 "Couldn't read the interview back after saving."
             )
             return
-        self.building_page.start(self.marathon_id, self.interview.basics, saved)
-        self.pages.setCurrentWidget(self.building_page)
+        self.enter(self.building_page, marathon_id)
+        self.building_page.start(marathon_id, self.interview.basics, saved)
 
-    def show_plan(self, marathon_id: int) -> None:
-        """Show the plan as saved, so the page is the same after the app is reopened.
+    def plan_built(self, marathon_id: int) -> None:
+        if marathon_id != self.marathon_id:
+            # The learner has opened another marathon since; this one's plan is saved and
+            # opens from its card.
+            self.last_page[marathon_id] = self.plan_page
+            return
+        error = self.load_plan(marathon_id)
+        if error is not None:
+            self.building_page.show_load_error(error)  # See my plan tries again
+            return
+        self.show_page(self.plan_page, marathon_id)
 
-        If it can't be shown, the building page says why and offers See my plan again.
-        """
+    def load_plan(self, marathon_id: int) -> str | None:
+        """Put the plan as saved on the plan page, so it is the same after the app is
+        reopened. Says why if it can't."""
         try:
             marathon = get_marathon(self.connection, marathon_id)
             interview = get_interview(self.connection, marathon_id)
@@ -141,30 +182,114 @@ class MainWindow(QMainWindow):
             )
         except Exception as error:  # noqa: BLE001  the learner must never be left stuck here
             traceback.print_exc()
-            self.building_page.show_load_error(f"Couldn't open the plan: {error}")
+            return f"Couldn't open the plan: {error}"
+        self.holder[self.plan_page] = marathon_id
+        return None
+
+    def go_home(self) -> None:
+        """Every marathon as a card. Whatever a marathon was doing carries on meanwhile."""
+        try:
+            cards = marathon_cards(self.connection)
+        except sqlite3.Error as error:
+            self.statusBar().showMessage(f"Couldn't load your marathons: {error}")
+            cards = []
+        self.home_page.show_cards(cards)
+        self.pages.setCurrentWidget(self.home_page)
+        # At startup Home is already the current page, so no change is signalled.
+        self.page_changed()
+
+    def tasks_changed(self) -> None:
+        # A task finishing can move a marathon to its next step, so the cards catch up.
+        if self.pages.currentWidget() is self.home_page:
+            self.go_home()
+
+    def new_marathon(self) -> None:
+        """A fresh form for a new marathon."""
+        self.pages.removeWidget(self.basics_form)
+        self.basics_form.deleteLater()
+        self.basics_form = BasicsForm()
+        self.basics_form.submitted.connect(self.start_interview)
+        self.pages.addWidget(self.basics_form)
+        self.marathon_id = None
+        self.enter(self.basics_form, None)
+
+    def open_marathon(self, marathon_id: int) -> None:
+        """Open a marathon where it was left, or else at the step it is at."""
+        self.statusBar().clearMessage()
+        page = self.last_page.get(marathon_id)
+        # The plan page always reloads, below, so ticks and writes made since show.
+        if (
+            page is not None
+            and page is not self.plan_page
+            and self.holder.get(page) == marathon_id
+        ):
+            self.marathon_id = marathon_id
+            self.enter(page, marathon_id)
             return
-        self.show_page(self.plan_page)
+        try:
+            card = marathon_card(self.connection, marathon_id)
+            saved = get_interview(self.connection, marathon_id)
+        except sqlite3.Error as error:
+            self.statusBar().showMessage(f"Couldn't open the marathon: {error}")
+            return
+        if card is None:
+            self.statusBar().showMessage("Couldn't open the marathon: it isn't saved.")
+            return
+        if card.stage != "plan" and self.tasks.busy_for_another(marathon_id):
+            # Its next step needs the AI, which is busy with another marathon.
+            self.statusBar().showMessage(self.tasks.wait_note())
+            return
+        if card.stage == "interview":
+            # The answers weren't saved, so the interview starts again from the basics.
+            self.marathon_id = marathon_id
+            self.begin_interview(marathon_id, card.basics)
+        elif card.stage == "building" and saved is not None:
+            self.marathon_id = marathon_id
+            self.enter(self.building_page, marathon_id)
+            self.building_page.start(marathon_id, card.basics, saved)
+        else:
+            # The plan page always shows the plan as saved, ticks made elsewhere included.
+            error = self.load_plan(marathon_id)
+            if error is not None:
+                self.statusBar().showMessage(
+                    error
+                )  # stays on Home; the card opens again
+                return
+            self.marathon_id = marathon_id
+            self.enter(self.plan_page, marathon_id)
 
     def open_settings(self) -> None:
-        """Show Settings, remembering the marathon screen to return to with Plan."""
-        current = self.pages.currentWidget()
-        if current is not self.settings_page:
-            self.back_to = current
-            self.pages.setCurrentWidget(self.settings_page)
+        """The open marathon's Settings tab."""
+        self.pages.setCurrentWidget(self.settings_page)
 
     def close_settings(self) -> None:
         """Plan: back to where the learner is in their marathon."""
-        if self.pages.currentWidget() is self.settings_page:
-            self.pages.setCurrentWidget(self.back_to or self.basics_form)
+        self.pages.setCurrentWidget(
+            self.last_page.get(self.marathon_id) or self.home_page
+        )
 
-    def show_page(self, page: QWidget) -> None:
-        """Move the marathon on to `page`; if Settings is open, it waits until Plan."""
-        if self.pages.currentWidget() is self.settings_page:
-            self.back_to = page
-        else:
+    def enter(self, page: QWidget, marathon_id: int | None) -> None:
+        """Show one of the open marathon's screens now."""
+        self.last_page[marathon_id] = page
+        self.holder[page] = marathon_id
+        self.pages.setCurrentWidget(page)
+
+    def show_page(self, page: QWidget, marathon_id: int) -> None:
+        """Move a marathon on to `page` when a step finishes. Only the marathon in view
+        moves, and on Home or in Settings it waits there, so the learner isn't pulled
+        away; Plan or the card opens it."""
+        self.last_page[marathon_id] = page
+        self.holder[page] = marathon_id
+        if marathon_id == self.marathon_id and self.pages.currentWidget() not in (
+            self.settings_page,
+            self.home_page,
+        ):
             self.pages.setCurrentWidget(page)
 
     def page_changed(self) -> None:
-        # The tabs always show which one is in view, however the page changed.
-        on_settings = self.pages.currentWidget() is self.settings_page
-        self.top_bar.show_current("settings" if on_settings else "plan")
+        # The tabs belong to a marathon, and always show which one is in view.
+        current = self.pages.currentWidget()
+        self.top_bar.show_tabs(current is not self.home_page)
+        self.top_bar.show_current(
+            "settings" if current is self.settings_page else "plan"
+        )

@@ -85,7 +85,8 @@ REVIEW_PART_WIDTH = 460  # each part of the review card takes about three quarte
 REVIEW_PART_SPACING = 22
 CARD_RADIUS = 12
 FIELD_RADIUS = 8
-CHIP_RADIUS = 11  # fully round ends at chip height
+CHIP_HEIGHT = 26
+CHIP_RADIUS = CHIP_HEIGHT // 2  # fully round ends
 PROGRESS_HEIGHT = 6
 CARD_PADDING = 32  # airy: generous space inside cards
 PAGE_MARGIN = 40  # and around them
@@ -200,6 +201,22 @@ def style_sheet(palette: Palette) -> str:
     }}
     QFrame[role="top_bar"] {{ background: {p.surface}; border-bottom: 1px solid {p.border}; }}
     QLabel[role="app_name"] {{ font-weight: 600; }}
+    QPushButton[role="home"] {{
+        background: transparent;
+        border: none;
+        border-radius: {FIELD_RADIUS}px;
+        padding: 6px 10px;
+        font-weight: 600;
+    }}
+    QPushButton[role="home"]:hover {{ background: {p.page}; }}
+    QFrame[role="marathon_card"] {{
+        background: {p.surface};
+        border: 1px solid {p.border};
+        border-radius: {CARD_RADIUS}px;
+    }}
+    QFrame[role="marathon_card"]:hover, QFrame[role="marathon_card"]:focus {{
+        border: 1px solid {p.accent};
+    }}
     QPushButton[role="tab"], QPushButton[role="segment"] {{
         background: transparent;
         border: none;
@@ -300,6 +317,11 @@ def style_sheet(palette: Palette) -> str:
         font-weight: 600;
     }}
     QPushButton[role="primary"]:hover {{ background: {p.accent_hover}; }}
+    QPushButton[role="primary"]:disabled {{
+        background: {p.page};
+        color: {p.text_muted};
+        border: 1px solid {p.border};
+    }}
     QPushButton[role="secondary"] {{
         background: transparent;
         color: {p.text};

@@ -9,6 +9,7 @@ from learning_marathon.core.interview import (
     RoundReply,
 )
 from learning_marathon.ui.interview_page import InterviewPage
+from learning_marathon.ui.tasks import AiTasks
 
 SUMMARY = InterviewSummary(topic_notes=[], title="Watercolor lake", findings=[])
 
@@ -20,7 +21,7 @@ def make_page(
     qtbot: QtBot, replies: list[object]
 ) -> tuple[InterviewPage, ScriptedChannel]:
     channel = ScriptedChannel(replies)  # type: ignore[arg-type]
-    page = InterviewPage(channel)
+    page = InterviewPage(channel, AiTasks())
     qtbot.addWidget(page)
     page.show()
     return page, channel
@@ -40,7 +41,7 @@ def answer(page: InterviewPage, text: str) -> None:
 
 def test_shows_thinking_then_the_first_question(qtbot: QtBot) -> None:
     page, _ = make_page(qtbot, [ask("why", "scope")])
-    page.start(Interview(BASICS, limit=5))
+    page.start(Interview(BASICS, limit=5), 1)
 
     assert page.status.isVisible()
     assert page.status.text() == "Lining up your next questions…"
@@ -51,7 +52,7 @@ def test_shows_thinking_then_the_first_question(qtbot: QtBot) -> None:
 
 def test_questions_in_a_round_need_no_waiting(qtbot: QtBot) -> None:
     page, channel = make_page(qtbot, [ask("why", "scope")])
-    page.start(Interview(BASICS, limit=5))
+    page.start(Interview(BASICS, limit=5), 1)
     qtbot.waitUntil(lambda: page.question.text() == "About why?")
 
     answer(page, "For a trip")
@@ -63,7 +64,7 @@ def test_questions_in_a_round_need_no_waiting(qtbot: QtBot) -> None:
 
 def test_an_empty_answer_is_refused(qtbot: QtBot) -> None:
     page, _ = make_page(qtbot, [ask("why")])
-    page.start(Interview(BASICS))
+    page.start(Interview(BASICS), 1)
     qtbot.waitUntil(lambda: page.question.text() == "About why?")
 
     answer(page, "   ")
@@ -78,7 +79,7 @@ def test_the_finished_interview_is_summarized(qtbot: QtBot) -> None:
     # With a limit of 1, the one answer ends the interview.
     page, _ = make_page(qtbot, [ask("why"), SUMMARY])
     interview = Interview(BASICS, limit=1)
-    page.start(interview)
+    page.start(interview, 1)
     qtbot.waitUntil(lambda: page.question.text() == "About why?")
 
     with qtbot.waitSignal(page.summarized) as signal:
@@ -90,7 +91,7 @@ def test_the_finished_interview_is_summarized(qtbot: QtBot) -> None:
 
 def test_an_ai_failure_can_be_retried(qtbot: QtBot) -> None:
     page, channel = make_page(qtbot, [AiError("Not logged in"), ask("why")])
-    page.start(Interview(BASICS))
+    page.start(Interview(BASICS), 1)
 
     qtbot.waitUntil(lambda: page.try_again_button.isVisible())
     assert "Not logged in" in page.error.text()
@@ -107,7 +108,7 @@ def test_an_ai_failure_can_be_retried(qtbot: QtBot) -> None:
 
 def test_a_round_in_the_wrong_shape_is_asked_for_again(qtbot: QtBot) -> None:
     page, channel = make_page(qtbot, [BadReplyError("no shape"), ask("why")])
-    page.start(Interview(BASICS))
+    page.start(Interview(BASICS), 1)
 
     qtbot.waitUntil(lambda: page.question.text() == "About why?")
     assert len(channel.requests) == 2  # the guardrails' one retry, with no error shown
@@ -116,7 +117,7 @@ def test_a_round_in_the_wrong_shape_is_asked_for_again(qtbot: QtBot) -> None:
 def test_only_topic_questions_can_be_skipped(qtbot: QtBot) -> None:
     page, _ = make_page(qtbot, [ask("topic", "why")])
     interview = Interview(BASICS)
-    page.start(interview)
+    page.start(interview, 1)
     qtbot.waitUntil(lambda: page.question.text() == "About topic?")
     assert page.skip_button.isVisible()
     assert page.almost_there.isVisible()

@@ -31,6 +31,7 @@ from learning_marathon.ui.plan_page import (
     Section,
     TrackField,
 )
+from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import UNREADABLE_NOTICE
 
 TRACKS = [
@@ -80,7 +81,7 @@ def make_page(
 ) -> PlanPage:
     if plan is None or marathon_id is None:
         marathon_id, plan = saved_plan(connection)
-    page = PlanPage(connection, channel or ScriptedChannel([]))  # type: ignore[arg-type]
+    page = PlanPage(connection, channel or ScriptedChannel([]), AiTasks())  # type: ignore[arg-type]
     qtbot.addWidget(page)
     page.show_plan(marathon_id, "A watercolor lake", BASICS, plan)
     page.show()
@@ -455,6 +456,30 @@ def test_a_failed_write_can_be_tried_again(
     qtbot.waitUntil(lambda: writer.try_again_button.isVisibleTo(page))
     assert "Not logged in" in writer.error.text()
 
+    writer.try_again_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None)
+    assert len(channel.requests) == 2
+
+
+def test_trying_a_write_again_waits_for_another_marathons_ai_task(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(
+        qtbot, connection, [AiError("Not logged in"), MODULE_2]
+    )
+    finish_module_1(page)
+    page.module_list.setCurrentRow(1)
+    write_button(page).click()
+    writer = page.writer
+    assert writer is not None
+    qtbot.waitUntil(lambda: writer.try_again_button.isVisibleTo(page))
+    page.tasks.start(999, "Spanish for ordering food")  # another marathon's build
+
+    writer.try_again_button.click()
+
+    assert "“Spanish for ordering food” is still being written" in writer.error.text()
+    assert len(channel.requests) == 1  # not asked again yet
+    page.tasks.finish(999)
     writer.try_again_button.click()
     qtbot.waitUntil(lambda: page.writing_index is None)
     assert len(channel.requests) == 2
