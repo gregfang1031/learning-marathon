@@ -6,6 +6,10 @@ readme = "README.md"
 license = "MIT"
 requires-python = ">=3.13"
 dependencies = [
+    "anthropic>=2.14.0",
+    "httpx2>=2.16.2",
+    "keyring>=25.7.0",
+    "openai>=3.60.0",
     "pydantic>=2.14.4",
     "pyside6-essentials>=6.12.0",
 ]

@@ -27,6 +27,7 @@ from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_pro
 
 MODELS = {Tier.STANDARD: "sonnet", Tier.STRONG: "opus"}
 TIMEOUT_SECONDS = 600
+SIGN_IN_CHECK_SECONDS = 30
 # Windows refuses command lines longer than 32,767 characters.
 MAX_COMMAND_LENGTH = 32_000
 # Environment variables that would make Claude Code bill an API key or another provider
@@ -56,6 +57,31 @@ class ClaudeCodeChannel:
             self.cancelled = True
             if self.process is not None:
                 self.process.kill()
+
+    def test(self) -> str:
+        """Check Claude Code is installed and signed in, without asking the AI anything."""
+        try:
+            completed = subprocess.run(
+                [find_claude(), "auth", "status"],
+                check=False,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=SIGN_IN_CHECK_SECONDS,
+                env=child_environment(),
+            )
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise AiError(
+                f"Couldn't ask Claude Code whether it's signed in: {error}"
+            ) from error
+        # Only "loggedIn" is read; the rest of the answer is the user's own account.
+        status = parse_event(completed.stdout)
+        if status is None or status.get("loggedIn") is not True:
+            raise ChannelUnavailableError(
+                "Claude Code isn't signed in. Run `claude auth login` in a terminal."
+            )
+        return "Claude Code is installed and signed in."
 
     def run[ReplyT: BaseModel](
         self,
