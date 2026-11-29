@@ -5,9 +5,11 @@ from fakes import ScriptedChannel, WithProgress
 
 from learning_marathon.ai.channel import Tier
 from learning_marathon.ai.progress import Progress
+from learning_marathon.ai.web_tools import NOT_ALLOWED, OpenedPage
 from learning_marathon.core.check import (
     FindingDraft,
     ModuleCheckReply,
+    RejudgeReply,
     TrackCheckReply,
     check_module,
     check_track,
@@ -194,3 +196,174 @@ def test_an_unchecked_link_keeps_the_badge_from_reading_verified() -> None:
         second,
     ]  # the stray link is left out
     assert check.findings[-1].note == "This link wasn't checked."
+
+
+class Reader:
+    """The app's page reader, faked: each address gives back what the test says."""
+
+    def __init__(self, pages: dict[str, OpenedPage]) -> None:
+        self.pages = pages
+        self.asked: list[str] = []
+
+    def __call__(self, url: str) -> OpenedPage:
+        self.asked.append(url)
+        return self.pages.get(url, OpenedPage(url, NOT_ALLOWED))
+
+
+def rejudged(
+    outcome: str, url: str = FLAT, *, knowledge_too: bool = False, evidence: str = ""
+) -> RejudgeReply:
+    findings = [
+        {
+            "track": 1,
+            "about": "link",
+            "url": url,
+            "outcome": outcome,
+            "note": "The page the app read shows it.",
+            "evidence": url,
+        }
+    ]
+    if knowledge_too:
+        findings.append(
+            {
+                "track": 1,
+                "about": "knowledge",
+                "outcome": outcome,
+                "note": "The page confirms it.",
+                "evidence": evidence or url,
+            }
+        )
+    return RejudgeReply.model_validate({"findings": findings})
+
+
+def test_a_page_the_ai_was_refused_is_read_by_the_app_and_judged_again() -> None:
+    reply = TrackCheckReply(findings=[knowledge("verified", FLAT), link("unverified")])
+    channel = ScriptedChannel(
+        [
+            WithProgress(reply, [opened(FLAT, "403")]),
+            rejudged("verified", knowledge_too=True),
+        ]
+    )
+    reader = Reader({FLAT: OpenedPage(FLAT, "200", "How to paint a flat wash.")})
+    heard: list[Progress] = []
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, heard.append, reader)
+    assert reader.asked == [FLAT]
+    assert Progress("read", FLAT, "200") in heard
+    again = channel.requests[1]
+    assert again.tier is Tier.STRONG and not again.web_search  # no tools this time
+    assert "<page>" in again.task and "How to paint a flat wash." in again.task
+    # Both are verified by the page the app read and the extra call was shown.
+    assert check.outcome == "verified"
+    assert check.findings[1].note == "The page the app read shows it."
+
+
+def test_a_page_the_site_doesnt_let_the_app_read_stays_unverified() -> None:
+    reply = TrackCheckReply(findings=[link("unverified")])
+    channel = ScriptedChannel([WithProgress(reply, [opened(FLAT, "403")])])
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, read_page=Reader({}))
+    assert check.outcome == "unverified"
+    assert len(channel.requests) == 1  # nothing was read, so no second call
+
+
+def test_pages_that_loaded_or_dont_exist_are_not_read_again() -> None:
+    reply = TrackCheckReply(findings=[link("verified")])
+    reader = Reader({})
+    check_track(
+        ScriptedChannel([WithProgress(reply, [opened(FLAT)])]),
+        BASICS,
+        INTERVIEW,
+        MODULE,
+        TRACK,
+        read_page=reader,
+    )
+    gone = TrackCheckReply(findings=[link("unverified")])
+    check_track(
+        ScriptedChannel([WithProgress(gone, [opened(FLAT, "404")])]),
+        BASICS,
+        INTERVIEW,
+        MODULE,
+        TRACK,
+        read_page=reader,
+    )
+    assert reader.asked == []
+
+
+def test_a_module_check_judges_every_refused_track_again_in_one_call() -> None:
+    reply = ModuleCheckReply(
+        tracks=[
+            TrackCheckReply(findings=[link("unverified")]),
+            TrackCheckReply(findings=[link("unverified")]),
+        ],
+        learnable="verified",
+        learnable_note="You can do this.",
+    )
+    again = RejudgeReply.model_validate(
+        {
+            "findings": [
+                {
+                    "track": n,
+                    "about": "link",
+                    "url": FLAT,
+                    "outcome": "verified",
+                    "note": "Fine.",
+                    "evidence": FLAT,
+                }
+                for n in (1, 2)
+            ]
+        }
+    )
+    channel = ScriptedChannel([reply, again])
+    reader = Reader({FLAT: OpenedPage(FLAT, "200", "A flat wash.")})
+    result = check_module(channel, BASICS, INTERVIEW, MODULE, read_page=reader)
+    assert len(channel.requests) == 2  # one extra call for both tracks
+    assert [check.outcome for check in result.tracks.values()] == [
+        "verified",
+        "verified",
+    ]
+
+
+def test_a_finding_the_extra_call_leaves_out_stays_unverified() -> None:
+    # The AI said verified from a page it couldn't open; that guess must not count.
+    reply = TrackCheckReply(findings=[knowledge("verified", FLAT), link("unverified")])
+    channel = ScriptedChannel(
+        [WithProgress(reply, [opened(FLAT, "403")]), rejudged("verified")]
+    )
+    reader = Reader({FLAT: OpenedPage(FLAT, "200", "A flat wash.")})
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, read_page=reader)
+    assert [f.outcome for f in check.findings] == ["unverified", "verified"]
+
+
+def test_a_page_that_loads_with_no_text_confirms_nothing() -> None:
+    reply = TrackCheckReply(findings=[link("verified")])
+    channel = ScriptedChannel([WithProgress(reply, [opened(FLAT, "403")])])
+    reader = Reader({FLAT: OpenedPage(FLAT, "200", "")})  # say, a page built by scripts
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, read_page=reader)
+    assert check.outcome == "unverified"
+    assert len(channel.requests) == 1  # nothing to show, so no extra call
+
+
+def test_the_extra_call_can_verify_only_pages_it_was_shown() -> None:
+    other = "https://example.org/other"
+    reply = TrackCheckReply(findings=[knowledge("unverified"), link("unverified")])
+    channel = ScriptedChannel(
+        [
+            WithProgress(reply, [opened(FLAT, "403"), opened(other)]),
+            rejudged("verified", knowledge_too=True, evidence=other),
+        ]
+    )
+    reader = Reader({FLAT: OpenedPage(FLAT, "200", "A flat wash.")})
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, read_page=reader)
+    knowledge_finding, link_finding = check.findings
+    assert link_finding.outcome == "verified"  # by the page it was shown
+    # The other page loaded for the first call but wasn't shown to this one.
+    assert knowledge_finding.outcome == "unverified"
+
+
+def test_a_404_from_the_apps_own_read_doesnt_make_a_problem() -> None:
+    reply = TrackCheckReply(findings=[link("unverified")])
+    channel = ScriptedChannel([WithProgress(reply, [opened(FLAT, "403")])])
+    reader = Reader(
+        {FLAT: OpenedPage(FLAT, "404")}
+    )  # a filter that answers bots with 404
+    check = check_track(channel, BASICS, INTERVIEW, MODULE, TRACK, read_page=reader)
+    assert check.outcome == "unverified"
