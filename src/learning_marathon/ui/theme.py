@@ -291,25 +291,29 @@ def style_sheet(palette: Palette) -> str:
     }}
     QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
     QScrollBar::add-page:horizontal, QScrollBar::sub-page:horizontal {{ background: none; }}
-    QLineEdit, QPlainTextEdit, QTextEdit, QDoubleSpinBox, QDateEdit {{
+    QLineEdit, QPlainTextEdit, QTextEdit, QSpinBox, QDoubleSpinBox, QDateEdit {{
         background: {p.surface};
         border: 1px solid {p.border};
         border-radius: {FIELD_RADIUS}px;
         padding: 6px 8px;
     }}
-    QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QDoubleSpinBox:focus,
-    QDateEdit:focus {{
+    QLineEdit:focus, QPlainTextEdit:focus, QTextEdit:focus, QSpinBox:focus,
+    QDoubleSpinBox:focus, QDateEdit:focus {{
         border: 1px solid {p.accent};
     }}
+    QSpinBox::up-button, QSpinBox::down-button,
     QDoubleSpinBox::up-button, QDoubleSpinBox::down-button {{
         width: 22px;
         border: none;
         background: transparent;
     }}
-    QDoubleSpinBox::up-arrow {{ image: url("{icon_url("chevron-up", p.text_muted)}"); }}
-    QDoubleSpinBox::down-arrow, QDateEdit::down-arrow {{
+    QSpinBox::up-arrow, QDoubleSpinBox::up-arrow {{
+        image: url("{icon_url("chevron-up", p.text_muted)}");
+    }}
+    QSpinBox::down-arrow, QDoubleSpinBox::down-arrow, QDateEdit::down-arrow {{
         image: url("{icon_url("chevron-down", p.text_muted)}");
     }}
+    QSpinBox::up-arrow, QSpinBox::down-arrow,
     QDoubleSpinBox::up-arrow, QDoubleSpinBox::down-arrow, QDateEdit::down-arrow {{
         width: {ARROW_SIZE}px;
         height: {ARROW_SIZE}px;

@@ -23,6 +23,10 @@ from learning_marathon.storage.interviews import (
 from learning_marathon.storage.marathons import MarathonBasics
 
 DEFAULT_QUESTION_LIMIT = 20
+# The learner sets the limit in Global settings. The lowest leaves room for one question on each
+# of the eight checklist items plus the one to three topic questions the AI is told to ask.
+MIN_QUESTION_LIMIT = 11
+MAX_QUESTION_LIMIT = 40
 MAX_QUESTIONS_PER_ROUND = 4
 
 ChecklistItem = Literal[

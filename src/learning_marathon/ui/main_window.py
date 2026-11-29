@@ -28,7 +28,11 @@ from learning_marathon.ui.home_page import HomePage
 from learning_marathon.ui.interview_page import InterviewPage
 from learning_marathon.ui.plan_page import PlanPage
 from learning_marathon.ui.review_page import ReviewPage
-from learning_marathon.ui.settings import GlobalSettingsPage, MarathonSettingsPage
+from learning_marathon.ui.settings import (
+    GlobalSettingsPage,
+    MarathonSettingsPage,
+    saved_question_limit,
+)
 from learning_marathon.ui.tab_bars import TopBar
 from learning_marathon.ui.tasks import AiTasks
 
@@ -135,7 +139,8 @@ class MainWindow(QMainWindow):
 
     def begin_interview(self, marathon_id: int, basics: MarathonBasics) -> None:
         # One unsaved interview at a time: one left unsaved elsewhere starts again later.
-        self.interview = Interview(basics)
+        # The limit is fixed now, so changing it in Global settings affects the next interview.
+        self.interview = Interview(basics, limit=saved_question_limit())
         self.holder[self.review_page] = None
         self.enter(self.interview_page, marathon_id)
         self.interview_page.start(self.interview, marathon_id)
