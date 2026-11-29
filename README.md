@@ -1,63 +1,157 @@
 # Learning Marathon
 
-Learning is a marathon, big or small. I hope this app can become your pacer, navigator and
-motivator.
+[![Checks](https://github.com/gregfang1031/learning-marathon/actions/workflows/checks.yml/badge.svg)](https://github.com/gregfang1031/learning-marathon/actions/workflows/checks.yml)
 
-## What it is (vision)
+Learning Marathon is a Windows desktop app that turns something you want to learn or make into a
+paced plan. You give it a goal, a finish date and the hours you have each week. It interviews you
+about where you're starting from and what you have, writes a plan of modules with real sources,
+checks the plan against the web, and keeps track of your progress.
 
-The current vision: an app that turns something you want to learn or do into a paced plan of
-personalized learning modules, based on each user's needs gathered through an interview. It paces
-you through the plan, keeps track of the learning process, and curates a library containing the
-details of each module: sources, instructions and much more. Each plan works toward something you
-can make or do by the end, not necessarily a test to pass. Powered by AI.
+Learning is a marathon, big or small, and this app is meant to be your pacer, navigator and motivator.
 
-There are built-in AI sessions that feel like a Claude chat, but each one is tied to a single task.
-Instead of searching through a long, mixed chat history, the AI already knows where you are in your
-marathon, what the task asks for, and how your earlier tasks went, and it stays on that one task.
-Each session is recorded, and what you did is summarized and passed to the AI for your next task.
+**Status:** early, v0.1. The plan, checks and progress work; feedback and pacing are planned (see
+[Roadmap](#roadmap)).
 
-Planned features include fact checks, and feedback that shapes future modules: if a module feels
-boring, later ones adapt. If you want to skip a module that later ones depend on, the AI explains
-why it matters and suggests other ways through, such as a shorter version or a quick test to show
-you already know it. Support for your own API key, a local Claude Code environment and more AI
-integrations will come in later development.
+![A module of a plan, with its tracks and their check badges](docs/images/plan.png)
 
-## Why I'm building this
+## Features
 
-Do you ever feel frustrated about finding materials when you want to learn something informally
-online? And do you feel that existing AI chats and other AI learning tools aren't personalized
-enough, or don't pace you or track your progress? I was feeling exactly that, and I first made this
-app as a local web portal for my own use. Now I want to share my idea with you.
+- **An interview, not a long form.** After a few basics, the AI asks short rounds of questions
+  until it knows your finish line, starting point, budget, devices and how long you can sit at a
+  time. A review card shows what it understood, each line backed by a quote of your own words.
+- **A plan that fits your time.** Modules are sized to your weeks and fill 80% of your time,
+  leaving room to catch up. Each module is a set of tracks, and each track has the knowledge,
+  the steps and the links you need. Later modules are written when you reach them, shaped by
+  your feedback on the earlier ones.
+- **Real links only.** A link is kept only if the AI's own web search returned it. Every source
+  says what it costs and what it needs, and sites you choose to leave out are never linked.
+- **Checks you can see.** The AI opens the pages behind a track and judges its facts and links;
+  each track gets a badge (Verified, Unverified or Problem found), and "Write again with these
+  fixes" hands what it found to a rewrite. How "verified" is decided:
+  [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
+- **Progress.** Tick or skip tracks; progress is counted in minutes of the plan.
+- **Every AI call in view.** The AI activity tab shows each call as it runs: what it was asked,
+  each search, each page it opened, and the result.
+- **Your choice of AI.** Headless Claude Code on your own sign-in, the Anthropic API with your own
+  key, or any OpenAI-compatible server, including models running on your own computer.
 
-## Status
+## How it works
 
-Early development: the app opens an empty window. None of the features above exist yet.
-
-## How to run
-
-You need [uv](https://docs.astral.sh/uv/), which installs the right Python version and the app's
-dependencies for you. The app is developed and tested on Windows.
-
+```mermaid
+flowchart LR
+    A[Basics] --> B[AI interview] --> C[Review card] --> D[Outline]
+    D --> E[Module with real links] --> F{Check}
+    F -- issues --> G[Write again with the fixes] --> F
+    F -- verified --> H[Tick off tracks]
+    H --> I[Next module, shaped by your feedback] --> F
 ```
+
+Every AI call goes through the same guardrails: what you type and what web pages say is fenced
+off as information, never instructions; a reply must come back in an exact shape; and links and
+"verified" badges are decided by the app from what the call really found, not by the AI. The
+reasons behind these and other choices are recorded in [docs/decisions](docs/decisions).
+
+## Screenshots
+
+From real runs of the app, with the example marathon "Blender from zero".
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/setup.png" alt="First-run setup"><br>First-run setup: pick an AI channel, here a local model server, and test it.</td>
+    <td width="50%"><img src="docs/images/basics-form.png" alt="Basics form"><br>The basics: what, why, how many hours, until when.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/interview.png" alt="Interview"><br>The interview, one question at a time.</td>
+    <td><img src="docs/images/review.png" alt="Review card"><br>What the AI understood, in your own words.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/building.png" alt="Building the plan"><br>Writing the plan, with each search shown live.</td>
+    <td><img src="docs/images/plan-checked.png" alt="A checked module"><br>A checked module and what it found.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/home.png" alt="Home"><br>Home: every marathon and how far along it is.</td>
+    <td><img src="docs/images/marathon-settings.png" alt="Marathon settings"><br>Sites this marathon leaves out.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/global-settings.png" alt="Global settings"><br>Global settings: appearance, interview length, AI channel.</td>
+    <td><img src="docs/images/ai-activity.png" alt="AI activity"><br>AI activity: every call and its steps.</td>
+  </tr>
+</table>
+
+## AI channels and your data
+
+| Channel | What you need | Where your words go |
+|---|---|---|
+| Claude Code | [Claude Code](https://code.claude.com/docs) installed and signed in | Anthropic, under your own Claude sign-in |
+| Anthropic API | An API key from [console.anthropic.com](https://console.anthropic.com), billed per use | Anthropic, on your API account |
+| OpenAI-compatible | A server address and model name, an API key if the server needs one, and a [Tavily](https://tavily.com) key for web search | The server you enter; web searches go to Tavily |
+
+Your marathons are kept in one SQLite file in your Windows app data folder. API keys are kept in
+Windows Credential Manager, never in that file or in the app's settings.
+
+## Requirements
+
+- Windows 10 or 11. The app is developed and tested on Windows.
+- [uv](https://docs.astral.sh/uv/), which installs the right Python version and the app's
+  dependencies.
+- One of the AI channels above.
+
+## Getting started
+
+```powershell
+git clone https://github.com/gregfang1031/learning-marathon.git
+cd learning-marathon
 uv sync
 uv run learning-marathon
 ```
 
-`uv sync` installs everything listed in `uv.lock` into a local `.venv` folder. `uv run` starts the
-app inside it.
+`uv sync` installs everything listed in `uv.lock` into a local `.venv` folder, and `uv run`
+starts the app inside it. The first time it opens, the app asks you to pick an AI channel and
+test it.
 
-## Checks
+## Development
 
-These run automatically on every pull request and every push to `main`. To run them yourself:
+These checks run on every pull request and every push to `main`:
 
-```
+```powershell
 uv run ruff check .
 uv run ruff format --check .
 uv run pyright
 uv run pytest
 ```
 
-They check for likely bugs, consistent formatting, type errors, and that the tests pass.
+Tests never call a pay-per-use API. Some tests call headless Claude Code for real, including one
+that plants three mistakes in a track and expects the check to find each; they skip when Claude
+Code isn't signed in, as in CI.
+
+To score the plans the app writes for a set of made-up learners (a no-budget iPad beginner, a
+coder with three hours a week, a phone-only language learner), run the evaluation. It needs Claude
+Code signed in and writes [evals/results.md](evals/results.md):
+
+```powershell
+uv run python evals/run_eval.py
+```
+
+## Roadmap
+
+Planned, not built yet:
+
+- Feedback on your own work, in an optional chat beside the plan that knows your plan and
+  progress.
+- A pacing dashboard that notices when you fall behind and lets you choose: keep the date, move
+  it, or trim the plan.
+- Resuming an unfinished interview where you left it.
+
+## Why I'm building this
+
+Finding good materials to learn something informally online takes a lot of searching, and AI
+chats and AI learning tools rarely fit the plan to the learner, pace it or track progress. I first
+built this idea as a local web portal for my own learning, and this app is that idea made for
+anyone to use.
+
+## Getting help
+
+Bug reports and ideas are welcome as [issues](https://github.com/gregfang1031/learning-marathon/issues).
 
 ## License
 

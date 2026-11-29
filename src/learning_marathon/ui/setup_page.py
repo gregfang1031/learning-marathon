@@ -32,6 +32,7 @@ class SetupPage(QWidget):
         self.continue_button.setEnabled(False)
         self.continue_button.clicked.connect(self.finish)
         self.waiting = make_label("hint", "Test the channel to continue.")
+        self.waiting.setWordWrap(False)  # one short line beside Continue
         self.channels.works.connect(self.ready)
         self.channels.changed.connect(self.not_ready)
 
