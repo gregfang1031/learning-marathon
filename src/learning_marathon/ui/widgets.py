@@ -69,7 +69,7 @@ def restyle(widget: QWidget) -> None:
     widget.style().polish(widget)
 
 
-IconTone = Literal["muted", "text", "accent", "on_accent"]
+IconTone = Literal["muted", "text", "accent", "on_accent", "warning", "error"]
 
 
 class IconLabel(QLabel):
@@ -104,6 +104,8 @@ def theme_icon(name: str, tone: IconTone = "muted") -> QIcon:
         "text": palette.text,
         "accent": palette.accent,
         "on_accent": palette.on_accent,
+        "warning": palette.warning,
+        "error": palette.error,
     }[tone]
     return QIcon(theme.icon_url(name, color))
 

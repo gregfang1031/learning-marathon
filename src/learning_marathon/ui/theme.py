@@ -28,6 +28,9 @@ class Palette:
     accent_soft: str  # behind the chosen item in a list
     on_accent: str  # text on the accent color
     error: str
+    error_soft: str  # behind a "Problem found" badge
+    warning: str  # an "Unverified" badge: not wrong, just not confirmed
+    warning_soft: str
 
 
 LIGHT = Palette(
@@ -41,6 +44,9 @@ LIGHT = Palette(
     accent_soft="#E1F5EE",
     on_accent="#E1F5EE",
     error="#A32D2D",
+    error_soft="#FCEBEB",
+    warning="#854F0B",
+    warning_soft="#FAEEDA",
 )
 
 DARK = Palette(
@@ -54,6 +60,9 @@ DARK = Palette(
     accent_soft="#085041",
     on_accent="#04342C",
     error="#F09595",
+    error_soft="#501313",
+    warning="#EF9F27",
+    warning_soft="#412402",
 )
 
 FONT = "Segoe UI"
@@ -163,6 +172,12 @@ def style_sheet(palette: Palette) -> str:
     QLabel[role="meta"] {{ color: {p.text_muted}; font-size: {META_SIZE_PT}pt; }}
     QFrame[role="chip"] {{ background: {p.page}; border-radius: {CHIP_RADIUS}px; }}
     QLabel[role="chip_text"] {{ font-size: {META_SIZE_PT}pt; }}
+    QFrame[role="chip"][tone="verified"] {{ background: {p.accent_soft}; }}
+    QFrame[role="chip"][tone="unverified"] {{ background: {p.warning_soft}; }}
+    QFrame[role="chip"][tone="problem"] {{ background: {p.error_soft}; }}
+    QFrame[role="chip"][tone="verified"] QLabel {{ color: {p.accent}; font-weight: 600; }}
+    QFrame[role="chip"][tone="unverified"] QLabel {{ color: {p.warning}; font-weight: 600; }}
+    QFrame[role="chip"][tone="problem"] QLabel {{ color: {p.error}; font-weight: 600; }}
     QFrame[role="outcome"] {{ background: {p.accent_soft}; border-radius: {FIELD_RADIUS}px; }}
     QLabel[role="outcome"] {{ color: {p.text}; }}
     QLabel[role="kind"] {{

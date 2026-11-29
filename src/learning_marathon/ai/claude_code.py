@@ -40,6 +40,7 @@ OTHER_BILLING_VARIABLES = (
     "CLAUDE_CODE_USE_FOUNDRY",
 )
 WEB_SEARCH_TOOL = "WebSearch"
+WEB_FETCH_TOOL = "WebFetch"
 
 
 class ClaudeCodeChannel:
@@ -200,9 +201,15 @@ def build_command[ReplyT: BaseModel](
 ) -> list[str]:
     schema = json.dumps(request.reply_type.model_json_schema())
     if request.web_search:
-        # Web search only. It must be allowed as well as offered, or Claude Code asks for
-        # permission, which nobody can give in a headless run, and the search is refused.
-        tools = ["--tools", WEB_SEARCH_TOOL, "--allowedTools", WEB_SEARCH_TOOL]
+        # Web search, and for checks page opening too. Each tool must be allowed as well as
+        # offered, or Claude Code asks for permission, which nobody can give in a headless
+        # run, and the tool is refused.
+        names = (
+            [WEB_SEARCH_TOOL, WEB_FETCH_TOOL]
+            if request.open_pages
+            else [WEB_SEARCH_TOOL]
+        )
+        tools = ["--tools", ",".join(names), "--allowedTools", ",".join(names)]
     else:
         # No tools at all: the run can't read files, run commands or browse.
         tools = ["--tools", ""]
@@ -276,6 +283,16 @@ def progress_from_event(event: dict[str, Any]) -> list[Progress]:
                     found.append(Progress("search", query.strip()))
     if event.get("type") == "user":
         tool_result = event.get("tool_use_result")
+        if (
+            isinstance(tool_result, dict)
+            and isinstance(tool_result.get("url"), str)
+            and "code" in tool_result
+        ):
+            # A page the AI opened, with the result code its site gave.
+            found.append(
+                Progress("opened", tool_result["url"], str(tool_result["code"]))
+            )
+            return found
         results = (
             tool_result.get("results", []) if isinstance(tool_result, dict) else []
         )
