@@ -17,9 +17,11 @@ class Progress:
     `found`: a search result came back, with its link in `text`, its `title`, and the `query`
     of the search it answers (empty if the channel doesn't say). Searches can run at once,
     so results don't always follow their own search.
-    `note`: the AI wrote `text` to say what it is doing; its words, not a checked fact."""
+    `note`: the AI wrote `text` to say what it is doing; its words, not a checked fact.
+    `opened`: the AI opened the page at `text`; `title` is the result code, such as "200"
+    when it loaded or "403" when the site refused."""
 
-    kind: Literal["ready", "search", "found", "note"]
+    kind: Literal["ready", "search", "found", "note", "opened"]
     text: str
     title: str = ""
     query: str = ""

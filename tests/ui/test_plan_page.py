@@ -4,13 +4,18 @@ from dataclasses import replace
 
 import pytest
 from examples import BASICS
-from fakes import ScriptedChannel, WithProgress
+from fakes import HeldChannel, ScriptedChannel, WithProgress
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QLabel, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
 
 from learning_marathon.ai.channel import AiError
 from learning_marathon.ai.progress import Progress
+from learning_marathon.core.check import (
+    FindingDraft,
+    ModuleCheckReply,
+    TrackCheckReply,
+)
 from learning_marathon.core.plan import ModuleDetail, SourceDraft, TrackDraft
 from learning_marathon.storage.avoided import add_avoided_site
 from learning_marathon.storage.database import open_database
@@ -659,3 +664,130 @@ def test_a_tracks_title_keeps_its_line_in_a_narrow_window(qtbot: QtBot) -> None:
     # The minutes go under the title, so the title isn't squeezed into a narrow column.
     assert minutes.mapTo(field, minutes.rect().topLeft()).y() > title.y()
     assert title.width() > field.width() // 2
+
+
+def module_check_reply() -> ModuleCheckReply:
+    proof = "https://example.com/proof"
+    first = TrackCheckReply(
+        findings=[
+            FindingDraft(
+                about="knowledge", outcome="verified", note="Right.", evidence=proof
+            ),
+            FindingDraft(
+                about="link",
+                url=TRACKS[0].sources[0].url,
+                outcome="problem",
+                note="It needs a paid app.",
+            ),
+        ]
+    )
+    second = TrackCheckReply(
+        findings=[FindingDraft(about="knowledge", outcome="unverified", note="Unsure.")]
+    )
+    return ModuleCheckReply(
+        tracks=[first, second],
+        learnable="problem",
+        learnable_note="You'd need watercolor paper.",
+        gaps=["Watercolor paper, which you didn't say you have."],
+    )
+
+
+def button(widget: QWidget, word: str) -> QPushButton:
+    return next(b for b in widget.findChildren(QPushButton) if b.text() == word)
+
+
+def test_check_mode_shows_a_check_button_on_each_track_and_the_module(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, _ = page_with_interview(qtbot, connection, [])
+    assert all(field.check_button is None for field in page.findChildren(TrackField))
+    page.check_toggle.click()
+    assert all(field.check_button for field in page.findChildren(TrackField))
+    qtbot.waitUntil(lambda: button(page, "Check the whole module").isVisibleTo(page))
+    page.check_toggle.click()  # off again
+    assert all(field.check_button is None for field in page.findChildren(TrackField))
+
+
+def test_checking_the_whole_module_shows_badges_and_what_to_fix(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    opened = [Progress("opened", "https://example.com/proof", "200")]
+    page, channel = page_with_interview(
+        qtbot, connection, [WithProgress(module_check_reply(), opened)]
+    )
+    page.check_toggle.click()
+    button(page, "Check the whole module").click()
+    qtbot.waitUntil(lambda: page.check_run is None and "Gaps found" in texts(page))
+
+    assert channel.requests[0].open_pages
+    shown = texts(page)
+    assert "Gaps found" in shown  # the module's learnability badge
+    assert "Problem found" in shown and "Unverified" in shown  # one badge per track
+    assert "Watercolor paper, which you didn't say you have." in shown
+    (call,) = page.tasks.activity.calls
+    assert call.activity.title == "Checking module 1: “Kit and washes”"
+    plan = get_plan(connection, page.marathon_id)
+    assert plan is not None and plan.modules[0].check is not None  # kept for next time
+
+    button(page, "Write again with these fixes").click()
+    box = page.findChildren(RegenerateBox)[0]
+    advice = box.advice.toPlainText()
+    assert "Watercolor paper, which you didn't say you have." in advice
+    assert "Flat wash: It needs a paid app." in advice
+
+
+def test_checking_one_track_badges_only_that_track(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    reply = TrackCheckReply(
+        findings=[FindingDraft(about="knowledge", outcome="unverified", note="Unsure.")]
+    )
+    page, _ = page_with_interview(qtbot, connection, [reply])
+    page.check_toggle.click()
+    first = page.findChildren(TrackField)[0]
+    assert first.check_button is not None
+    first.check_button.click()
+    qtbot.waitUntil(
+        lambda: (
+            page.check_run is None
+            and "Unverified" in texts(page.findChildren(TrackField)[0])
+        )
+    )
+
+    first, second = page.findChildren(TrackField)
+    assert "Unverified" in texts(first)
+    assert "Unverified" not in texts(second)
+    assert "Gaps found" not in texts(page)  # no learnability check from a track check
+
+
+def test_a_check_waits_for_another_ai_task(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(qtbot, connection, [])
+    page.tasks.start(page.marathon_id + 1, "Module 2")
+    page.check_toggle.click()
+    button(page, "Check the whole module").click()
+    qtbot.waitUntil(lambda: page.tasks.wait_note() in texts(page))
+    assert channel.requests == []
+
+
+def test_a_module_being_checked_cant_be_written_again(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    marathon_id, plan = saved_plan(connection)
+    save_interview(connection, marathon_id, SavedInterview("A watercolor lake", [], []))
+    channel = HeldChannel([module_check_reply()])
+    page = make_page(qtbot, connection, plan, marathon_id, channel)
+    page.check_toggle.click()
+    button(page, "Check the whole module").click()
+
+    # No Check toggle and no "more" menu while it runs, and a write waits its turn.
+    assert not any(
+        b.text() == "Check" and b.isCheckable() for b in page.findChildren(QPushButton)
+    )
+    page.start_write(0, "Shorter, please")
+    qtbot.waitUntil(lambda: page.tasks.wait_note() in texts(page))
+    assert len(channel.requests) == 0  # the held check hasn't even been sent yet
+    channel.release()
+    qtbot.waitUntil(lambda: page.check_run is None)
+    assert len(channel.requests) == 1  # only the check ran

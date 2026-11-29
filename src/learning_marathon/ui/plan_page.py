@@ -32,6 +32,12 @@ from PySide6.QtWidgets import (
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.ai.progress import Progress, ProgressCallback
+from learning_marathon.core.check import (
+    ModuleCheckResult,
+    check_module,
+    check_track,
+    fixes_for,
+)
 from learning_marathon.core.guardrails import normalize_link
 from learning_marathon.core.plan import (
     GroundedModule,
@@ -44,6 +50,11 @@ from learning_marathon.core.plan import (
     save_written_module,
     schedule,
     write_module,
+)
+from learning_marathon.storage.checks import (
+    TrackCheck,
+    save_module_check,
+    save_track_checks,
 )
 from learning_marathon.storage.feedback import SavedFeedback, add_feedback, get_feedback
 from learning_marathon.storage.interviews import get_interview
@@ -61,15 +72,24 @@ from learning_marathon.ui import theme
 from learning_marathon.ui.activity import (
     Activity,
     ActivityLog,
+    activity_hint,
     count_answers,
     module_based_on,
 )
 from learning_marathon.ui.avoid_settings import avoided_sites
+from learning_marathon.ui.check_view import (
+    MODULE_WORDS,
+    TRACK_WORDS,
+    ModuleCheckView,
+    badge,
+    findings_body,
+)
 from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.widgets import (
     UNREADABLE_NOTICE,
     CircleLabel,
+    IconButton,
     IconLabel,
     SearchLines,
     card_layout,
@@ -117,6 +137,13 @@ class PlanPage(QWidget):
             None  # the shown module's Write row, if it has one
         )
         self.regenerating = False
+        self.regenerate_advice = ""  # what Write again with these fixes fills in
+        # Check mode shows a Check button on each track and on the module. A check runs
+        # for one marathon's module (and one track, or None for the whole module).
+        self.checking_mode = False
+        self.check_run: tuple[int, int, int | None] | None = None
+        self.check_error: tuple[int, int, str] | None = None
+        self.check_worker: AiWorker | None = None
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
         self.module_index = 0
@@ -241,7 +268,23 @@ class PlanPage(QWidget):
         heading.setSpacing(theme.SPACE_S)
         title_row = QHBoxLayout()
         title_row.addWidget(make_label("heading", module.title), stretch=1)
-        if module.tracks and writing is None:
+        checking_here = self.check_run is not None and self.check_run[:2] == (
+            self.marathon_id,
+            index,
+        )
+        if (
+            module.tracks
+            and writing is None
+            and not self.regenerating
+            and not checking_here
+        ):
+            check = IconButton("shield-check", "Check")
+            check.setCheckable(True)
+            check.setChecked(self.checking_mode)
+            check.setToolTip("Show a Check button on each track and on the module")
+            check.toggled.connect(self.toggle_checking)
+            self.check_toggle = check
+            title_row.addWidget(check, alignment=Qt.AlignmentFlag.AlignTop)
             title_row.addWidget(self.more_menu(), alignment=Qt.AlignmentFlag.AlignTop)
         heading.addLayout(title_row)
         first, last = plan_schedule.weeks[index]
@@ -257,12 +300,16 @@ class PlanPage(QWidget):
             )
         if module.dropped_sources and not module.results_unreadable:
             chips.append(make_chip("link-off", dropped_note(module.dropped_sources)))
+        if module.check is not None:
+            chips.append(badge(module.check.outcome, MODULE_WORDS))
         heading.addLayout(chip_row(chips))
         self.detail.addLayout(heading)
         if module.results_unreadable:
             # Every link was left out, but not because the searches came back empty.
             self.detail.addWidget(make_label("error", UNREADABLE_NOTICE))
 
+        if module.tracks and writing is None and not self.regenerating:
+            self.add_check_row(index)
         self.add_field("Focus", module.focus)
         if module.builds_on.strip():
             self.add_field("Builds on", module.builds_on)
@@ -275,6 +322,7 @@ class PlanPage(QWidget):
                 RegenerateBox(
                     on_write=lambda advice: self.start_write(index, advice),
                     on_cancel=self.cancel_regenerate,
+                    advice=self.regenerate_advice,
                 )
             )
         elif not module.tracks:
@@ -291,8 +339,17 @@ class PlanPage(QWidget):
                     track,
                     opened=track_index == 0,
                     on_state=lambda state, at=track_index: self.set_state(at, state),
+                    on_check=(
+                        (lambda at=track_index: self.start_check(index, at))
+                        if self.checking_mode and writing is None
+                        else None
+                    ),
                 )
             )
+        if module.check is not None:
+            fixes = "" if checking_here else fixes_for(module)
+            view = ModuleCheckView(module.check, fixes, self.write_with_fixes)
+            self.detail.addWidget(Section("Learnability check", view, opened=True))
         if module.tracks:
             form = FeedbackForm(
                 lambda answers, note: self.save_feedback(index, answers, note)
@@ -314,7 +371,167 @@ class PlanPage(QWidget):
 
     def open_regenerate(self) -> None:
         self.regenerating = True
+        self.regenerate_advice = ""
         self.show_module(self.module_index)
+
+    def write_with_fixes(self, fixes: str) -> None:
+        """Open Write again with what the checks found, for the learner to edit or send."""
+        self.regenerating = True
+        self.regenerate_advice = fixes
+        self.checking_mode = False
+        self.show_module(self.module_index)
+
+    def toggle_checking(self, on: bool) -> None:
+        self.checking_mode = on
+        self.show_module(self.module_index)
+
+    def add_check_row(self, index: int) -> None:
+        """In check mode, Check the whole module; and while a check of this module runs,
+        or after one failed, what is happening."""
+        running = self.check_run is not None and self.check_run[:2] == (
+            self.marathon_id,
+            index,
+        )
+        failed = self.check_error is not None and self.check_error[:2] == (
+            self.marathon_id,
+            index,
+        )
+        if not (self.checking_mode or running or failed):
+            return
+        box = QVBoxLayout()
+        box.setSpacing(theme.SPACE_S)
+        if self.checking_mode and not running:
+            row = QHBoxLayout()
+            whole = IconButton("shield-check", "Check the whole module", role="primary")
+            whole.clicked.connect(lambda: self.start_check(index, None))
+            row.addWidget(whole)
+            row.addStretch()
+            box.addLayout(row)
+            box.addWidget(
+                make_label(
+                    "hint",
+                    "Checks every track's knowledge and links, and whether you can learn "
+                    "this module from where you start. A track's own Check checks just it.",
+                )
+            )
+        if running:
+            assert self.check_run is not None
+            what = "this module" if self.check_run[2] is None else "a track"
+            box.addWidget(make_label("hint", f"Checking {what}, opening its pages…"))
+            box.addWidget(activity_hint(self.tasks.activity))
+        if failed:
+            assert self.check_error is not None
+            box.addWidget(make_label("error", self.check_error[2]))
+        self.detail.addLayout(box)
+
+    def start_check(self, index: int, track_index: int | None) -> None:
+        """Check the whole module, or one of its tracks. One AI task at a time."""
+        plan, _ = self.require_plan()
+        module = plan.modules[index]
+        marathon_id = self.marathon_id
+        self.check_error = None
+        if self.tasks.busy:
+            self.check_error = (marathon_id, index, self.tasks.wait_note())
+            self.show_module(index)
+            return
+        try:
+            interview = get_interview(self.connection, marathon_id)
+        except sqlite3.Error as error:
+            interview = None
+            reason = f"Couldn't read the interview: {error}"
+        else:
+            reason = "Couldn't read the interview this plan came from."
+        if interview is None or self.basics is None:
+            self.check_error = (marathon_id, index, reason)
+            self.show_module(index)
+            return
+        basics = self.basics
+        if track_index is None:
+            label = f"Checking module {index + 1}"
+            activity = Activity(
+                f"Checking module {index + 1}: “{module.title}”",
+                f"{len(module.tracks)} tracks · their links · your interview answers",
+            )
+
+            def job(progress: ProgressCallback) -> object:
+                return check_module(self.channel, basics, interview, module, progress)
+
+        else:
+            track = module.tracks[track_index]
+            label = f"Checking {track.title}"
+            activity = Activity(
+                f"Checking a track: “{track.title}”",
+                f"its knowledge · {len(track.sources)} links · your interview answers",
+            )
+
+            def job(progress: ProgressCallback) -> object:
+                return check_track(
+                    self.channel, basics, interview, module, track, progress
+                )
+
+        self.tasks.start(marathon_id, label)
+        self.check_run = (marathon_id, index, track_index)
+        judged = [track.title for track in module.tracks]
+
+        def done(result: object) -> None:
+            self.tasks.finish(marathon_id)
+            self.check_done(marathon_id, index, track_index, result, judged)
+
+        def failed(message: str) -> None:
+            self.tasks.finish(marathon_id)
+            self.check_run = None
+            self.check_worker = None
+            self.check_error = (
+                marathon_id,
+                index,
+                f"The check didn't finish: {message}",
+            )
+            if marathon_id == self.marathon_id and self.module_index == index:
+                self.show_module(index)
+
+        self.check_worker = run_in_background(
+            job, done, failed, owner=self, activity=activity, log=self.tasks.activity
+        )
+        self.show_module(index)
+
+    def check_done(
+        self,
+        marathon_id: int,
+        index: int,
+        track_index: int | None,
+        result: object,
+        judged: list[str],
+    ) -> None:
+        """Save the check to the marathon that asked for it, wherever the page is now,
+        but only onto the tracks it judged: a module written again meanwhile keeps none."""
+        self.check_run = None
+        self.check_worker = None
+        try:
+            now = get_plan(self.connection, marathon_id)
+            tracks = [t.title for t in now.modules[index].tracks] if now else []
+            if tracks != judged:
+                raise ValueError("the module was written again while it was checked")
+            if isinstance(result, ModuleCheckResult):
+                save_track_checks(
+                    self.connection, marathon_id, index + 1, result.tracks
+                )
+                save_module_check(
+                    self.connection, marathon_id, index + 1, result.module
+                )
+            elif isinstance(result, TrackCheck) and track_index is not None:
+                save_track_checks(
+                    self.connection, marathon_id, index + 1, {track_index + 1: result}
+                )
+            plan = get_plan(self.connection, marathon_id)
+        except (sqlite3.Error, ValueError) as error:
+            self.check_error = (marathon_id, index, f"Couldn't save the check: {error}")
+            plan = None
+        if marathon_id != self.marathon_id:
+            return  # saved; this page now shows another marathon
+        if plan is not None:
+            self.plan = plan
+        if self.module_index == index:
+            self.show_module(index)
 
     def cancel_regenerate(self) -> None:
         self.regenerating = False
@@ -331,8 +548,9 @@ class PlanPage(QWidget):
         button = QPushButton("Write this module")
         button.setProperty("role", "primary")
         button.clicked.connect(lambda: self.start_write(index))
-        waiting = self.tasks.busy_for_another(self.marathon_id)
         mine = self.writer is not None and self.writing_marathon == self.marathon_id
+        # Any other AI task blocks a write, a check of this same marathon included.
+        waiting = self.tasks.busy and not mine
         button.setEnabled(can_write(plan, index) and not waiting and not mine)
         row.addWidget(button)
         if waiting:
@@ -351,12 +569,12 @@ class PlanPage(QWidget):
         """Write a module in full, from the outline, the learner's answers and all their
         feedback. With advice, the learner asked for it to be written again."""
         plan, _ = self.require_plan()
-        if self.tasks.busy_for_another(self.marathon_id):
+        if self.writer is not None and self.writing_marathon == self.marathon_id:
+            return  # this marathon is already writing one
+        if self.tasks.busy:
             self.show_error(self.tasks.wait_note())
             return
         if self.writer is not None:
-            if self.writing_marathon == self.marathon_id:
-                return  # this marathon is already writing one
             # Another marathon's write that failed and was left; it stays unwritten.
             self.writer.deleteLater()
             self.writer = None
@@ -421,7 +639,7 @@ class PlanPage(QWidget):
         self.writer.start()
 
     def claim_ai(self, marathon_id: int, label: str) -> str | None:
-        if self.tasks.busy_for_another(marathon_id):
+        if self.tasks.busy:
             return self.tasks.wait_note()
         self.tasks.start(marathon_id, label)
         return None
@@ -630,9 +848,11 @@ class TrackField(QFrame):
         *,
         opened: bool,
         on_state: Callable[[TrackState], bool] = lambda state: True,
+        on_check: Callable[[], None] | None = None,
     ) -> None:
         super().__init__()
         self.on_state = on_state
+        self.check_button: QPushButton | None = None
         self.state: TrackState = track.state
         self.setProperty("role", "track")
         column = QVBoxLayout(self)
@@ -653,6 +873,12 @@ class TrackField(QFrame):
         heading.setSpacing(theme.SPACE_M)
         heading.addWidget(self.tick)
         heading.addWidget(make_label("track_title", track.title), stretch=1)
+        if on_check is not None:
+            check_button = IconButton("shield-check", "Check")
+            check_button.setToolTip("Check this track's knowledge and links")
+            check_button.clicked.connect(on_check)
+            heading.addWidget(check_button, alignment=Qt.AlignmentFlag.AlignTop)
+            self.check_button = check_button
         heading.addWidget(self.skip_button, alignment=Qt.AlignmentFlag.AlignTop)
         column.addLayout(heading)
         links = sum(1 for s in track.sources if normalize_link(s.url) is not None)
@@ -665,6 +891,8 @@ class TrackField(QFrame):
         under_title.setContentsMargins(
             self.tick.sizeHint().width() + theme.SPACE_M, 0, 0, 0
         )
+        if track.check is not None:
+            facts.insert(0, badge(track.check.outcome, TRACK_WORDS))
         under_title.addLayout(chip_row(facts))
         column.addLayout(under_title)
 
@@ -676,6 +904,15 @@ class TrackField(QFrame):
             Section("Steps", text_body(steps, ""), opened=opened),
             Section("Links", links_body(track.sources), opened=opened),
         ]
+        if track.check is not None:
+            # Open when something wasn't verified, so the learner sees it at once.
+            self.sections.append(
+                Section(
+                    "Check",
+                    findings_body(track.check, track.sources),
+                    opened=track.check.outcome != "verified",
+                )
+            )
         for section in self.sections:
             column.addWidget(section)
         self.show_state(track.state)
@@ -1038,7 +1275,10 @@ class RegenerateBox(QFrame):
     """Asks what was wrong before a module is written again, and warns about its ticks."""
 
     def __init__(
-        self, on_write: Callable[[str], None], on_cancel: Callable[[], None]
+        self,
+        on_write: Callable[[str], None],
+        on_cancel: Callable[[], None],
+        advice: str = "",
     ) -> None:
         super().__init__()
         self.setProperty("role", "track")
@@ -1053,6 +1293,9 @@ class RegenerateBox(QFrame):
         self.advice = QPlainTextEdit()
         self.advice.setPlaceholderText("Too much reading, I'd rather paint more")
         self.advice.setFixedHeight(theme.ANSWER_HEIGHT // 2 + theme.SPACE_L)
+        if advice:
+            self.advice.setPlainText(advice)
+            self.advice.setFixedHeight(theme.ANSWER_HEIGHT + theme.SPACE_L)
         column.addWidget(self.advice)
         column.addWidget(make_label("error", "This clears this module's ticks."))
         self.write_button = QPushButton("Write again")

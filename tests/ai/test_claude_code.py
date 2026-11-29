@@ -379,6 +379,31 @@ def test_web_search_is_the_only_tool_when_allowed(fake_run: FakeRun) -> None:
     assert command[command.index("--allowedTools") + 1] == "WebSearch"
 
 
+def test_a_check_may_also_open_pages(fake_run: FakeRun) -> None:
+    request = AiRequest(
+        "Check.", "Check a track.", Capital, web_search=True, open_pages=True
+    )
+    ClaudeCodeChannel().run(request)
+    command = fake_run.command
+    assert command[command.index("--tools") + 1] == "WebSearch,WebFetch"
+    assert command[command.index("--allowedTools") + 1] == "WebSearch,WebFetch"
+
+
+def test_an_opened_page_is_reported_with_its_result_code() -> None:
+    event = {
+        "type": "user",
+        "tool_use_result": {
+            "url": "https://example.com/a",
+            "code": 403,
+            "codeText": "Forbidden",
+            "result": "Blocked.",
+        },
+    }
+    assert progress_from_event(event) == [
+        Progress("opened", "https://example.com/a", "403")
+    ]
+
+
 def test_without_web_search_no_tool_is_allowed(fake_run: FakeRun) -> None:
     ClaudeCodeChannel().run(REQUEST)
     assert "--allowedTools" not in fake_run.command

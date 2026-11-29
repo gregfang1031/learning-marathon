@@ -28,6 +28,8 @@ class AiRequest[ReplyT: BaseModel]:
     reply_type: type[ReplyT]
     tier: Tier = Tier.STANDARD
     web_search: bool = False  # allow web search, and nothing else
+    # Also let the AI open pages it names; only checks do (ADR-0006).
+    open_pages: bool = False
 
 
 class Channel(Protocol):

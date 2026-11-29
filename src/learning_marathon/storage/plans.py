@@ -5,6 +5,14 @@ import sqlite3
 from dataclasses import dataclass, field
 from typing import Literal
 
+from learning_marathon.storage.checks import (
+    ModuleCheck,
+    TrackCheck,
+    clear_module_check,
+    get_module_check,
+    get_track_check,
+)
+
 # A track starts open; the learner ticks it done or skips it.
 TrackState = Literal["open", "done", "skipped"]
 
@@ -27,6 +35,7 @@ class SavedTrack:
     minutes: int
     sources: list[SavedSource] = field(default_factory=list)
     state: TrackState = "open"
+    check: TrackCheck | None = None  # None until the track is checked
 
 
 @dataclass(frozen=True)
@@ -43,6 +52,7 @@ class SavedModule:
     dropped_sources: int = 0
     # The module's searches ran, but the app couldn't read their results.
     results_unreadable: bool = False
+    check: ModuleCheck | None = None  # its learnability check, None until checked
 
 
 @dataclass(frozen=True)
@@ -109,6 +119,8 @@ def save_module_tracks(
             " WHERE id = ?",
             (dropped_sources, int(results_unreadable), module_id),
         )
+        # Written again, the module loses its checks: they judged the old text.
+        clear_module_check(connection, module_id)
         connection.execute("DELETE FROM plan_tracks WHERE module_id = ?", (module_id,))
         for track_position, track in enumerate(tracks, start=1):
             cursor = connection.execute(
@@ -193,7 +205,15 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
                 )
             ]
             tracks.append(
-                SavedTrack(track_title, knowledge, steps, track_minutes, sources, state)
+                SavedTrack(
+                    track_title,
+                    knowledge,
+                    steps,
+                    track_minutes,
+                    sources,
+                    state,
+                    get_track_check(connection, track_id),
+                )
             )
         modules.append(
             SavedModule(
@@ -205,6 +225,7 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
                 tracks,
                 dropped,
                 bool(unreadable),
+                get_module_check(connection, module_id),
             )
         )
     return SavedPlan(overview=row[0], modules=modules)

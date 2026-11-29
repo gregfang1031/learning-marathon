@@ -134,6 +134,38 @@ MIGRATIONS: list[str] = [
         UNIQUE (marathon_id, site)
     ) STRICT;
     """,
+    # 9: checks. A checked track's badge (its worst finding) and findings, and a module's
+    # learnability check with the gaps it found. Deleting a track or a module deletes them.
+    """
+    CREATE TABLE track_checks (
+        track_id INTEGER PRIMARY KEY REFERENCES plan_tracks (id) ON DELETE CASCADE,
+        outcome TEXT NOT NULL CHECK (outcome IN ('verified', 'unverified', 'problem')),
+        checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    CREATE TABLE check_findings (
+        id INTEGER PRIMARY KEY,
+        track_id INTEGER NOT NULL REFERENCES track_checks (track_id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        about TEXT NOT NULL CHECK (about IN ('knowledge', 'link')),
+        url TEXT NOT NULL DEFAULT '',
+        outcome TEXT NOT NULL CHECK (outcome IN ('verified', 'unverified', 'problem')),
+        note TEXT NOT NULL CHECK (note <> ''),
+        UNIQUE (track_id, position)
+    ) STRICT;
+    CREATE TABLE module_checks (
+        module_id INTEGER PRIMARY KEY REFERENCES plan_modules (id) ON DELETE CASCADE,
+        outcome TEXT NOT NULL CHECK (outcome IN ('verified', 'unverified', 'problem')),
+        note TEXT NOT NULL,
+        checked_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    CREATE TABLE module_gaps (
+        id INTEGER PRIMARY KEY,
+        module_id INTEGER NOT NULL REFERENCES module_checks (module_id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        text TEXT NOT NULL CHECK (text <> ''),
+        UNIQUE (module_id, position)
+    ) STRICT;
+    """,
 ]
 
 
