@@ -4,13 +4,19 @@ Search goes to Tavily with the learner's own Tavily key. Pages are downloaded by
 itself, so it sees each page's real HTTP code. Only public web addresses are opened: an address
 on this computer or the home network is refused, so a page can't trick the AI into reading
 them.
+
+The app reads pages under its own name and follows each site's robots.txt (ADR-0008): a site
+that forbids the app, or says its pages may not be given to an AI ("ai-input=no"), is left
+unread.
 """
 
 import ipaddress
+import re
 import socket
 from collections.abc import Callable
 from dataclasses import dataclass
 from html.parser import HTMLParser
+from importlib.metadata import PackageNotFoundError, version
 from urllib.parse import urljoin, urlsplit
 
 import httpx2
@@ -23,10 +29,28 @@ TIMEOUT_SECONDS = 20
 MAX_REDIRECTS = 5
 MAX_PAGE_BYTES = 2_000_000
 MAX_PAGE_CHARACTERS = 20_000
+# RFC 9309 asks crawlers to read at least 500 KiB of a robots.txt.
+MAX_ROBOTS_BYTES = 512_000
 # Codes the app gives a page it didn't load at all; none of them count as loaded.
 REFUSED = "refused"  # not a public web address
 FAILED = "failed"  # no answer from the site
 UNREADABLE = "unreadable"  # not a web page or plain text
+NOT_ALLOWED = "not allowed"  # the site's robots.txt says the app may not read it
+
+# The name the app gives in every request, so a site can see who is asking and say no.
+AGENT = "LearningMarathon"
+HOME_PAGE = "https://github.com/gregfang1031/learning-marathon"
+
+
+def agent_version() -> str:
+    try:
+        return version("learning-marathon")
+    except PackageNotFoundError:
+        return "dev"
+
+
+USER_AGENT = f"{AGENT}/{agent_version()} (+{HOME_PAGE})"
+HEADERS = {"User-Agent": USER_AGENT}
 
 type Resolver = Callable[[str], list[str]]
 
@@ -63,6 +87,8 @@ class WebTools:
             timeout=TIMEOUT_SECONDS, follow_redirects=False
         )
         self.resolver = resolver
+        # Each site's answer to "may the app read this?", read once per site.
+        self.robots: dict[str, Robots | str] = {}
 
     def close(self) -> None:
         self.http.close()
@@ -73,7 +99,7 @@ class WebTools:
         try:
             response = self.http.post(
                 TAVILY_URL,
-                headers={"Authorization": f"Bearer {self.search_key}"},
+                headers={**HEADERS, "Authorization": f"Bearer {self.search_key}"},
                 json={"query": query, "max_results": results},
             )
         except httpx2.HTTPError as error:
@@ -105,8 +131,10 @@ class WebTools:
         for _ in range(MAX_REDIRECTS + 1):
             if not self.is_public(address):
                 return OpenedPage(url, REFUSED)
+            if (stop := self.refusal(address)) is not None:
+                return OpenedPage(url, stop)
             try:
-                with self.http.stream("GET", address) as response:
+                with self.http.stream("GET", address, headers=HEADERS) as response:
                     # The host's name could point somewhere else by the time the app
                     # connects, so the address it really reached is checked too.
                     if not reached_public_address(response):
@@ -126,6 +154,43 @@ class WebTools:
             text = page_text(body) if "html" in kind else body
             return OpenedPage(url, code, text[:MAX_PAGE_CHARACTERS])
         return OpenedPage(url, FAILED)  # too many redirects
+
+    def refusal(self, url: str) -> str | None:
+        """Why the app may not read this page, by the site's robots.txt, or None if it may:
+        NOT_ALLOWED when the site says no, FAILED when the site didn't answer, REFUSED when
+        its robots.txt leads off the public web."""
+        parts = urlsplit(url)
+        site = f"{parts.scheme}://{parts.netloc}"
+        if site not in self.robots:
+            self.robots[site] = self.read_robots(site)
+        robots = self.robots[site]
+        if isinstance(robots, str):
+            return robots
+        return None if robots.allows(url) else NOT_ALLOWED
+
+    def read_robots(self, site: str) -> "Robots | str":
+        """The site's robots.txt, following up to five redirects that stay public (RFC
+        9309), or the code to give its pages when it can't be read."""
+        address = f"{site}/robots.txt"
+        for _ in range(MAX_REDIRECTS + 1):
+            if not self.is_public(address):
+                return REFUSED
+            try:
+                with self.http.stream("GET", address, headers=HEADERS) as response:
+                    if not reached_public_address(response):
+                        return REFUSED
+                    if response.is_redirect and "location" in response.headers:
+                        address = urljoin(address, response.headers["location"])
+                        continue
+                    if response.status_code >= 500:
+                        # RFC 9309: a server error means the app must stay out.
+                        return Robots.nothing_allowed()
+                    if response.status_code != 200:
+                        return Robots.everything_allowed()  # no robots.txt: no rules
+                    return Robots(read_capped(response, MAX_ROBOTS_BYTES))
+            except (httpx2.HTTPError, httpx2.InvalidURL):
+                return FAILED
+        return NOT_ALLOWED  # too many redirects
 
     def is_public(self, url: str) -> bool:
         """True for an http or https address whose host is on the public internet."""
@@ -173,17 +238,93 @@ def reached_public_address(response: httpx2.Response) -> bool:
     return not reached or is_public_address(str(reached[0]))
 
 
-def read_capped(response: httpx2.Response) -> str:
-    """The body as text, cut off at MAX_PAGE_BYTES so a huge download can't fill memory."""
+class Robots:
+    """A site's robots.txt, read the way RFC 9309 says: the groups for the app's name, or
+    else for every agent ("*"), are merged; of the rules that match a path the longest wins,
+    with Allow winning a tie; and "*" and "$" in a rule match any text and the end. Content
+    signals, where a site says what AI may do with its pages, are read the same way:
+    "ai-input=no" means its pages may not be given to an AI."""
+
+    def __init__(self, text: str) -> None:
+        rules: dict[str, list[tuple[bool, str]]] = {}
+        signals: dict[str, list[str]] = {}
+        agents: list[str] = []
+        in_group = False
+        for raw in text.splitlines():
+            line = raw.split("#", 1)[0].strip()
+            if ":" not in line:
+                continue
+            field, value = (part.strip() for part in line.split(":", 1))
+            field = field.lower()
+            if field == "user-agent":
+                if in_group:
+                    agents, in_group = [], False
+                agents.append(value.split("/", 1)[0].lower())
+            elif field in {"allow", "disallow", "content-signal"} and agents:
+                in_group = True
+                for agent in agents:
+                    if field == "content-signal":
+                        signals.setdefault(agent, []).append(value)
+                    elif value:  # an empty Disallow disallows nothing
+                        rules.setdefault(agent, []).append((field == "allow", value))
+        own = AGENT.lower()
+        self.rules = (
+            rules.get(own, rules.get("*", [])) if own in rules or "*" in rules else []
+        )
+        mine = signals.get(own, signals.get("*", []))
+        self.ai_input_refused = any(says_no_to_ai_input(value) for value in mine)
+
+    @classmethod
+    def everything_allowed(cls) -> "Robots":
+        return cls("")
+
+    @classmethod
+    def nothing_allowed(cls) -> "Robots":
+        return cls("User-agent: *\nDisallow: /")
+
+    def allows(self, url: str) -> bool:
+        if self.ai_input_refused:
+            return False
+        parts = urlsplit(url)
+        path = (parts.path or "/") + (f"?{parts.query}" if parts.query else "")
+        best: tuple[int, bool] | None = (
+            None  # the longest match so far, and Allow wins ties
+        )
+        for allow, pattern in self.rules:
+            if rule_matches(pattern, path):
+                match = (len(pattern), allow)
+                if best is None or match > best:
+                    best = match
+        return best is None or best[1]
+
+
+def rule_matches(pattern: str, path: str) -> bool:
+    """Whether a robots.txt path rule matches from the start of the path."""
+    anchored = pattern.endswith("$")
+    body = pattern[:-1] if anchored else pattern
+    regex = ".*".join(re.escape(piece) for piece in body.split("*"))
+    return re.match(regex + ("$" if anchored else ""), path) is not None
+
+
+def says_no_to_ai_input(value: str) -> bool:
+    for pair in value.split(","):
+        name, _, setting = pair.partition("=")
+        if name.strip().lower() == "ai-input" and setting.strip().lower() == "no":
+            return True
+    return False
+
+
+def read_capped(response: httpx2.Response, limit: int = MAX_PAGE_BYTES) -> str:
+    """The body as text, cut off at `limit` bytes so a huge download can't fill memory."""
     chunks: list[bytes] = []
     size = 0
     for chunk in response.iter_bytes():
         chunks.append(chunk)
         size += len(chunk)
-        if size >= MAX_PAGE_BYTES:
+        if size >= limit:
             break
     encoding = response.encoding or "utf-8"
-    return b"".join(chunks)[:MAX_PAGE_BYTES].decode(encoding, errors="replace")
+    return b"".join(chunks)[:limit].decode(encoding, errors="replace")
 
 
 SKIPPED_TAGS = {"script", "style", "noscript", "template", "svg", "head"}

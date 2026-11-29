@@ -7,8 +7,13 @@ source is correct, listing the gaps that would stop them.
 
 The app, not the AI, has the last word on "verified": it counts only if the page it relied on
 was opened in that call and loaded (ADR-0006). A link whose page doesn't exist is a problem.
+
+When the AI's reader is refused by a site, the app reads the track's pages itself, under its
+own name and following the site's robots.txt, and one short extra call judges what was left
+unverified from those pages (ADR-0008).
 """
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Literal
 
@@ -16,6 +21,7 @@ from pydantic import BaseModel, Field
 
 from learning_marathon.ai.channel import AiRequest, Channel, Tier
 from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
+from learning_marathon.ai.web_tools import OpenedPage
 from learning_marathon.core.guardrails import (
     ask_ai,
     fence,
@@ -35,6 +41,14 @@ from learning_marathon.storage.plans import SavedModule, SavedTrack
 
 MAX_SEARCHES_PER_TRACK = 2
 MAX_PAGES_PER_TRACK = 3
+# Pages the app reads itself in one check, and how much of each the extra call sees.
+MAX_REREAD_PAGES = 8
+REREAD_CHARACTERS = 8_000
+LOADED = "200"
+
+# The app's own page reader (`WebTools.open_page`), for pages the AI's reader was
+# refused.
+type PageReader = Callable[[str], OpenedPage]
 # A page that isn't there: the link itself is wrong, whatever the AI made of it.
 GONE_CODES = {"404", "410"}
 WORST: dict[Outcome, int] = {"verified": 0, "unverified": 1, "problem": 2}
@@ -104,6 +118,35 @@ class ModuleCheckReply(BaseModel):
     gaps: list[str] = Field(default_factory=list, max_length=8)
 
 
+class RejudgedFinding(BaseModel):
+    track: int = Field(ge=1)
+    about: Literal["knowledge", "link"]
+    url: str = ""
+    outcome: Outcome
+    note: str = Field(min_length=1)
+    evidence: str = ""
+
+
+class RejudgeReply(BaseModel):
+    findings: list[RejudgedFinding] = Field(max_length=60)
+
+
+REJUDGE_INSTRUCTIONS = """\
+You checked tracks of a learner's study plan, but some pages wouldn't open for you, so some
+findings stayed unverified. The app has now read those pages itself; each one's text is in a
+<page> block, starting with its address. Judge each finding in <findings> again, using only
+these pages and the learner's answers.
+
+Outcomes:
+- verified: a page given here shows it. Put that page's address in evidence.
+- unverified: these pages don't settle it.
+- problem: a page given here shows it is wrong, or the learner can't use the link.
+
+Give one entry per finding, with its track number, and for a link its address in url. In
+note, say in one plain sentence what you found, to the learner ("you").
+"""
+
+
 class OpenedPages:
     """The pages a call opened, from its progress events, with the code each gave."""
 
@@ -150,16 +193,28 @@ def ground(draft: FindingDraft, pages: OpenedPages) -> CheckFinding:
     return CheckFinding(draft.about, outcome, note, draft.url)
 
 
+def finding_key(about: str, url: str) -> tuple[str, str | None]:
+    return (about, normalize_link(url) if about == "link" else None)
+
+
 def track_check(
-    reply: TrackCheckReply, pages: OpenedPages, track: SavedTrack
+    reply: TrackCheckReply,
+    pages: OpenedPages,
+    track: SavedTrack,
+    again: "Again | None" = None,
 ) -> TrackCheck:
     """The track's findings as the app accepts them. Findings about links the track
     doesn't have are left out, and a link of the track with no finding counts as not
-    checked, so the badge can't read Verified while a link went unchecked."""
+    checked, so the badge can't read Verified while a link went unchecked.
+
+    With `again`, a finding left unverified that was judged again from pages the app read
+    itself is taken from that judgement instead, and it is grounded only against those
+    pages: the extra call can confirm only what it was shown."""
     links: dict[str, str] = {}
     for source in track.sources:
         if (key := normalize_link(source.url)) is not None:
             links[key] = source.url
+    judged = again.findings if again is not None else {}
     findings: list[CheckFinding] = []
     covered: set[str] = set()
     for draft in reply.findings:
@@ -169,9 +224,18 @@ def track_check(
                 continue
             covered.add(key)
             draft = draft.model_copy(update={"url": links[key]})
-        findings.append(ground(draft, pages))
+        finding = ground(draft, pages)
+        fresh = judged.get(finding_key(draft.about, draft.url))
+        if finding.outcome == "unverified" and fresh is not None and again is not None:
+            finding = ground(fresh.model_copy(update={"url": draft.url}), again.shown)
+        findings.append(finding)
     for key, url in links.items():
-        if key not in covered:
+        if key in covered:
+            continue
+        fresh = judged.get(("link", key))
+        if fresh is not None and again is not None:
+            findings.append(ground(fresh.model_copy(update={"url": url}), again.shown))
+        else:
             findings.append(
                 CheckFinding("link", "unverified", "This link wasn't checked.", url)
             )
@@ -256,10 +320,17 @@ def check_track(
     module: SavedModule,
     track: SavedTrack,
     on_progress: ProgressCallback = ignore_progress,
+    read_page: PageReader | None = None,
 ) -> TrackCheck:
     pages = OpenedPages(on_progress)
     reply = ask_ai(channel, track_request(basics, interview, module, track), pages)
-    return track_check(reply, pages, track)
+    entries: Entries = {1: (reply, track)}
+    again = (
+        reread(channel, basics, interview, entries, pages, read_page)
+        if read_page is not None
+        else {}
+    )
+    return track_check(reply, pages, track, again.get(1))
 
 
 def check_module(
@@ -268,17 +339,134 @@ def check_module(
     interview: SavedInterview,
     module: SavedModule,
     on_progress: ProgressCallback = ignore_progress,
+    read_page: PageReader | None = None,
 ) -> ModuleCheckResult:
     pages = OpenedPages(on_progress)
     reply = ask_ai(channel, module_request(basics, interview, module), pages)
     # A reply with fewer entries than tracks leaves the rest unchecked, not guessed.
-    tracks = {
-        n: track_check(entry, pages, track)
+    entries: Entries = {
+        n: (entry, track)
         for n, (entry, track) in enumerate(zip(reply.tracks, module.tracks), start=1)
+    }
+    again = (
+        reread(channel, basics, interview, entries, pages, read_page)
+        if read_page is not None
+        else {}
+    )
+    tracks = {
+        n: track_check(entry, pages, track, again.get(n))
+        for n, (entry, track) in entries.items()
     }
     gaps = [gap.strip() for gap in reply.gaps if gap.strip()]
     return ModuleCheckResult(
         tracks, ModuleCheck(reply.learnable, reply.learnable_note.strip(), gaps)
+    )
+
+
+# Each track's reply and the track itself, by track position from 1.
+type Entries = dict[int, tuple[TrackCheckReply, SavedTrack]]
+
+
+@dataclass(frozen=True)
+class Again:
+    """One track's findings judged again from pages the app read itself, and those pages:
+    the only ones these findings can be verified by."""
+
+    findings: dict[tuple[str, str | None], FindingDraft]
+    shown: OpenedPages
+
+
+def pending(
+    entry: TrackCheckReply, track: SavedTrack, pages: OpenedPages
+) -> list[FindingDraft]:
+    """The findings still unverified once grounded, plus a draft for each of the track's
+    links the AI gave no finding."""
+    drafts = [d for d in entry.findings if ground(d, pages).outcome == "unverified"]
+    covered = {normalize_link(d.url) for d in entry.findings if d.about == "link"}
+    for source in track.sources:
+        if normalize_link(source.url) not in covered:
+            drafts.append(
+                FindingDraft(
+                    about="link",
+                    url=source.url,
+                    outcome="unverified",
+                    note="This link wasn't checked.",
+                )
+            )
+    return drafts
+
+
+def reread(
+    channel: Channel,
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    entries: Entries,
+    pages: OpenedPages,
+    read_page: PageReader,
+) -> dict[int, Again]:
+    """Where a track's page didn't load for the AI's reader, the app reads it itself and
+    one more call judges the unverified findings from those pages. A page the site doesn't
+    let the app read stays unread, and its findings stay as they were."""
+    waiting = {n: pending(entry, track, pages) for n, (entry, track) in entries.items()}
+    to_read: list[str] = []
+    for n, (_, track) in entries.items():
+        if not waiting[n]:
+            continue
+        for source in track.sources:
+            code = pages.code_for(source.url)
+            if code != LOADED and code not in GONE_CODES and source.url not in to_read:
+                to_read.append(source.url)
+    texts: dict[str, str] = {}
+    for url in to_read[:MAX_REREAD_PAGES]:
+        page = read_page(url)
+        pages.forward(Progress("read", url, page.code))
+        if page.code == LOADED and page.text.strip():
+            texts[url] = page.text[:REREAD_CHARACTERS]
+    if not texts:
+        return {}
+    request = rejudge_request(basics, interview, entries, waiting, texts)
+    reply = ask_ai(channel, request, pages.forward)
+    # Only the pages this call was shown can verify what it says.
+    shown = OpenedPages()
+    for url in texts:
+        shown(Progress("opened", url, LOADED))
+    judged: dict[int, dict[tuple[str, str | None], FindingDraft]] = {}
+    for f in reply.findings:
+        judged.setdefault(f.track, {})[finding_key(f.about, f.url)] = FindingDraft(
+            about=f.about,
+            url=f.url,
+            outcome=f.outcome,
+            note=f.note,
+            evidence=f.evidence,
+        )
+    return {n: Again(findings, shown) for n, findings in judged.items() if n in entries}
+
+
+def rejudge_request(
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    entries: Entries,
+    waiting: dict[int, list[FindingDraft]],
+    texts: dict[str, str],
+) -> AiRequest[RejudgeReply]:
+    findings = "\n\n".join(
+        f"Track {n}\n{describe_track(entries[n][1])}\nFindings to judge again:\n"
+        + "\n".join(
+            f"- {d.about}{' ' + d.url if d.url else ''}: {d.note}" for d in drafts
+        )
+        for n, drafts in waiting.items()
+        if drafts
+    )
+    shown = "\n\n".join(
+        fence("page", f"Address: {url}\n\n{text}") for url, text in texts.items()
+    )
+    task = (
+        f"{describe_learner(basics, interview)}\n\n"
+        f"{fence('findings', findings)}\n\n{shown}\n\n"
+        "Judge these findings again from the pages given."
+    )
+    return AiRequest(
+        with_ground_rules(REJUDGE_INSTRUCTIONS), task, RejudgeReply, Tier.STRONG
     )
 
 

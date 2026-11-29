@@ -9,9 +9,12 @@ import pytest
 from learning_marathon.ai.channel import AiError, ChannelUnavailableError
 from learning_marathon.ai.web_tools import (
     FAILED,
+    NOT_ALLOWED,
     REFUSED,
     UNREADABLE,
+    USER_AGENT,
     OpenedPage,
+    Robots,
     SearchResult,
     WebTools,
     is_public_address,
@@ -196,3 +199,133 @@ def test_an_odd_tavily_answer_gives_no_results() -> None:
         tools(lambda _: httpx2.Response(200, json=["not", "a", "dict"])).search("x")
         == []
     )
+
+
+def site(robots: str | None, robots_code: int = 200) -> tuple[Handler, list[str]]:
+    """A site with this robots.txt (None: it has none) and one page, and who asked."""
+    asked: list[str] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        asked.append(f"{request.url.path} {request.headers['user-agent']}")
+        if request.url.path == "/robots.txt":
+            if robots is None:
+                return httpx2.Response(404)
+            return httpx2.Response(robots_code, text=robots)
+        return httpx2.Response(
+            200, headers={"content-type": "text/plain"}, content=b"Hi"
+        )
+
+    return handle, asked
+
+
+def test_the_app_asks_under_its_own_name_and_reads_robots_first() -> None:
+    handle, asked = site("User-agent: *\nAllow: /")
+    assert tools(handle).open_page("https://example.org/page").code == "200"
+    assert [line.split(" ")[0] for line in asked] == ["/robots.txt", "/page"]
+    assert all(line.split(" ", 1)[1] == USER_AGENT for line in asked)
+    assert USER_AGENT.startswith("LearningMarathon/")
+
+
+@pytest.mark.parametrize(
+    "robots",
+    [
+        "User-agent: LearningMarathon\nDisallow: /",
+        "User-agent: *\nDisallow: /page",
+        "User-agent: *\nContent-Signal: search=yes, ai-input=no\nAllow: /",
+        "User-agent: LearningMarathon\nContent-Signal: ai-input=no\n",
+    ],
+)
+def test_a_site_that_says_no_is_left_unread(robots: str) -> None:
+    handle, asked = site(robots)
+    assert tools(handle).open_page("https://example.org/page").code == NOT_ALLOWED
+    assert [line.split(" ")[0] for line in asked] == ["/robots.txt"]  # never the page
+
+
+@pytest.mark.parametrize(
+    "robots",
+    [
+        None,  # no robots.txt: no rules
+        "User-agent: *\nContent-Signal: search=yes,ai-train=no,use=reference\nAllow: /",
+        "User-agent: Amazonbot\nContent-Signal: ai-input=no\nDisallow: /",
+    ],
+)
+def test_a_site_that_doesnt_say_no_is_read(robots: str | None) -> None:
+    handle, _ = site(robots)
+    assert tools(handle).open_page("https://example.org/page").code == "200"
+
+
+def test_a_site_whose_robots_txt_fails_is_left_unread() -> None:
+    handle, _ = site("oops", robots_code=503)
+    assert tools(handle).open_page("https://example.org/page").code == NOT_ALLOWED
+
+
+def test_robots_is_read_once_per_site() -> None:
+    handle, asked = site("User-agent: *\nAllow: /")
+    reader = tools(handle)
+    reader.open_page("https://example.org/a")
+    reader.open_page("https://example.org/b")
+    assert [line.split(" ")[0] for line in asked] == ["/robots.txt", "/a", "/b"]
+
+
+CLOUDFLARE_LAYOUT = """\
+# BEGIN Cloudflare Managed content
+User-agent: *
+Content-Signal: search=yes,ai-train=no
+Allow: /
+# END Cloudflare Managed Content
+
+User-agent: *
+Disallow: /private/
+"""
+
+
+@pytest.mark.parametrize(
+    ("robots", "path", "allowed"),
+    [
+        (CLOUDFLARE_LAYOUT, "/private/x", False),  # the site's own group still counts
+        (CLOUDFLARE_LAYOUT, "/manual/x", True),
+        (
+            "User-agent: *\nAllow: /\nDisallow: /private/",
+            "/private/x",
+            False,
+        ),  # longest wins
+        ("User-agent: *\nDisallow: /\nAllow: /manual/", "/manual/x", True),
+        ("User-agent: *\nDisallow: /p\nAllow: /p", "/page", True),  # a tie: Allow wins
+        ("User-agent: *\nDisallow: /*.pdf$", "/files/a.pdf", False),
+        ("User-agent: *\nDisallow: /*.pdf$", "/files/a.pdf.html", True),
+        ("User-agent: LearningMarathon\n\nDisallow: /", "/x", False),  # a blank line
+        (
+            "User-agent: LearningMarathon/1.0\nDisallow: /",
+            "/x",
+            False,
+        ),  # with a version
+        ("User-agent: OtherBot\nDisallow: /\n\nUser-agent: *\nAllow: /", "/x", True),
+        ("User-agent: *\nDisallow:", "/x", True),  # an empty rule disallows nothing
+    ],
+)
+def test_robots_rules_are_read_as_rfc_9309_says(
+    robots: str, path: str, allowed: bool
+) -> None:
+    assert Robots(robots).allows(f"https://example.org{path}") is allowed
+
+
+def test_a_robots_txt_that_moves_is_followed() -> None:
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        if request.url.path == "/robots.txt" and request.url.host == "example.org":
+            return httpx2.Response(
+                301, headers={"location": "https://www.example.org/robots.txt"}
+            )
+        if request.url.path == "/robots.txt":
+            return httpx2.Response(200, text="User-agent: *\nDisallow: /")
+        return httpx2.Response(
+            200, headers={"content-type": "text/plain"}, content=b"Hi"
+        )
+
+    assert tools(handle).open_page("https://example.org/page").code == NOT_ALLOWED
+
+
+def test_a_site_that_doesnt_answer_for_robots_txt_fails_quietly() -> None:
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        raise httpx2.ConnectError("down", request=request)
+
+    assert tools(handle).open_page("https://example.org/page").code == FAILED

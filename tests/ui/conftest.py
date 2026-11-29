@@ -1,8 +1,13 @@
-from collections.abc import Iterator
+from collections.abc import Generator, Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QSettings
+
+from learning_marathon.ai.web_tools import NOT_ALLOWED, OpenedPage
+from learning_marathon.core.check import PageReader
+from learning_marathon.ui import plan_page
 
 
 @pytest.fixture(autouse=True)
@@ -14,3 +19,15 @@ def private_settings(tmp_path: Path) -> Iterator[None]:
         QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path)
     )
     yield
+
+
+@contextmanager
+def offline_reader() -> Generator[PageReader]:
+    yield lambda url: OpenedPage(url, NOT_ALLOWED)
+
+
+@pytest.fixture(autouse=True)
+def no_real_pages(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Checks on the plan page never read real web pages in tests: every page the app
+    would read itself comes back as not allowed, so checks behave as before."""
+    monkeypatch.setattr(plan_page, "app_reader", offline_reader)
