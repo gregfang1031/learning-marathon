@@ -8,7 +8,8 @@ is never shown again, only replaced or removed.
 from collections.abc import Callable
 from typing import Any, Literal
 
-from PySide6.QtCore import QSettings
+from PySide6.QtCore import QSettings, Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QButtonGroup,
     QFrame,
@@ -102,9 +103,16 @@ def form_column() -> tuple[QWidget, QVBoxLayout]:
 class KeyField(QWidget):
     """A key's field: paste a key and save it, or remove the saved one."""
 
-    def __init__(self, name: KeyName, label: str, hint: str = "") -> None:
+    def __init__(
+        self,
+        name: KeyName,
+        label: str,
+        hint: str = "",
+        on_changed: Callable[[], None] = lambda: None,
+    ) -> None:
         super().__init__()
         self.name: KeyName = name
+        self.on_changed = on_changed
         self.field = QLineEdit()
         self.field.setEchoMode(QLineEdit.EchoMode.Password)
         self.save_button = QPushButton("Save key")
@@ -149,6 +157,7 @@ class KeyField(QWidget):
         self.field.clear()
         self.tell("Saved in Windows Credential Manager.")
         self.show_saved()
+        self.on_changed()
 
     def remove(self) -> None:
         try:
@@ -158,6 +167,7 @@ class KeyField(QWidget):
             return
         self.tell("Removed.")
         self.show_saved()
+        self.on_changed()
 
     def tell(self, said: str) -> None:
         self.status.setText(said)
@@ -196,6 +206,10 @@ class SettingField(QWidget):
 class ChannelSection(QWidget):
     """Pick the AI channel, fill in what it needs, and test that it works."""
 
+    # The chosen channel passed its test; anything changed since means testing again.
+    works = Signal()
+    changed = Signal()
+
     def __init__(self, chosen: ChosenChannel, tasks: AiTasks) -> None:
         super().__init__()
         self.chosen = chosen
@@ -205,6 +219,9 @@ class ChannelSection(QWidget):
         # A setting changed while AI work ran; the channel is rebuilt once it's done.
         self.waiting_rebuild = False
         tasks.changed.connect(self.tasks_changed)
+        # Counts every change to the channel or its settings, so a test result from before
+        # a change is never taken as the result for what is there now.
+        self.version = 0
 
         self.buttons = QButtonGroup(self)
         self.buttons.setExclusive(True)
@@ -272,7 +289,10 @@ class ChannelSection(QWidget):
         column.addWidget(make_label("hint", PRIVACY["anthropic"]))
         column.addWidget(
             KeyField(
-                "anthropic", "API key", "From console.anthropic.com, under API Keys."
+                "anthropic",
+                "API key",
+                "From console.anthropic.com, under API Keys.",
+                self.mark_changed,
             )
         )
         advanced = QWidget()
@@ -317,7 +337,12 @@ class ChannelSection(QWidget):
             )
         )
         column.addWidget(
-            KeyField("openai_compatible", "API key", "Leave empty for a local server.")
+            KeyField(
+                "openai_compatible",
+                "API key",
+                "Leave empty for a local server.",
+                self.mark_changed,
+            )
         )
         column.addWidget(
             KeyField(
@@ -325,6 +350,7 @@ class ChannelSection(QWidget):
                 "Tavily key, for web search",
                 "Writing plans and running checks need web search. tavily.com gives "
                 "1,000 free searches a month.",
+                self.mark_changed,
             )
         )
         return form
@@ -352,19 +378,42 @@ class ChannelSection(QWidget):
         QSettings().setValue(CHANNEL_SETTING, choice)
         self.chosen.use(build_channel(choice))
         self.show_choice()
+        self.mark_changed()
 
     def rebuild(self) -> None:
         """A setting changed, so the channel in use is built again from it. While AI work
         runs it waits, so closing the app still stops the call on the channel it runs on."""
+        self.mark_changed()
         if self.tasks.busy:
             self.waiting_rebuild = True
             return
         self.waiting_rebuild = False
         self.chosen.use(build_channel(self.choice))
 
+    def mark_changed(self) -> None:
+        self.version += 1
+        self.changed.emit()
+
     def tasks_changed(self) -> None:
         if self.waiting_rebuild and not self.tasks.busy:
-            self.rebuild()
+            self.waiting_rebuild = False
+            self.chosen.use(build_channel(self.choice))
+
+    def showEvent(self, event: QShowEvent) -> None:
+        super().showEvent(event)
+        self.refresh()
+
+    def refresh(self) -> None:
+        """Show what is saved now: the other copy of this section (first-run setup, or
+        Global settings) may have changed it."""
+        saved = saved_choice()
+        for field in self.findChildren(SettingField):
+            field.field.setText(setting(field.name))
+        for key in self.findChildren(KeyField):
+            key.show_saved()
+        if saved != self.choice:
+            self.choice = saved
+            self.show_choice()
 
     def show_choice(self) -> None:
         self.choices[self.choice].setChecked(True)
@@ -376,24 +425,35 @@ class ChannelSection(QWidget):
         self.result.clear()
 
     def test(self) -> None:
-        choice = self.choice
+        # Until this test passes, the channel isn't known to work, even if it did before.
+        self.mark_changed()
+        choice, version = self.choice, self.version
         self.test_button.setEnabled(False)
         self.result_icon.hide()
         self.result.setText("Testing…")
         self.worker = run_in_background(
             lambda _: build_channel(choice).test(),
-            lambda said: self.tested(choice, str(said), worked=True),
-            lambda reason: self.tested(choice, reason, worked=False),
+            lambda said: self.tested(choice, version, str(said), worked=True),
+            lambda reason: self.tested(choice, version, reason, worked=False),
             owner=self,
         )
 
-    def tested(self, choice: ChannelChoice, said: str, *, worked: bool) -> None:
+    def tested(
+        self, choice: ChannelChoice, version: int, said: str, *, worked: bool
+    ) -> None:
         self.worker = None
         self.test_button.setEnabled(True)
         if choice != self.choice:
             return  # the learner has switched to another channel since
+        if version != self.version:
+            # A key or setting changed while it ran, so this result is for the old ones.
+            self.result_icon.hide()
+            self.result.setText("Something changed while testing. Test again.")
+            return
         self.result_icon.name = "circle-check" if worked else "circle-x"
         self.result_icon.tone = "accent" if worked else "error"
         self.result_icon.redraw()
         self.result_icon.show()
         self.result.setText(said)
+        if worked:
+            self.works.emit()

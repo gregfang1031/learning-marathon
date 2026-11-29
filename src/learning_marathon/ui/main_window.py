@@ -7,6 +7,7 @@ from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
 
 from learning_marathon.ai.channel import Channel
+from learning_marathon.ai.chosen import ChosenChannel
 from learning_marathon.core.home import marathon_card, marathon_cards
 from learning_marathon.core.interview import (
     Interview,
@@ -33,6 +34,7 @@ from learning_marathon.ui.settings import (
     MarathonSettingsPage,
     saved_question_limit,
 )
+from learning_marathon.ui.setup_page import SetupPage, setup_done
 from learning_marathon.ui.tab_bars import TopBar
 from learning_marathon.ui.tasks import AiTasks
 
@@ -115,7 +117,21 @@ class MainWindow(QMainWindow):
             page.tabs.plan_clicked.connect(self.back_to_plan)
             page.tabs.settings_clicked.connect(self.open_marathon_settings)
         self.pages.currentChanged.connect(self.page_changed)
-        self.go_home()  # the app opens on the home screen
+        # The very first time, the app asks for a working AI channel before anything else.
+        # (Tests give the window a scripted channel, which needs no setup.)
+        self.setup_page: SetupPage | None = None
+        if isinstance(channel, ChosenChannel) and not setup_done():
+            self.setup_page = SetupPage(channel, self.tasks)
+            self.setup_page.finished.connect(self.setup_finished)
+            self.pages.addWidget(self.setup_page)
+            self.top_bar.hide()  # nothing else opens until the channel works
+            self.pages.setCurrentWidget(self.setup_page)
+        else:
+            self.go_home()  # the app opens on the home screen
+
+    def setup_finished(self) -> None:
+        self.top_bar.show()
+        self.go_home()
 
     def closeEvent(self, event: QCloseEvent) -> None:
         # Stop any AI call still running, so nothing keeps working on the user's account.
