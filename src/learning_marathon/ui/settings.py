@@ -6,19 +6,27 @@ Settings never open a separate window: each is a tab in the one window.
 import sqlite3
 from collections.abc import Callable
 
+from PySide6.QtCore import QSettings, QSignalBlocker
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
     QFrame,
     QHBoxLayout,
+    QLabel,
     QPushButton,
     QScrollArea,
+    QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
 from learning_marathon.ai.channel import Channel
+from learning_marathon.core.interview import (
+    DEFAULT_QUESTION_LIMIT,
+    MAX_QUESTION_LIMIT,
+    MIN_QUESTION_LIMIT,
+)
 from learning_marathon.ui import theme
 from learning_marathon.ui.avoid_settings import (
     AppSites,
@@ -36,10 +44,26 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
     ("light", "Light", "sun"),
     ("dark", "Dark", "moon"),
 ]
+QUESTION_LIMIT_SETTING = "interview/question_limit"
+
+
+def saved_question_limit() -> int:
+    """The most questions a new interview may ask, as last set in Global settings."""
+    value = QSettings().value(QUESTION_LIMIT_SETTING, DEFAULT_QUESTION_LIMIT)
+    try:
+        limit = int(str(value))  # the INI file used in tests gives it back as text
+    except ValueError:
+        return DEFAULT_QUESTION_LIMIT  # a hand-edited or broken setting
+    return min(max(limit, MIN_QUESTION_LIMIT), MAX_QUESTION_LIMIT)
+
+
+def save_question_limit(limit: int) -> None:
+    QSettings().setValue(QUESTION_LIMIT_SETTING, limit)
 
 
 class SettingsPanel(QWidget):
-    """Global settings, in a card. The first is Appearance: System, Light or Dark."""
+    """Global settings, in a card: Appearance (System, Light or Dark), then the most
+    questions an interview may ask."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -76,6 +100,30 @@ class SettingsPanel(QWidget):
         row.addStretch()
         inside.addLayout(row)
 
+        self.question_limit = QSpinBox()
+        self.question_limit.setRange(MIN_QUESTION_LIMIT, MAX_QUESTION_LIMIT)
+        self.question_limit.lineEdit().setTextMargins(
+            theme.SPIN_BOX_TEXT_INDENT, 0, 0, 0
+        )
+        # Saved when typing is done or an arrow is clicked, not at every keystroke.
+        self.question_limit.setKeyboardTracking(False)
+        self.question_limit.valueChanged.connect(save_question_limit)
+        inside.addSpacing(theme.SPACE_S)
+        inside.addWidget(make_label("label", "INTERVIEW"))
+        inside.addWidget(
+            make_label(
+                "hint",
+                "The interview stops by this many questions, or sooner once it knows "
+                "enough. An interview already running keeps the limit it started with.",
+            )
+        )
+        limit_row = QHBoxLayout()
+        limit_row.addWidget(QLabel("At most"))
+        limit_row.addWidget(self.question_limit)
+        limit_row.addWidget(QLabel("questions"))
+        limit_row.addStretch()
+        inside.addLayout(limit_row)
+
         # Centered with stretches, as the other pages' cards are, so the card gets the room
         # its wrapped text needs.
         centered = QHBoxLayout()
@@ -94,6 +142,8 @@ class SettingsPanel(QWidget):
 
     def show_saved(self) -> None:
         self.choices[saved_theme()].setChecked(True)
+        with QSignalBlocker(self.question_limit):  # showing it isn't a change to save
+            self.question_limit.setValue(saved_question_limit())
 
     def picker(self, choice: ThemeChoice) -> Callable[[], None]:
         return lambda: self.pick_theme(choice)

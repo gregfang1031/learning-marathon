@@ -120,6 +120,20 @@ def test_window_has_app_title(qtbot: QtBot, connection: sqlite3.Connection) -> N
     assert window.pages.currentWidget() is window.home_page  # the app opens on Home
 
 
+def test_a_new_interview_keeps_the_limit_it_started_with(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    window = make_window(qtbot, connection, ScriptedChannel(CHESS_REPLIES))
+    limit = window.global_settings_page.panel.question_limit
+    limit.setValue(12)
+    fill_form(window)
+    window.basics_form.start_button.click()
+    assert window.interview is not None and window.interview.limit == 12
+
+    limit.setValue(30)  # changed while the interview runs
+    assert window.interview.limit == 12
+
+
 def test_the_whole_flow_from_form_to_a_built_plan(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
