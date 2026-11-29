@@ -87,6 +87,13 @@ class Call:
                 else f"didn't load ({progress.title})"
             )
             self.add(f"Opened {progress.text} · {how}")
+        elif progress.kind == "read":
+            how = (
+                "loaded"
+                if progress.title == "200"
+                else f"didn't load ({progress.title})"
+            )
+            self.add(f"Read by the app: {progress.text} · {how}")
         elif progress.kind == "note":
             note = " ".join(progress.text.split())
             if len(note) > NOTE_CHARS:

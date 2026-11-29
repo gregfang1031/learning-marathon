@@ -19,9 +19,11 @@ class Progress:
     so results don't always follow their own search.
     `note`: the AI wrote `text` to say what it is doing; its words, not a checked fact.
     `opened`: the AI opened the page at `text`; `title` is the result code, such as "200"
-    when it loaded or "403" when the site refused."""
+    when it loaded or "403" when the site refused.
+    `read`: the app itself read the page at `text`, after the AI's reader was refused;
+    `title` is the result code, or why the app didn't read it, such as "not allowed"."""
 
-    kind: Literal["ready", "search", "found", "note", "opened"]
+    kind: Literal["ready", "search", "found", "note", "opened", "read"]
     text: str
     title: str = ""
     query: str = ""

@@ -8,7 +8,8 @@ when the learner reaches them, so until then they show only their outline.
 
 import html
 import sqlite3
-from collections.abc import Callable
+from collections.abc import Callable, Generator
+from contextlib import contextmanager
 from datetime import date
 
 from PySide6.QtCore import QSize, Qt
@@ -32,8 +33,10 @@ from PySide6.QtWidgets import (
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.ai.progress import Progress, ProgressCallback
+from learning_marathon.ai.web_tools import WebTools
 from learning_marathon.core.check import (
     ModuleCheckResult,
+    PageReader,
     check_module,
     check_track,
     fixes_for,
@@ -454,7 +457,10 @@ class PlanPage(QWidget):
             )
 
             def job(progress: ProgressCallback) -> object:
-                return check_module(self.channel, basics, interview, module, progress)
+                with app_reader() as read_page:
+                    return check_module(
+                        self.channel, basics, interview, module, progress, read_page
+                    )
 
         else:
             track = module.tracks[track_index]
@@ -465,9 +471,16 @@ class PlanPage(QWidget):
             )
 
             def job(progress: ProgressCallback) -> object:
-                return check_track(
-                    self.channel, basics, interview, module, track, progress
-                )
+                with app_reader() as read_page:
+                    return check_track(
+                        self.channel,
+                        basics,
+                        interview,
+                        module,
+                        track,
+                        progress,
+                        read_page,
+                    )
 
         self.tasks.start(marathon_id, label)
         self.check_run = (marathon_id, index, track_index)
@@ -1309,3 +1322,13 @@ class RegenerateBox(QFrame):
         row.addWidget(self.cancel_button)
         row.addWidget(self.write_button)
         column.addLayout(row)
+
+
+@contextmanager
+def app_reader() -> Generator[PageReader]:
+    """The app's own page reader, for pages a check's AI reader was refused (ADR-0008)."""
+    web = WebTools("")  # pages only, no search
+    try:
+        yield web.open_page
+    finally:
+        web.close()

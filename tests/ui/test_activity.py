@@ -143,3 +143,17 @@ def test_a_module_write_says_what_it_is_based_on() -> None:
 
 def test_a_skipped_question_is_not_counted_as_an_answer() -> None:
     assert count_answers(["Never painted", None, "20 minutes"]) == 2
+
+
+def test_pages_opened_by_the_ai_and_read_by_the_app_are_told_apart() -> None:
+    log = ActivityLog()
+    call = log.start(Activity("Checking a track", "its links"))
+    page = "https://docs.example.org/manual"
+    log.record(call, Progress("opened", page, "403"))
+    log.record(call, Progress("read", page, "200"))
+    log.record(call, Progress("read", "https://other.example/x", "not allowed"))
+    assert [step.text for step in call.steps] == [
+        f"Opened {page} · didn't load (403)",
+        f"Read by the app: {page} · loaded",
+        "Read by the app: https://other.example/x · didn't load (not allowed)",
+    ]
