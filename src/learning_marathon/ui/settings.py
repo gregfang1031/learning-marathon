@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from learning_marathon.ai.channel import Channel
+from learning_marathon.ai.chosen import ChosenChannel
 from learning_marathon.core.interview import (
     DEFAULT_QUESTION_LIMIT,
     MAX_QUESTION_LIMIT,
@@ -34,6 +35,7 @@ from learning_marathon.ui.avoid_settings import (
     SiteList,
     sites_section,
 )
+from learning_marathon.ui.channel_settings import ChannelSection
 from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
 from learning_marathon.ui.tasks import AiTasks
 from learning_marathon.ui.theme import ThemeChoice, choose_theme, saved_theme
@@ -180,6 +182,13 @@ class GlobalSettingsPage(QWidget):
     def __init__(self, channel: Channel, tasks: AiTasks) -> None:
         super().__init__()
         self.panel = SettingsPanel()
+        # The channel can be switched only when the app runs on the one the learner chose
+        # (tests give the window a scripted channel instead).
+        self.channels: ChannelSection | None = None
+        if isinstance(channel, ChosenChannel):
+            self.channels = ChannelSection(channel, tasks)
+            self.panel.inside.addSpacing(theme.SPACE_M)
+            self.panel.inside.addWidget(self.channels)
         self.sites = SiteList(channel, tasks)
         self.panel.inside.addSpacing(theme.SPACE_M)
         self.panel.inside.addWidget(

@@ -4,8 +4,9 @@ from pathlib import Path
 from PySide6.QtCore import QCoreApplication, QStandardPaths
 from PySide6.QtWidgets import QApplication
 
-from learning_marathon.ai.claude_code import ClaudeCodeChannel
+from learning_marathon.ai.chosen import ChosenChannel
 from learning_marathon.storage.database import open_database
+from learning_marathon.ui.channel_settings import saved_channel
 from learning_marathon.ui.main_window import APP_NAME, MainWindow
 from learning_marathon.ui.theme import apply_theme, choose_theme, saved_theme
 
@@ -32,7 +33,8 @@ def main() -> None:
     choose_theme(app, saved_theme())  # System, Light or Dark, as last chosen
     apply_theme(app)
     connection = open_database(database_path())
-    window = MainWindow(connection, ClaudeCodeChannel())
+    # The channel picked in Global settings; Claude Code until another is picked.
+    window = MainWindow(connection, ChosenChannel(saved_channel()))
     window.show()
     exit_code = app.exec()
     connection.close()

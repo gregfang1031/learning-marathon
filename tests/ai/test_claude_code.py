@@ -494,3 +494,30 @@ def test_an_error_while_reading_stops_the_process_and_is_raised(
 
     assert time.monotonic() - started < 10  # the process was stopped, not waited for
     assert channel.process is None
+
+
+@pytest.mark.parametrize(
+    ("said", "signed_in"),
+    [
+        ('{"loggedIn": true, "email": "x"}', True),
+        ('{"loggedIn": false}', False),
+        ("", False),
+    ],
+)
+def test_the_sign_in_check_reads_only_logged_in(
+    monkeypatch: pytest.MonkeyPatch, said: str, signed_in: bool
+) -> None:
+    ran: list[list[str]] = []
+
+    def fake_run(command: list[str], **_: Any) -> Any:
+        ran.append(command)
+        return claude_code.subprocess.CompletedProcess(command, 0, said, "")
+
+    monkeypatch.setattr(claude_code.shutil, "which", lambda name: FAKE_CLAUDE)
+    monkeypatch.setattr(claude_code.subprocess, "run", fake_run)
+    if signed_in:
+        assert "signed in" in ClaudeCodeChannel().test()
+    else:
+        with pytest.raises(ChannelUnavailableError, match="claude auth login"):
+            ClaudeCodeChannel().test()
+    assert ran == [[FAKE_CLAUDE, "auth", "status"]]
