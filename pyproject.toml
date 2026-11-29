@@ -30,8 +30,9 @@ dev = [
 ]
 
 [tool.pytest.ini_options]
-# Lets tests import shared helpers such as `fakes` from the tests folder.
-pythonpath = ["tests"]
+# Lets tests import shared helpers such as `fakes` from the tests folder, and the
+# evaluation's scoring code from `evals`.
+pythonpath = ["tests", "evals"]
 
 [tool.pyright]
-extraPaths = ["tests"]
+extraPaths = ["tests", "evals"]
