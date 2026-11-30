@@ -7,12 +7,15 @@ view shows exactly what the next message will be sent with.
 """
 
 import sqlite3
+from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import (
     QFont,
     QKeyEvent,
+    QPixmap,
     QStandardItem,
     QStandardItemModel,
     QTextCharFormat,
@@ -21,6 +24,7 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -34,29 +38,42 @@ from PySide6.QtWidgets import (
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.core.chat import (
+    KIND_WORDS,
     LINK,
+    PHOTO_TYPES,
+    TEXT_SUFFIXES,
     ChatAnswer,
+    FileRefused,
+    LoadedFile,
     Memory,
     about_words,
     answer,
     describe_memory,
     exchanges_to_fold,
+    feedback_module,
+    feedback_note,
+    files_fit,
     fold_summary,
+    load_file,
 )
 from learning_marathon.core.guardrails import normalize_link
 from learning_marathon.storage.chats import (
     About,
+    ChatFile,
     ChatMessage,
     add_exchange,
     delete_session,
     get_messages,
     get_session,
     list_sessions,
+    remove_stored,
     rename_session,
+    save_chat_feedback,
     save_summary,
     start_session,
+    store_file,
 )
-from learning_marathon.storage.feedback import get_feedback
+from learning_marathon.storage.feedback import SavedFeedback, get_feedback
 from learning_marathon.storage.interviews import get_interview
 from learning_marathon.storage.marathons import get_marathon
 from learning_marathon.storage.plans import SavedPlan, get_plan
@@ -64,7 +81,7 @@ from learning_marathon.ui import theme
 from learning_marathon.ui.activity import Activity
 from learning_marathon.ui.settings import saved_chat_memory
 from learning_marathon.ui.tasks import AiTasks
-from learning_marathon.ui.widgets import IconButton, clear_layout, make_label
+from learning_marathon.ui.widgets import IconButton, clear_layout, make_chip, make_label
 from learning_marathon.ui.worker import AiWorker, run_in_background
 
 NEW_CHAT = "New chat"
@@ -78,6 +95,7 @@ class Pending:
     marathon_id: int
     session_id: int | None  # None: a new chat, saved together with this reply
     message: ChatMessage
+    files: tuple[LoadedFile, ...] = ()
 
 
 def about_choices(plan: SavedPlan | None) -> list[About]:
@@ -162,8 +180,133 @@ def render_markdown(text: str) -> str:
     return document.toHtml()
 
 
-def bubble(message: ChatMessage) -> QFrame:
-    """One message: the learner's as typed, the AI's as Markdown (bold, lists, links)."""
+THUMBNAIL_WIDTH = 160
+SaveFeedback = Callable[
+    [ChatMessage, str], str | None
+]  # returns why it failed, if it did
+
+
+def file_pieces(files: tuple[ChatFile, ...], folder: Path | None) -> list[QWidget]:
+    """A small picture of each saved photo, and a chip naming every other file (or a
+    photo not saved yet, still waiting for its reply)."""
+    pieces: list[QWidget] = []
+    for file in files:
+        saved = folder is not None and bool(file.stored)
+        picture = (
+            QPixmap(str(folder / file.stored))
+            if saved and folder is not None and file.kind == "photo"
+            else None
+        )
+        if picture is not None and not picture.isNull():
+            label = QLabel()
+            label.setPixmap(
+                picture.scaledToWidth(
+                    min(THUMBNAIL_WIDTH, picture.width()),
+                    Qt.TransformationMode.SmoothTransformation,
+                )
+            )
+            label.setToolTip(file.name)
+            pieces.append(label)
+        else:
+            missing = (
+                saved and folder is not None and not (folder / file.stored).exists()
+            )
+            words = f"{KIND_WORDS[file.kind]}: {file.name}"
+            chip = make_chip(
+                "paperclip", f"{words} (copy missing)" if missing else words
+            )
+            if missing and folder is not None:
+                chip.setToolTip(f"The app's copy should be at {folder / file.stored}")
+            pieces.append(chip)
+    return pieces
+
+
+class FeedbackEditor(QWidget):
+    """Under a reply: Save as feedback opens a box filled with the reply, for the learner
+    to cut down to what later modules should know, then save."""
+
+    def __init__(
+        self, message: ChatMessage, on_save: SaveFeedback, drafts: dict[int, str]
+    ) -> None:
+        super().__init__()
+        self.message = message
+        self.on_save = on_save
+        # Notes being edited, by reply, kept by the panel, so a redraw (a reply landing,
+        # say) never throws away what the learner has typed.
+        self.drafts = drafts
+        column = QVBoxLayout(self)
+        column.setContentsMargins(0, theme.SPACE_S, 0, 0)
+        if message.saved_as_feedback:
+            column.addWidget(make_label("meta", "Saved as feedback"))
+            return
+        self.open_button = IconButton("check", "Save as feedback")
+        self.open_button.clicked.connect(self.open)
+        self.hint = make_label(
+            "hint",
+            "Keep only what later modules should know. They are written from your words.",
+        )
+        self.box = QPlainTextEdit(drafts.get(message.id or 0, message.text))
+        self.box.setFixedHeight(theme.ANSWER_HEIGHT)
+        self.box.textChanged.connect(self.keep_draft)
+        self.save_button = QPushButton("Save")
+        self.save_button.setProperty("role", "secondary")
+        self.save_button.clicked.connect(self.save)
+        cancel = QPushButton("Cancel")
+        cancel.setProperty("role", "secondary")
+        cancel.clicked.connect(self.cancel)
+        self.buttons = QWidget()
+        row = QHBoxLayout(self.buttons)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addStretch()
+        row.addWidget(cancel)
+        row.addWidget(self.save_button)
+        self.error = make_label("error")
+        start = QHBoxLayout()
+        start.addWidget(self.open_button)
+        start.addStretch()
+        column.addLayout(start)
+        for widget in (self.hint, self.box, self.buttons, self.error):
+            column.addWidget(widget)
+        self.close_editor()
+        if message.id in drafts:
+            self.open()
+
+    def open(self) -> None:
+        self.open_button.hide()
+        for widget in (self.hint, self.box, self.buttons):
+            widget.show()
+        self.box.setFocus()
+
+    def keep_draft(self) -> None:
+        if self.message.id is not None:
+            self.drafts[self.message.id] = self.box.toPlainText()
+
+    def cancel(self) -> None:
+        self.drafts.pop(self.message.id or 0, None)
+        self.box.setPlainText(self.message.text)
+        self.drafts.pop(self.message.id or 0, None)  # setting the text kept it again
+        self.close_editor()
+
+    def close_editor(self) -> None:
+        self.open_button.show()
+        for widget in (self.hint, self.box, self.buttons, self.error):
+            widget.hide()
+
+    def save(self) -> None:
+        problem = self.on_save(self.message, self.box.toPlainText())
+        if problem:
+            self.error.setText(problem)
+            self.error.show()
+
+
+def bubble(
+    message: ChatMessage,
+    folder: Path | None = None,
+    on_save: SaveFeedback | None = None,
+    drafts: dict[int, str] | None = None,
+) -> QFrame:
+    """One message: the learner's as typed, with its files; the AI's as Markdown (bold,
+    lists, links), with Save as feedback under it once it is saved."""
     frame = QFrame()
     frame.setProperty(
         "role", "chat_learner" if message.role == "learner" else "chat_ai"
@@ -190,17 +333,49 @@ def bubble(message: ChatMessage) -> QFrame:
         | Qt.TextInteractionFlag.TextSelectableByKeyboard
     )
     inside.addWidget(text)
+    pieces = file_pieces(message.files, folder)
+    if pieces:
+        row = QHBoxLayout()
+        for piece in pieces:
+            row.addWidget(piece)
+        row.addStretch()
+        inside.addLayout(row)
+    if message.role == "ai" and message.id is not None and on_save is not None:
+        inside.addWidget(
+            FeedbackEditor(message, on_save, {} if drafts is None else drafts)
+        )
     return frame
+
+
+def file_filter(reads: frozenset[str]) -> str:
+    """The kinds the file picker offers: text always, photos and PDFs if the channel can
+    send them."""
+    kinds = []
+    if "photo" in reads:
+        kinds.append("Photos (" + " ".join(f"*{s}" for s in PHOTO_TYPES) + ")")
+    if "pdf" in reads:
+        kinds.append("PDFs (*.pdf)")
+    kinds.append(
+        "Text and code (" + " ".join(f"*{s}" for s in sorted(TEXT_SUFFIXES)) + ")"
+    )
+    every = " ".join(part[part.index("(") + 1 : -1] for part in kinds)
+    return ";;".join([f"Everything it can read ({every})", *kinds])
 
 
 class ChatPanel(QFrame):
     closed = Signal()
 
     def __init__(
-        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
+        self,
+        connection: sqlite3.Connection,
+        channel: Channel,
+        tasks: AiTasks,
+        attachments: Path,
     ) -> None:
+        """`attachments` is the folder where copies of attached files are kept."""
         super().__init__()
         self.setProperty("role", "chat_panel")
+        self.folder = attachments
         self.setFixedWidth(theme.CHAT_PANEL_WIDTH)
         self.connection = connection
         self.channel = channel
@@ -213,7 +388,11 @@ class ChatPanel(QFrame):
         self.waiting: Pending | None = None
         # Replies that failed, by marathon and chat: the learner's message and why, shown
         # when that chat is open.
-        self.failed: dict[tuple[int, int | None], tuple[str, str]] = {}
+        self.failed: dict[
+            tuple[int, int | None], tuple[str, str, tuple[LoadedFile, ...]]
+        ] = {}
+        self.attached: list[LoadedFile] = []  # picked for the next message
+        self.drafts: dict[int, str] = {}  # feedback notes being edited, by reply
         self.reply_worker: AiWorker | None = None
         self.folding: dict[int, AiWorker] = {}  # summaries being rewritten, by session
 
@@ -301,9 +480,18 @@ class ChatPanel(QFrame):
         self.send_button = IconButton("send", "Send", role="primary")
         self.send_button.clicked.connect(self.send)
         SendOnEnter(self.input, self.send_button)
+        attach = IconButton("paperclip", "Attach")
+        attach.setToolTip("Attach photos, PDFs or text and code files")
+        attach.clicked.connect(self.pick_files)
         send_row = QHBoxLayout()
+        send_row.addWidget(attach)
         send_row.addStretch()
         send_row.addWidget(self.send_button)
+        # The files picked for the next message, each a button that takes it off again.
+        self.file_row = QHBoxLayout()
+        self.file_note = make_label("hint")
+        self.saved_note = make_label("hint")
+        self.saved_note.hide()
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*[theme.SPACE_M] * 4)
@@ -316,10 +504,14 @@ class ChatPanel(QFrame):
         layout.addWidget(self.memory_heading)
         layout.addWidget(self.memory_view, stretch=1)
         layout.addWidget(self.note)
+        layout.addWidget(self.saved_note)
         layout.addWidget(self.error)
         layout.addLayout(about_row)
         layout.addWidget(self.input)
+        layout.addLayout(self.file_row)
+        layout.addWidget(self.file_note)
         layout.addLayout(send_row)
+        self.show_files()
 
     # Which marathon and session are shown.
 
@@ -331,6 +523,7 @@ class ChatPanel(QFrame):
             sessions = list_sessions(self.connection, marathon_id)
             self.session_id = sessions[0].id if sessions else None
             self.error.hide()
+            self.saved_note.hide()
             self.confirm.hide()
             self.finish_rename(save=False)
         self.fill_about()
@@ -398,17 +591,29 @@ class ChatPanel(QFrame):
                 )
             )
         for message in shown:
-            self.messages.addWidget(bubble(message))
+            self.messages.addWidget(
+                bubble(message, self.folder, self.save_feedback, self.drafts)
+            )
         if self.waiting is not None and self.pending_here():
-            self.messages.addWidget(bubble(self.waiting.message))
+            self.messages.addWidget(bubble(self.waiting.message))  # files not saved yet
             self.messages.addWidget(
                 make_label("hint", "Writing a reply… its searches show in AI activity.")
             )
-        if failed := self.failed.pop((self.marathon_id, self.session_id), None):
-            text, why = failed
-            if not self.input.toPlainText().strip():
-                self.input.setPlainText(text)  # nothing typed is lost
-            self.say(why)
+        key = (self.marathon_id, self.session_id)
+        if failed := self.failed.get(key):
+            text, why, files = failed
+            if not self.input.toPlainText().strip() and not self.attached:
+                # Given back only into an empty box, so it never mixes with new work.
+                del self.failed[key]
+                self.input.setPlainText(text)
+                self.attached = list(files)
+                self.say(why)
+            else:
+                self.say(
+                    f"{why} Your message from then is kept: empty the box and take off "
+                    "its files, then open this chat again to get it back."
+                )
+        self.show_files()  # the channel may have changed, and what it can read with it
         # A chat whose reply is being written can't be deleted until the reply lands.
         self.delete_button.setEnabled(
             self.session_id is not None and not self.pending_here()
@@ -446,6 +651,7 @@ class ChatPanel(QFrame):
         session = self.sessions.itemData(row)
         self.session_id = session if isinstance(session, int) else None
         self.error.hide()
+        self.saved_note.hide()
         self.confirm.hide()
         self.finish_rename(save=False)
         self.redraw()
@@ -453,6 +659,7 @@ class ChatPanel(QFrame):
     def new_chat(self) -> None:
         self.session_id = None
         self.error.hide()
+        self.saved_note.hide()
         self.confirm.hide()
         self.finish_rename(save=False)
         self.redraw()
@@ -496,13 +703,18 @@ class ChatPanel(QFrame):
         if self.session_id is None or self.pending_here():
             return
         try:
-            delete_session(self.connection, self.session_id)
+            left = delete_session(self.connection, self.session_id, self.folder)
         except sqlite3.Error as error:
             self.say(f"Couldn't delete the chat: {error}")
             return
         sessions = list_sessions(self.connection, self.marathon_id)
         self.session_id = sessions[0].id if sessions else None
         self.redraw()
+        if left:
+            self.say(
+                f"Chat deleted, but {len(left)} attached file copies couldn't be removed "
+                f"(open in another program?). They are in {self.folder}."
+            )
 
     # The Memory view.
 
@@ -558,23 +770,51 @@ class ChatPanel(QFrame):
         if not text or self.waiting is not None:
             return
         self.error.hide()
+        self.saved_note.hide()
+        # Checked again now: the channel may have changed since the files were picked.
+        unreadable = [
+            file.name
+            for file in self.attached
+            if file.kind != "text" and file.kind not in self.channel.reads
+        ]
+        if unreadable:
+            self.say(
+                f"This AI channel can't read {', '.join(unreadable)}. Take "
+                f"{'it' if len(unreadable) == 1 else 'them'} off to send."
+            )
+            self.show_files()
+            return
+        if problem := files_fit(self.attached):
+            self.say(problem)
+            return
         about = self.current_about()
         try:
             memory_text, history = self.memory_for(self.session_id, about)
         except sqlite3.Error as error:
             self.say(f"Couldn't read what the reply needs: {error}")
             return
+        files = tuple(self.attached)
         pending = Pending(
-            self.marathon_id, self.session_id, ChatMessage("learner", text, about)
+            self.marathon_id,
+            self.session_id,
+            ChatMessage(
+                "learner",
+                text,
+                about,
+                tuple(ChatFile(file.kind, file.name, "") for file in files),
+            ),
+            files,
         )
         self.waiting = pending
         self.input.clear()
+        self.attached = []
+        self.show_files()
         self.redraw()
         recent = exchanges_of(history)
         self.tasks.chat_started()
         self.reply_worker = run_in_background(
             lambda on_progress: answer(
-                self.channel, memory_text, history, text, on_progress
+                self.channel, memory_text, history, text, on_progress, files
             ),
             lambda reply: self.replied(pending, reply),
             lambda reason: self.reply_failed(pending, reason),
@@ -592,10 +832,22 @@ class ChatPanel(QFrame):
         self.waiting = None
         self.reply_worker = None
         assert isinstance(reply, ChatAnswer)
-        message = pending.message
-        answer_message = ChatMessage("ai", reply.text, message.about)
+        answer_message = ChatMessage("ai", reply.text, pending.message.about)
         saved: int | None = None
+        stored: list[str] = []
         try:
+            # The files' copies are kept only now, with the message they belong to.
+            for file in pending.files:
+                stored.append(store_file(self.folder, file.name, file.data))
+            message = ChatMessage(
+                "learner",
+                pending.message.text,
+                pending.message.about,
+                tuple(
+                    ChatFile(file.kind, file.name, name)
+                    for file, name in zip(pending.files, stored, strict=True)
+                ),
+            )
             if pending.session_id is None:
                 # A new chat is saved only now, with its first message and reply.
                 saved = start_session(
@@ -616,11 +868,94 @@ class ChatPanel(QFrame):
             ):
                 saved = pending.session_id
             # Otherwise the chat was deleted while the reply was written.
-        except sqlite3.Error as error:
+        except (sqlite3.Error, OSError) as error:
             self.keep_failed(pending, f"The reply couldn't be saved: {error}")
+        if saved is None:
+            remove_stored(self.folder, stored)  # nothing points to these copies
         if saved is not None:
             self.fold_if_due(saved)
         self.redraw()
+
+    def pick_files(self) -> None:
+        names, _ = QFileDialog.getOpenFileNames(
+            self, "Attach files", "", file_filter(self.channel.reads)
+        )
+        self.attach([Path(name) for name in names])
+
+    def attach(self, paths: list[Path]) -> None:
+        """Check and add files for the next message; any that can't go are said why."""
+        problems = []
+        for path in paths:
+            try:
+                file = load_file(path, self.channel.reads)
+            except FileRefused as refused:
+                problems.append(str(refused))
+                continue
+            if problem := files_fit([*self.attached, file]):
+                problems.append(f"{file.name} wasn't added: {problem}")
+                continue
+            self.attached.append(file)
+        if problems:
+            self.say(" ".join(problems))
+        self.show_files()
+
+    def show_files(self) -> None:
+        clear_layout(self.file_row)
+        for place, file in enumerate(self.attached):
+            chip = IconButton("x", f"{KIND_WORDS[file.kind]}: {file.name}")
+            chip.setToolTip("Take this file off the message")
+            chip.clicked.connect(lambda _=False, place=place: self.unattach(place))
+            self.file_row.addWidget(chip)
+        self.file_row.addStretch()
+        reads = self.channel.reads
+        limits = (
+            ""
+            if "pdf" in reads
+            else " This channel can't read PDFs, and photos need a model that can see images."
+        )
+        self.file_note.setText(
+            "Files are sent to your AI channel once, with this message, and a copy is "
+            f"kept in the app's data folder.{limits}"
+        )
+        self.file_note.setVisible(bool(self.attached))
+
+    def unattach(self, place: int) -> None:
+        del self.attached[place]
+        self.show_files()
+
+    def save_feedback(self, message: ChatMessage, text: str) -> str | None:
+        """Save the learner's edited note as feedback on the module the message was about.
+        Returns why it couldn't be saved, or None."""
+        if not text.strip():
+            return "Write what later modules should know first."
+        if message.id is None:
+            return "This reply isn't saved yet."
+        try:
+            plan = get_plan(self.connection, self.marathon_id)
+            module = feedback_module(plan, message.about)
+            if module is None:
+                return (
+                    "There's no plan to save it to yet."
+                    if plan is None or not plan.modules
+                    else f"{message.about.title} isn't in your plan as it was any more, "
+                    "so this note has no module to go to."
+                )
+            note = SavedFeedback(
+                module, "chat", note=feedback_note(message.about, text)
+            )
+            if not save_chat_feedback(
+                self.connection, self.marathon_id, message.id, note
+            ):
+                return "This reply was saved as feedback already, or is gone."
+        except sqlite3.Error as error:
+            return f"Couldn't save it: {error}"
+        self.drafts.pop(message.id, None)
+        self.saved_note.setText(
+            f"Saved as feedback on module {module}. Modules written from now on read it."
+        )
+        self.saved_note.show()
+        self.redraw()
+        return None
 
     def reply_failed(self, pending: Pending, reason: str) -> None:
         self.tasks.chat_finished()
@@ -633,7 +968,7 @@ class ChatPanel(QFrame):
         """Keep why a reply failed, with the learner's message, for when its chat is shown
         (now, or when they open it again), so nothing they typed is lost."""
         key = (pending.marathon_id, pending.session_id)
-        self.failed[key] = (pending.message.text, why)
+        self.failed[key] = (pending.message.text, why, pending.files)
         if key != (self.marathon_id, self.session_id):
             self.say(
                 f"A reply in \u201c{self.chat_name(pending.session_id)}\u201d couldn't "

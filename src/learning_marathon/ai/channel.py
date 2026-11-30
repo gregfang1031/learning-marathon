@@ -1,8 +1,9 @@
 """The one interface every AI channel follows."""
 
+import base64
 from dataclasses import dataclass
 from enum import Enum
-from typing import Protocol
+from typing import Any, Literal, Protocol
 
 from pydantic import BaseModel
 
@@ -14,6 +15,31 @@ class Tier(Enum):
 
     STANDARD = "standard"
     STRONG = "strong"
+
+
+# A file the model looks at itself, sent inside the message: a photo or a PDF. Text files
+# are pasted into the task as text instead, so every channel can read them.
+FileKind = Literal["photo", "pdf"]
+
+
+@dataclass(frozen=True)
+class Attachment:
+    kind: FileKind
+    media_type: str  # such as "image/png" or "application/pdf"
+    data: bytes
+    name: str  # the file's own name, for the learner's eyes only
+
+
+def file_block(file: Attachment) -> dict[str, Any]:
+    """A file as an Anthropic content block, which Claude Code and the API both take."""
+    return {
+        "type": "image" if file.kind == "photo" else "document",
+        "source": {
+            "type": "base64",
+            "media_type": file.media_type,
+            "data": base64.b64encode(file.data).decode("ascii"),
+        },
+    }
 
 
 @dataclass(frozen=True)
@@ -30,9 +56,15 @@ class AiRequest[ReplyT: BaseModel]:
     web_search: bool = False  # allow web search, and nothing else
     # Also let the AI open pages it names; only checks do (ADR-0006).
     open_pages: bool = False
+    # Photos and PDFs sent with the task; only chat messages carry them.
+    attachments: tuple[Attachment, ...] = ()
 
 
 class Channel(Protocol):
+    # The kinds of file this channel can send its model.
+    @property
+    def reads(self) -> frozenset[FileKind]: ...
+
     def run[ReplyT: BaseModel](
         self,
         request: AiRequest[ReplyT],

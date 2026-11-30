@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 from fakes import HeldChannel, ScriptedChannel
+from folders import attachments
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
@@ -100,7 +101,7 @@ def connection() -> Iterator[sqlite3.Connection]:
 def make_window(
     qtbot: QtBot, connection: sqlite3.Connection, channel: ScriptedChannel
 ) -> MainWindow:
-    window = MainWindow(connection, channel)
+    window = MainWindow(connection, channel, attachments())
     qtbot.addWidget(window)
     return window
 

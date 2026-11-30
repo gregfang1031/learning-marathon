@@ -20,7 +20,9 @@ from learning_marathon.ai.channel import (
     AiRequest,
     BadReplyError,
     ChannelUnavailableError,
+    FileKind,
     Tier,
+    file_block,
 )
 from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
 
@@ -44,6 +46,8 @@ def make_client(key: str) -> anthropic.Anthropic:
 
 
 class AnthropicChannel:
+    reads: frozenset[FileKind] = frozenset({"photo", "pdf"})
+
     def __init__(
         self,
         key_source: Callable[[], str | None],
@@ -86,7 +90,11 @@ class AnthropicChannel:
             tools.append(WEB_SEARCH_TOOL)
             if request.open_pages:
                 tools.append(WEB_FETCH_TOOL)
-        messages: list[dict[str, Any]] = [{"role": "user", "content": request.task}]
+        content: str | list[dict[str, Any]] = request.task
+        if request.attachments:
+            content = [{"type": "text", "text": request.task}]
+            content.extend(file_block(file) for file in request.attachments)
+        messages: list[dict[str, Any]] = [{"role": "user", "content": content}]
         tool_calls: dict[str, tuple[str, dict[str, object]]] = {}
         with described_errors(model):
             for _ in range(MAX_PAUSES + 1):

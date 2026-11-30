@@ -4,6 +4,7 @@ channel, then the app closed and opened again on the same database file."""
 from pathlib import Path
 
 from fakes import ScriptedChannel, WithProgress
+from folders import attachments
 from PySide6.QtCore import QDate
 from PySide6.QtWidgets import QPushButton, QWidget
 from pytestqt.qtbot import QtBot
@@ -151,7 +152,7 @@ def test_a_learner_goes_from_nothing_to_a_checked_plan_that_is_still_there_later
     channel = ScriptedChannel(
         [*INTERVIEW, OUTLINE, MODULE_1, MODULE_2, CHECK]  # type: ignore[list-item]
     )
-    window = MainWindow(connection, channel)
+    window = MainWindow(connection, channel, attachments())
     qtbot.addWidget(window)
 
     # Basics, interview, review card, then the plan is built.
@@ -180,7 +181,7 @@ def test_a_learner_goes_from_nothing_to_a_checked_plan_that_is_still_there_later
 
     # The app opens again on the same file, and everything is where it was.
     reopened = open_database(database)
-    again = MainWindow(reopened, ScriptedChannel([]))
+    again = MainWindow(reopened, ScriptedChannel([]), attachments())
     qtbot.addWidget(again)
     (card,) = again.home_page.cards
     assert card.card.title == "Blender from zero"

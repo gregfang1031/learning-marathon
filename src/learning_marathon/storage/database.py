@@ -195,6 +195,37 @@ MIGRATIONS: list[str] = [
         CHECK (about_track IS NULL OR about_module IS NOT NULL)
     ) STRICT;
     """,
+    # 11: files attached to chat messages, kept as copies in the attachments folder beside
+    # the database (`stored` is the copy's file name there); whether a reply was saved as
+    # feedback; and feedback saved from the chat, a third kind. SQLite can't change a
+    # CHECK, so module_feedback is copied into a new table with the wider one.
+    """
+    CREATE TABLE chat_files (
+        id INTEGER PRIMARY KEY,
+        message_id INTEGER NOT NULL REFERENCES chat_messages (id) ON DELETE CASCADE,
+        position INTEGER NOT NULL CHECK (position > 0),
+        kind TEXT NOT NULL CHECK (kind IN ('photo', 'pdf', 'text')),
+        name TEXT NOT NULL CHECK (name <> ''),
+        stored TEXT NOT NULL CHECK (stored <> ''),
+        UNIQUE (message_id, position)
+    ) STRICT;
+    ALTER TABLE chat_messages ADD COLUMN saved_as_feedback INTEGER NOT NULL DEFAULT 0
+        CHECK (saved_as_feedback IN (0, 1));
+    CREATE TABLE module_feedback_new (
+        id INTEGER PRIMARY KEY,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        module_position INTEGER NOT NULL CHECK (module_position > 0),
+        kind TEXT NOT NULL CHECK (kind IN ('review', 'regenerate', 'chat')),
+        difficulty TEXT CHECK (difficulty IN ('too_easy', 'about_right', 'too_hard')),
+        time_taken TEXT CHECK (time_taken IN ('less', 'about', 'more')),
+        fit TEXT CHECK (fit IN ('liked', 'ok', 'not_for_me')),
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    INSERT INTO module_feedback_new SELECT * FROM module_feedback;
+    DROP TABLE module_feedback;
+    ALTER TABLE module_feedback_new RENAME TO module_feedback;
+    """,
 ]
 
 

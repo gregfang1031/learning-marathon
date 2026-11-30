@@ -2,6 +2,7 @@ from collections.abc import Generator, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
+import folders
 import pytest
 from PySide6.QtCore import QSettings
 
@@ -19,6 +20,13 @@ def private_settings(tmp_path: Path) -> Iterator[None]:
         QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path)
     )
     yield
+
+
+@pytest.fixture(autouse=True)
+def attachments_folder(tmp_path: Path) -> Iterator[Path]:
+    """Each UI test keeps chat files in its own temporary folder."""
+    folders.current = tmp_path / "attachments"
+    yield folders.current
 
 
 @contextmanager

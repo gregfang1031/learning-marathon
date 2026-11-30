@@ -2,6 +2,7 @@
 
 import sqlite3
 import traceback
+from pathlib import Path
 
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import QMainWindow, QStackedWidget, QVBoxLayout, QWidget
@@ -42,7 +43,10 @@ APP_NAME = "Learning Marathon"
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, connection: sqlite3.Connection, channel: Channel) -> None:
+    def __init__(
+        self, connection: sqlite3.Connection, channel: Channel, attachments: Path
+    ) -> None:
+        """`attachments` is the folder where copies of chat files are kept."""
         super().__init__()
         self.connection = connection
         self.channel = channel
@@ -89,7 +93,7 @@ class MainWindow(QMainWindow):
         self.review_page.approved.connect(self.save_interview)
         self.building_page = BuildingPage(connection, channel, self.tasks)
         self.building_page.built.connect(self.plan_built)
-        self.plan_page = PlanPage(connection, channel, self.tasks)
+        self.plan_page = PlanPage(connection, channel, self.tasks, attachments)
         self.marathon_settings_page = MarathonSettingsPage(
             connection, channel, self.tasks
         )

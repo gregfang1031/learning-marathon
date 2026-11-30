@@ -164,14 +164,17 @@ class SettingsPanel(QWidget):
                 "exchanges pile up, the oldest are folded into the summary.",
             )
         )
-        keep_row = QHBoxLayout()
-        keep_row.addWidget(QLabel("Keep up to"))
-        keep_row.addWidget(self.chat_keep)
-        keep_row.addWidget(QLabel("exchanges, then fold the oldest"))
-        keep_row.addWidget(self.chat_fold)
-        keep_row.addWidget(QLabel("into the summary"))
-        keep_row.addStretch()
-        inside.addLayout(keep_row)
+        # Two short rows, so the card never cuts the words off with large text.
+        for before, box, after in (
+            ("Keep up to", self.chat_keep, "exchanges word for word"),
+            ("Then fold the oldest", self.chat_fold, "into the summary"),
+        ):
+            row = QHBoxLayout()
+            row.addWidget(QLabel(before))
+            row.addWidget(box)
+            row.addWidget(QLabel(after))
+            row.addStretch()
+            inside.addLayout(row)
 
         # Centered with stretches, as the other pages' cards are, so the card gets the room
         # its wrapped text needs.

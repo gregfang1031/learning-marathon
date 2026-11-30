@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 from examples import BASICS
 from fakes import HeldChannel, ScriptedChannel, WithProgress
+from folders import attachments
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QLabel, QPushButton, QWidget
 from pytestqt.qtbot import QtBot
@@ -95,7 +96,9 @@ def make_page(
 ) -> PlanPage:
     if plan is None or marathon_id is None:
         marathon_id, plan = saved_plan(connection)
-    page = PlanPage(connection, channel or ScriptedChannel([]), AiTasks())  # type: ignore[arg-type]
+    page = PlanPage(
+        connection, channel or ScriptedChannel([]), AiTasks(), attachments()
+    )  # type: ignore[arg-type]
     qtbot.addWidget(page)
     page.show_plan(marathon_id, "A watercolor lake", BASICS, plan)
     page.show()

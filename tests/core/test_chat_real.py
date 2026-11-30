@@ -1,13 +1,21 @@
 """The chat on a real model (headless Claude Code); skipped when it isn't signed in."""
 
 import re
+from pathlib import Path
 
 from examples import BASICS
+from PySide6.QtGui import QColor, QImage
 from real_ai import requires_claude_code
 
 from learning_marathon.ai.claude_code import ClaudeCodeChannel
 from learning_marathon.ai.progress import Progress
-from learning_marathon.core.chat import Memory, answer, describe_memory, fold_summary
+from learning_marathon.core.chat import (
+    Memory,
+    answer,
+    describe_memory,
+    fold_summary,
+    load_file,
+)
 from learning_marathon.storage.chats import About, ChatMessage
 from learning_marathon.storage.plans import SavedModule, SavedPlan, SavedTrack
 
@@ -69,3 +77,19 @@ def test_a_real_summary_keeps_what_matters() -> None:
         ],
     )
     assert "edge" in summary.lower()
+
+
+def test_a_real_reply_looks_at_an_attached_photo(qapp: object, tmp_path: Path) -> None:
+    image = QImage(64, 64, QImage.Format.Format_RGB32)
+    image.fill(QColor("red"))
+    path = tmp_path / "swatch.png"
+    image.save(str(path))
+    channel = ClaudeCodeChannel()
+    reply = answer(
+        channel,
+        describe_memory(Memory(BASICS, None, PLAN, []), About(), ""),
+        [],
+        "What colour is my swatch in the attached photo? One word.",
+        files=[load_file(path, channel.reads)],
+    )
+    assert "red" in reply.text.lower()

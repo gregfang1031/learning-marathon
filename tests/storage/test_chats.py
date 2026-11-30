@@ -1,10 +1,12 @@
 import sqlite3
+from pathlib import Path
 
 import pytest
 from examples import BASICS
 
 from learning_marathon.storage.chats import (
     About,
+    ChatFile,
     ChatMessage,
     add_exchange,
     delete_session,
@@ -12,9 +14,13 @@ from learning_marathon.storage.chats import (
     get_session,
     list_sessions,
     rename_session,
+    save_chat_feedback,
     save_summary,
     start_session,
+    store_file,
 )
+from learning_marathon.storage.database import MIGRATIONS, migrate
+from learning_marathon.storage.feedback import SavedFeedback, add_feedback, get_feedback
 from learning_marathon.storage.marathons import add_marathon
 
 WHOLE = About()
@@ -96,7 +102,7 @@ def test_deleting_a_session_deletes_its_messages(
 ) -> None:
     marathon = add_marathon(connection, BASICS)
     session = new_session(connection, marathon)
-    delete_session(connection, session)
+    delete_session(connection, session, Path("unused"))
     assert get_session(connection, session) is None
     assert connection.execute("SELECT COUNT(*) FROM chat_messages").fetchone() == (0,)
 
@@ -106,7 +112,7 @@ def test_a_deleted_sessions_id_is_never_given_to_a_new_one(
 ) -> None:
     marathon = add_marathon(connection, BASICS)
     session = new_session(connection, marathon)
-    delete_session(connection, session)
+    delete_session(connection, session, Path("unused"))
     assert new_session(connection, marathon) != session
 
 
@@ -115,7 +121,7 @@ def test_a_reply_to_a_deleted_session_is_not_saved(
 ) -> None:
     marathon = add_marathon(connection, BASICS)
     session = new_session(connection, marathon)
-    delete_session(connection, session)
+    delete_session(connection, session, Path("unused"))
     assert not add_exchange(connection, session, *exchange("late"))
     assert connection.execute("SELECT COUNT(*) FROM chat_messages").fetchone() == (0,)
 
@@ -156,3 +162,95 @@ def test_the_database_refuses_an_empty_message(connection: sqlite3.Connection) -
         add_exchange(
             connection, session, ChatMessage("learner", ""), ChatMessage("ai", "x")
         )
+
+
+def test_files_are_kept_with_their_message_and_go_when_the_chat_goes(
+    connection: sqlite3.Connection, tmp_path: Path
+) -> None:
+    marathon = add_marathon(connection, BASICS)
+    folder = tmp_path / "attachments"
+    stored = store_file(folder, "Lake.PNG", b"png bytes")
+    assert stored.endswith(".png") and stored != "Lake.PNG"
+    assert (folder / stored).read_bytes() == b"png bytes"
+    assert not list(folder.glob("*.part"))
+    photo = ChatFile("photo", "Lake.PNG", stored)
+    session = start_session(
+        connection,
+        marathon,
+        ChatMessage("learner", "My lake", WHOLE, (photo,)),
+        ChatMessage("ai", "Nice."),
+    )
+    message, reply = get_messages(connection, session)
+    assert message.files == (photo,) and reply.files == ()
+    assert delete_session(connection, session, folder) == []
+    assert not (folder / stored).exists()
+
+
+def test_a_copy_that_cannot_be_removed_is_named_and_the_chat_still_goes(
+    connection: sqlite3.Connection, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    marathon = add_marathon(connection, BASICS)
+    stored = store_file(tmp_path, "notes.pdf", b"%PDF-")
+    session = start_session(
+        connection,
+        marathon,
+        ChatMessage("learner", "Notes", WHOLE, (ChatFile("pdf", "notes.pdf", stored),)),
+        ChatMessage("ai", "Read."),
+    )
+
+    def locked(self: Path, missing_ok: bool = False) -> None:
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(Path, "unlink", locked)
+    assert delete_session(connection, session, tmp_path) == [stored]
+    assert list_sessions(connection, marathon) == []
+
+
+def test_a_failed_copy_leaves_nothing_half_written(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full_disk(self: Path, data: bytes) -> int:
+        self.touch()
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(Path, "write_bytes", full_disk)
+    with pytest.raises(OSError, match="No space"):
+        store_file(tmp_path, "lake.png", b"png")
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_a_note_from_a_reply_is_saved_once_and_marks_the_reply(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon = add_marathon(connection, BASICS)
+    session = new_session(connection, marathon)
+    message, reply = get_messages(connection, session)
+    assert not reply.saved_as_feedback and reply.id is not None
+    note = SavedFeedback(1, "chat", note="Wet more")
+    assert save_chat_feedback(connection, marathon, reply.id, note)
+    assert get_messages(connection, session)[1].saved_as_feedback
+    assert not save_chat_feedback(connection, marathon, reply.id, note)  # once only
+    assert message.id is not None
+    assert not save_chat_feedback(
+        connection, marathon, message.id, note
+    )  # not the learner's
+    assert get_feedback(connection, marathon) == [note]
+
+
+def test_feedback_from_before_chats_survives_the_upgrade_and_chat_notes_fit() -> None:
+    connection = sqlite3.connect(":memory:", autocommit=True)
+    connection.execute("PRAGMA foreign_keys = ON")
+    connection.autocommit = False
+    for number, script in enumerate(MIGRATIONS[:10], start=1):
+        with connection:
+            connection.executescript(script)
+            connection.execute(f"PRAGMA user_version = {number}")
+    marathon = add_marathon(connection, BASICS)
+    add_feedback(connection, marathon, SavedFeedback(1, "review", "too_hard"))
+    migrate(connection)
+    add_feedback(connection, marathon, SavedFeedback(2, "chat", note="Edges bleed"))
+    assert get_feedback(connection, marathon) == [
+        SavedFeedback(1, "review", "too_hard"),
+        SavedFeedback(2, "chat", note="Edges bleed"),
+    ]
+    connection.close()
