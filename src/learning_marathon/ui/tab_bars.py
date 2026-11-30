@@ -41,10 +41,16 @@ def show_checked(group: QButtonGroup, button: QPushButton | None) -> None:
         button.setChecked(True)
 
 
-def marathon_layout(page: QWidget, tabs: QWidget, content: QWidget) -> QScrollArea:
+def marathon_layout(
+    page: QWidget,
+    tabs: QWidget,
+    content: QWidget,
+    trailing: QWidget | None = None,
+) -> QScrollArea:
     """Lay out a marathon screen: its tabs at the top, which stay in view, and the tab's
     own content below them, which scrolls. The tabs sit at the content's left edge, in the
-    same place on every marathon screen. Returns the content's scroll area."""
+    same place on every marathon screen; `trailing` sits at the row's right end. Returns the
+    content's scroll area."""
     strip = QWidget()
     strip_row = QHBoxLayout(strip)
     # Room below the card, so its shadow isn't cut off where the scrolling part begins.
@@ -57,6 +63,8 @@ def marathon_layout(page: QWidget, tabs: QWidget, content: QWidget) -> QScrollAr
     tab_row.setContentsMargins(0, 0, 0, 0)
     tab_row.addWidget(tabs)
     tab_row.addStretch()
+    if trailing is not None:
+        tab_row.addWidget(trailing)
     strip_row.addStretch()
     strip_row.addWidget(lined_up, stretch=1)
     strip_row.addStretch()

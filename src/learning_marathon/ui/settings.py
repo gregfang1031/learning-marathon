@@ -23,6 +23,12 @@ from PySide6.QtWidgets import (
 
 from learning_marathon.ai.channel import Channel
 from learning_marathon.ai.chosen import ChosenChannel
+from learning_marathon.core.chat import (
+    DEFAULT_FOLD,
+    DEFAULT_KEEP,
+    MAX_KEEP,
+    MIN_EXCHANGES,
+)
 from learning_marathon.core.interview import (
     DEFAULT_QUESTION_LIMIT,
     MAX_QUESTION_LIMIT,
@@ -47,25 +53,49 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
     ("dark", "Dark", "moon"),
 ]
 QUESTION_LIMIT_SETTING = "interview/question_limit"
+CHAT_KEEP_SETTING = "chat/keep"
+CHAT_FOLD_SETTING = "chat/fold"
+
+
+def saved_number(name: str, default: int) -> int:
+    try:  # the INI file used in tests gives it back as text
+        return int(str(QSettings().value(name, default)))
+    except ValueError:
+        return default  # a hand-edited or broken setting
 
 
 def saved_question_limit() -> int:
     """The most questions a new interview may ask, as last set in Global settings."""
-    value = QSettings().value(QUESTION_LIMIT_SETTING, DEFAULT_QUESTION_LIMIT)
-    try:
-        limit = int(str(value))  # the INI file used in tests gives it back as text
-    except ValueError:
-        return DEFAULT_QUESTION_LIMIT  # a hand-edited or broken setting
+    limit = saved_number(QUESTION_LIMIT_SETTING, DEFAULT_QUESTION_LIMIT)
     return min(max(limit, MIN_QUESTION_LIMIT), MAX_QUESTION_LIMIT)
+
+
+def saved_chat_memory() -> tuple[int, int]:
+    """How many exchanges a chat keeps word for word, and how many of the oldest it folds
+    into its summary once that many pile up, as last set in Global settings."""
+    keep = min(
+        max(saved_number(CHAT_KEEP_SETTING, DEFAULT_KEEP), MIN_EXCHANGES), MAX_KEEP
+    )
+    fold = min(max(saved_number(CHAT_FOLD_SETTING, DEFAULT_FOLD), MIN_EXCHANGES), keep)
+    return keep, fold
 
 
 def save_question_limit(limit: int) -> None:
     QSettings().setValue(QUESTION_LIMIT_SETTING, limit)
 
 
+def number_box(low: int, high: int) -> QSpinBox:
+    box = QSpinBox()
+    box.setRange(low, high)
+    box.lineEdit().setTextMargins(theme.SPIN_BOX_TEXT_INDENT, 0, 0, 0)
+    # Saved when typing is done or an arrow is clicked, not at every keystroke.
+    box.setKeyboardTracking(False)
+    return box
+
+
 class SettingsPanel(QWidget):
-    """Global settings, in a card: Appearance (System, Light or Dark), then the most
-    questions an interview may ask."""
+    """Global settings, in a card: Appearance (System, Light or Dark), the most questions
+    an interview may ask, and how much of a chat is sent word for word."""
 
     def __init__(self) -> None:
         super().__init__()
@@ -102,13 +132,7 @@ class SettingsPanel(QWidget):
         row.addStretch()
         inside.addLayout(row)
 
-        self.question_limit = QSpinBox()
-        self.question_limit.setRange(MIN_QUESTION_LIMIT, MAX_QUESTION_LIMIT)
-        self.question_limit.lineEdit().setTextMargins(
-            theme.SPIN_BOX_TEXT_INDENT, 0, 0, 0
-        )
-        # Saved when typing is done or an arrow is clicked, not at every keystroke.
-        self.question_limit.setKeyboardTracking(False)
+        self.question_limit = number_box(MIN_QUESTION_LIMIT, MAX_QUESTION_LIMIT)
         self.question_limit.valueChanged.connect(save_question_limit)
         inside.addSpacing(theme.SPACE_S)
         inside.addWidget(make_label("label", "INTERVIEW"))
@@ -125,6 +149,29 @@ class SettingsPanel(QWidget):
         limit_row.addWidget(QLabel("questions"))
         limit_row.addStretch()
         inside.addLayout(limit_row)
+
+        self.chat_keep = number_box(MIN_EXCHANGES, MAX_KEEP)
+        self.chat_fold = number_box(MIN_EXCHANGES, MAX_KEEP)
+        self.chat_keep.valueChanged.connect(self.save_chat_keep)
+        self.chat_fold.valueChanged.connect(self.save_chat_fold)
+        inside.addSpacing(theme.SPACE_S)
+        inside.addWidget(make_label("label", "CHAT MEMORY"))
+        inside.addWidget(
+            make_label(
+                "hint",
+                "Each chat reply is written from your plan, a summary of the chat and its "
+                "latest exchanges (a message and its reply) word for word. Once this many "
+                "exchanges pile up, the oldest are folded into the summary.",
+            )
+        )
+        keep_row = QHBoxLayout()
+        keep_row.addWidget(QLabel("Keep up to"))
+        keep_row.addWidget(self.chat_keep)
+        keep_row.addWidget(QLabel("exchanges, then fold the oldest"))
+        keep_row.addWidget(self.chat_fold)
+        keep_row.addWidget(QLabel("into the summary"))
+        keep_row.addStretch()
+        inside.addLayout(keep_row)
 
         # Centered with stretches, as the other pages' cards are, so the card gets the room
         # its wrapped text needs.
@@ -144,8 +191,22 @@ class SettingsPanel(QWidget):
 
     def show_saved(self) -> None:
         self.choices[saved_theme()].setChecked(True)
-        with QSignalBlocker(self.question_limit):  # showing it isn't a change to save
+        # Showing them isn't a change to save.
+        with QSignalBlocker(self.question_limit):
             self.question_limit.setValue(saved_question_limit())
+        keep, fold = saved_chat_memory()
+        with QSignalBlocker(self.chat_keep), QSignalBlocker(self.chat_fold):
+            self.chat_keep.setValue(keep)
+            self.chat_fold.setMaximum(keep)
+            self.chat_fold.setValue(fold)
+
+    def save_chat_keep(self, keep: int) -> None:
+        QSettings().setValue(CHAT_KEEP_SETTING, keep)
+        # No more can be folded than are kept; lowering the maximum lowers the value with it.
+        self.chat_fold.setMaximum(keep)
+
+    def save_chat_fold(self, fold: int) -> None:
+        QSettings().setValue(CHAT_FOLD_SETTING, fold)
 
     def picker(self, choice: ThemeChoice) -> Callable[[], None]:
         return lambda: self.pick_theme(choice)

@@ -30,6 +30,12 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
   fixes" hands what it found to a rewrite. How "verified" is decided:
   [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
 - **Progress.** Tick or skip tracks; progress is counted in minutes of the plan.
+- **A chat beside the plan.** Ask about the whole marathon, a module or one track. Each reply is
+  written from your plan, your progress and your feedback as they are saved, plus a summary of
+  the chat and its latest messages, so a long chat doesn't forget or drift
+  ([ADR-0010](docs/decisions/0010-chat-memory.md)). It can search the web, with the same rule:
+  only links its own searches returned. Past chats are kept to reopen, and the Memory view
+  shows exactly what your next message is sent with.
 - **Every AI call in view.** The AI activity tab shows each call as it runs: what it was asked,
   each search, each page it opened, and the result.
 - **Your choice of AI.** Headless Claude Code on your own sign-in, the Anthropic API with your own
@@ -86,7 +92,7 @@ From real runs of the app, with the example marathon "Blender from zero".
 | Anthropic API | An API key from [console.anthropic.com](https://console.anthropic.com), billed per use | Anthropic, on your API account |
 | OpenAI-compatible | A server address and model name, an API key if the server needs one, and a [Tavily](https://tavily.com) key for web search | The server you enter; web searches go to Tavily |
 
-Your marathons are kept in one SQLite file in your Windows app data folder. API keys are kept in
+Your marathons and chats are kept in one SQLite file in your Windows app data folder. API keys are kept in
 Windows Credential Manager, never in that file or in the app's settings.
 
 ## Requirements
@@ -136,8 +142,8 @@ uv run python evals/run_eval.py
 
 Planned, not built yet:
 
-- Feedback on your own work, in an optional chat beside the plan that knows your plan and
-  progress.
+- Feedback on your own work in the chat: attach a photo, a PDF or code, and save a reply as
+  feedback that later modules are written from.
 - A pacing dashboard that notices when you fall behind and lets you choose: keep the date, move
   it, or trim the plan.
 - Resuming an unfinished interview where you left it.

@@ -4,8 +4,11 @@ from pytestqt.qtbot import QtBot
 
 from learning_marathon.ui import theme
 from learning_marathon.ui.settings import (
+    CHAT_FOLD_SETTING,
+    CHAT_KEEP_SETTING,
     QUESTION_LIMIT_SETTING,
     SettingsPanel,
+    saved_chat_memory,
     saved_question_limit,
 )
 
@@ -62,3 +65,36 @@ def test_a_broken_saved_limit_falls_back_safely() -> None:
     assert saved_question_limit() == 40
     QSettings().setValue(QUESTION_LIMIT_SETTING, 3)
     assert saved_question_limit() == 11
+
+
+def test_chat_memory_starts_at_10_and_5_and_is_remembered(qtbot: QtBot) -> None:
+    panel = SettingsPanel()
+    qtbot.addWidget(panel)
+    assert (panel.chat_keep.value(), panel.chat_fold.value()) == (10, 5)
+    panel.chat_keep.setValue(20)
+    panel.chat_fold.setValue(15)
+    assert saved_chat_memory() == (20, 15)
+    second = SettingsPanel()
+    qtbot.addWidget(second)
+    assert (second.chat_keep.value(), second.chat_fold.value()) == (20, 15)
+
+
+def test_no_more_exchanges_are_folded_than_are_kept(qtbot: QtBot) -> None:
+    panel = SettingsPanel()
+    qtbot.addWidget(panel)
+    panel.chat_keep.setValue(8)
+    panel.chat_fold.setValue(30)
+    assert panel.chat_fold.value() == 8
+    panel.chat_keep.setValue(6)  # lowering the kept number lowers the folded one
+    assert saved_chat_memory() == (6, 6)
+    panel.chat_keep.setValue(2)
+    assert panel.chat_keep.value() == 5  # at least five of each
+
+
+def test_broken_saved_chat_memory_falls_back_safely() -> None:
+    QSettings().setValue(CHAT_KEEP_SETTING, "many")
+    QSettings().setValue(CHAT_FOLD_SETTING, 99)
+    assert saved_chat_memory() == (10, 10)
+    QSettings().setValue(CHAT_KEEP_SETTING, 1)
+    QSettings().setValue(CHAT_FOLD_SETTING, 1)
+    assert saved_chat_memory() == (5, 5)

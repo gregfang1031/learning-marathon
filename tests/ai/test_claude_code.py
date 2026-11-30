@@ -257,7 +257,7 @@ def test_cancel_stops_a_running_call(monkeypatch: pytest.MonkeyPatch) -> None:
     thread = threading.Thread(target=call)
     started = time.monotonic()
     thread.start()
-    while channel.process is None and time.monotonic() - started < 5:
+    while not channel.processes and time.monotonic() - started < 5:
         time.sleep(0.05)
     channel.cancel()
     thread.join(timeout=10)
@@ -265,6 +265,38 @@ def test_cancel_stops_a_running_call(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not thread.is_alive()
     assert time.monotonic() - started < 10  # far less than the 30 s the process wanted
     assert len(errors) == 1 and "cancelled" in str(errors[0])
+
+
+def test_cancel_stops_calls_running_side_by_side(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # A chat can run beside a module write, so both must stop when the window closes.
+    monkeypatch.setattr(claude_code.shutil, "which", lambda name: sys.executable)
+    slow = [sys.executable, "-c", "import time; time.sleep(30)"]
+    monkeypatch.setattr(claude_code, "build_command", lambda *args: slow)
+    channel = ClaudeCodeChannel()
+    errors: list[Exception] = []
+
+    def call() -> None:
+        try:
+            channel.run(REQUEST)
+        except AiError as error:
+            errors.append(error)
+
+    threads = [threading.Thread(target=call) for _ in range(2)]
+    started = time.monotonic()
+    for thread in threads:
+        thread.start()
+    while len(channel.processes) < 2 and time.monotonic() - started < 5:
+        time.sleep(0.05)
+    assert len(channel.processes) == 2
+    channel.cancel()
+    for thread in threads:
+        thread.join(timeout=10)
+
+    assert not any(thread.is_alive() for thread in threads)
+    assert len(errors) == 2 and all("cancelled" in str(e) for e in errors)
+    assert not channel.processes
 
 
 def test_temporary_folders_are_removed(fake_run: FakeRun) -> None:
@@ -493,7 +525,7 @@ def test_an_error_while_reading_stops_the_process_and_is_raised(
         channel.run(REQUEST, broken_screen)
 
     assert time.monotonic() - started < 10  # the process was stopped, not waited for
-    assert channel.process is None
+    assert not channel.processes
 
 
 @pytest.mark.parametrize(

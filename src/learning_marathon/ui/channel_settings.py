@@ -367,10 +367,8 @@ class ChannelSection(QWidget):
     def pick(self, choice: ChannelChoice) -> None:
         if choice == self.choice:
             return
-        if self.tasks.busy:
-            self.note.setText(
-                f"“{self.tasks.label}” is still running. Switch when it's done."
-            )
+        if self.tasks.channel_in_use:
+            self.note.setText(self.tasks.running_note())
             self.note.show()
             self.show_choice()
             return
@@ -384,7 +382,7 @@ class ChannelSection(QWidget):
         """A setting changed, so the channel in use is built again from it. While AI work
         runs it waits, so closing the app still stops the call on the channel it runs on."""
         self.mark_changed()
-        if self.tasks.busy:
+        if self.tasks.channel_in_use:
             self.waiting_rebuild = True
             return
         self.waiting_rebuild = False
@@ -395,7 +393,7 @@ class ChannelSection(QWidget):
         self.changed.emit()
 
     def tasks_changed(self) -> None:
-        if self.waiting_rebuild and not self.tasks.busy:
+        if self.waiting_rebuild and not self.tasks.channel_in_use:
             self.waiting_rebuild = False
             self.chosen.use(build_channel(self.choice))
 
@@ -419,7 +417,7 @@ class ChannelSection(QWidget):
         self.choices[self.choice].setChecked(True)
         for choice, form in self.forms.items():
             form.setVisible(choice == self.choice)
-        if not self.tasks.busy:
+        if not self.tasks.channel_in_use:
             self.note.hide()
         self.result_icon.hide()
         self.result.clear()

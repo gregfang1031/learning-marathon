@@ -367,3 +367,20 @@ def test_a_connection_that_drops_mid_answer_is_an_ai_error() -> None:
 
     with pytest.raises(AiError, match="connection to Anthropic broke"):
         channel_for(handle).run(REQUEST)
+
+
+class Closable:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_cancel_closes_every_call_running_side_by_side() -> None:
+    # A chat reply can stream beside a module write; closing the window stops both.
+    channel = AnthropicChannel(lambda: "sk-test")
+    streams = [Closable(), Closable()]
+    channel.streams.update(streams)
+    channel.cancel()
+    assert all(stream.closed for stream in streams)
