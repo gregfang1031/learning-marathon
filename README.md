@@ -177,9 +177,14 @@ Three more evaluations, each writing its results next to its script:
 - [Planted mistakes](evals/planted-results.md) (`run_planted.py`): 15 tracks, 11 with one known
   mistake each, through the track check.
 - [Plain-chat baseline](evals/baseline-results.md) (`run_baseline.py`): eight learners in
-  `evals/profiles.py` asked of the same model in a plain chat, scored the same way as the app.
+  `evals/profiles.py` asked of the same model in a plain chat, given only the basics and again
+  given every interview answer.
 - [Profiles, draft against final](evals/profiles-results.md) (`run_profiles.py`): the same eight
   learners through the app, first draft against the version after "Write again with these fixes".
+
+Both of the last two score each track from 1 to 5 against a written rubric
+([`evals/rubric.py`](evals/rubric.py), fixed before the run), each criterion on its own and then
+a weighted total.
 
 ## Roadmap
 

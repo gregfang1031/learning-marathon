@@ -330,12 +330,16 @@ PROFILES: list[Learner] = [
             "feedback_style": ("What feedback helps?", "Blunt, about my mistakes."),
             "constraints": (
                 "What do you have, and what can you spend?",
-                "A laptop and a phone. Free sites only, no paid memberships.",
+                (
+                    "A laptop, a phone and a free Lichess account. Free sites only, no "
+                    "paid memberships."
+                ),
             ),
             "session_length": ("How long is one sitting?", "30 minutes."),
         },
         free_only=True,
-        has="a laptop and a phone; free sites only, no paid memberships",
+        has="a laptop, a phone and a free Lichess account; free sites only, no paid "
+        "memberships",
         session="30 minutes",
     ),
 ]
