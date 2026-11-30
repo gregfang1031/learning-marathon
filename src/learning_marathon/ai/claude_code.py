@@ -46,17 +46,17 @@ WEB_FETCH_TOOL = "WebFetch"
 
 class ClaudeCodeChannel:
     def __init__(self) -> None:
-        # The call runs on a background thread and cancel() comes from the main thread,
-        # so the running process is shared under a lock.
+        # Calls run on background threads, a chat beside other work, and cancel() comes
+        # from the main thread, so the running processes are shared under a lock.
         self.lock = threading.Lock()
-        self.process: subprocess.Popen[str] | None = None
+        self.processes: set[subprocess.Popen[str]] = set()
         self.cancelled = False
 
     def cancel(self) -> None:
         with self.lock:
             self.cancelled = True
-            if self.process is not None:
-                self.process.kill()
+            for process in self.processes:
+                process.kill()
 
     def test(self) -> str:
         """Check Claude Code is installed and signed in, without asking the AI anything."""
@@ -140,7 +140,7 @@ class ClaudeCodeChannel:
                 raise ChannelUnavailableError(
                     f"Claude Code could not start: {error}"
                 ) from error
-            self.process = process
+            self.processes.add(process)
         timed_out = threading.Event()
 
         def time_out() -> None:
@@ -177,7 +177,7 @@ class ClaudeCodeChannel:
             for helper in helpers:
                 helper.join(timeout=5)
             with self.lock:
-                self.process = None
+                self.processes.discard(process)
         if timed_out.is_set():
             raise AiError(
                 f"Claude Code did not answer within {TIMEOUT_SECONDS} seconds."

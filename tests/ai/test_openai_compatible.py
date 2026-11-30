@@ -297,3 +297,21 @@ def test_closing_the_app_stops_the_tool_loop() -> None:
         setup.channel.run(SEARCH_REQUEST, hear)
     assert setup.webs[0].searched == ["one"]  # the second search never ran
     assert len(sent) == 1
+
+
+class Closable:
+    def __init__(self) -> None:
+        self.closed = False
+
+    def close(self) -> None:
+        self.closed = True
+
+
+def test_cancel_closes_every_call_running_side_by_side() -> None:
+    # A chat reply can run beside a module write; closing the window stops both.
+    channel = OpenAiCompatibleChannel("", "", lambda: None, lambda: None)
+    clients, webs = [Closable(), Closable()], [Closable(), Closable()]
+    channel.clients_in_use.update(clients)  # type: ignore[arg-type]
+    channel.webs_in_use.update(webs)  # type: ignore[arg-type]
+    channel.cancel()
+    assert all(item.closed for item in clients + webs)

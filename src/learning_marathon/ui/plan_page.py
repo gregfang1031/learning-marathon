@@ -80,6 +80,7 @@ from learning_marathon.ui.activity import (
     module_based_on,
 )
 from learning_marathon.ui.avoid_settings import avoided_sites
+from learning_marathon.ui.chat_panel import ChatPanel
 from learning_marathon.ui.check_view import (
     MODULE_WORDS,
     TRACK_WORDS,
@@ -191,9 +192,32 @@ class PlanPage(QWidget):
         row.addWidget(list_card, alignment=Qt.AlignmentFlag.AlignTop)
         row.addWidget(detail_card, stretch=1, alignment=Qt.AlignmentFlag.AlignTop)
 
+        # The chat sits on the right, beside both the tabs and the plan, and stays in
+        # place while the plan scrolls. It starts hidden.
+        self.chat = ChatPanel(connection, channel, tasks)
+        self.chat.hide()
+        self.chat.closed.connect(lambda: self.chat_button.setChecked(False))
+        self.chat_button = IconButton("message-circle", "Chat")
+        self.chat_button.setCheckable(True)
+        self.chat_button.toggled.connect(self.toggle_chat)
+
         # The marathon's tabs stay at the top; the overview and the module scroll below.
         self.tabs = MarathonTabs("plan")
-        self.scroll_area = marathon_layout(self, self.tabs, cards)
+        plan_side = QWidget()
+        self.scroll_area = marathon_layout(
+            plan_side, self.tabs, cards, trailing=self.chat_button
+        )
+        beside = QHBoxLayout(self)
+        beside.setContentsMargins(0, 0, 0, 0)
+        beside.setSpacing(0)
+        beside.addWidget(plan_side, stretch=1)
+        beside.addWidget(self.chat)
+
+    def toggle_chat(self, shown: bool) -> None:
+        self.chat.setVisible(shown)
+        self.chat_button.setText("Hide chat" if shown else "Chat")
+        if shown:
+            self.chat.input.setFocus()
 
     def show_plan(
         self, marathon_id: int, title: str, basics: MarathonBasics, plan: SavedPlan
@@ -201,6 +225,7 @@ class PlanPage(QWidget):
         if marathon_id != self.marathon_id:
             self.regenerating = False
         self.marathon_id = marathon_id
+        self.chat.show_marathon(marathon_id)
         self.basics = basics
         self.plan = plan
         paced = schedule([module.minutes for module in plan.modules], basics)

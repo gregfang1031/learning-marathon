@@ -92,9 +92,11 @@ class OpenAiCompatibleChannel:
         self.search_key_source = search_key_source
         self.client_factory = client_factory
         self.web_tools_factory = web_tools_factory
+        # Calls run on background threads, a chat beside other work, and cancel() comes
+        # from the main thread.
         self.lock = threading.Lock()
-        self.client_in_use: openai.OpenAI | None = None
-        self.web_in_use: WebTools | None = None
+        self.clients_in_use: set[openai.OpenAI] = set()
+        self.webs_in_use: set[WebTools] = set()
         self.cancelled = False
         # Whether the server takes JSON schema output; set to False the first time it
         # refuses, so later calls go straight to plain JSON.
@@ -103,10 +105,10 @@ class OpenAiCompatibleChannel:
     def cancel(self) -> None:
         with self.lock:
             self.cancelled = True
-            if self.client_in_use is not None:
-                self.client_in_use.close()
-            if self.web_in_use is not None:
-                self.web_in_use.close()
+            for client in self.clients_in_use:
+                client.close()
+            for web in self.webs_in_use:
+                web.close()
 
     def stop_if_cancelled(self) -> None:
         with self.lock:
@@ -142,16 +144,18 @@ class OpenAiCompatibleChannel:
         with self.lock:
             if self.cancelled:
                 raise AiError("The call was cancelled.")
-            self.client_in_use = client
-            self.web_in_use = web
+            self.clients_in_use.add(client)
+            if web is not None:
+                self.webs_in_use.add(web)
         on_progress(Progress("ready", f"{self.model} at {host_of(self.base_url)}"))
         try:
             with self.described_errors():
                 return self.converse(client, request, tools, web, on_progress)
         finally:
             with self.lock:
-                self.client_in_use = None
-                self.web_in_use = None
+                self.clients_in_use.discard(client)
+                if web is not None:
+                    self.webs_in_use.discard(web)
             if web is not None:
                 web.close()
 

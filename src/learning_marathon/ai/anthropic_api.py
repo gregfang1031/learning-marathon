@@ -53,16 +53,17 @@ class AnthropicChannel:
         self.key_source = key_source
         self.models = models or DEFAULT_MODELS
         self.client_factory = client_factory
-        # The call runs on a background thread and cancel() comes from the main thread.
+        # Calls run on background threads, a chat beside other work, and cancel() comes
+        # from the main thread.
         self.lock = threading.Lock()
-        self.stream: Any = None
+        self.streams: set[Any] = set()
         self.cancelled = False
 
     def cancel(self) -> None:
         with self.lock:
             self.cancelled = True
-            if self.stream is not None:
-                self.stream.close()
+            for stream in self.streams:
+                stream.close()
 
     def client(self) -> anthropic.Anthropic:
         key = self.key_source()
@@ -130,7 +131,7 @@ class AnthropicChannel:
             with self.lock:
                 if self.cancelled:
                     raise AiError("The call was cancelled.")
-                self.stream = stream
+                self.streams.add(stream)
             try:
                 for event in stream:
                     if event.type == "content_block_stop":
@@ -145,7 +146,7 @@ class AnthropicChannel:
                 raise
             finally:
                 with self.lock:
-                    self.stream = None
+                    self.streams.discard(stream)
 
     def test(self) -> str:
         """Check the key and both models without asking the AI anything (no charge)."""

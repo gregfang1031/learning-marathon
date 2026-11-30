@@ -104,6 +104,7 @@ CARD_MAX_WIDTH = 640
 WIDE_PAGE_MAX_WIDTH = 1080  # two cards side by side
 RESULT_INDENT = 16  # result titles sit under their search
 MODULE_LIST_WIDTH = 300  # the plan page's list of modules
+CHAT_PANEL_WIDTH = 400  # the chat beside the plan
 MODULE_ROW_PADDING_X = 10
 MODULE_ROW_PADDING_Y = 8
 MODULE_ROW_GAP = 2
@@ -380,6 +381,17 @@ def style_sheet(palette: Palette) -> str:
         padding: 2px 0;
     }}
     QLabel[role="track_title"] {{ font-weight: 600; }}
+    QFrame[role="chat_panel"] {{
+        background: {p.surface};
+        border-left: 1px solid {p.border};
+    }}
+    QFrame[role="chat_panel"] QScrollArea,
+    QFrame[role="chat_panel"] QScrollArea > QWidget > QWidget {{ background: {p.surface}; }}
+    QFrame[role="chat_learner"] {{
+        background: {p.accent_soft};
+        border-radius: {FIELD_RADIUS}px;
+    }}
+    QFrame[role="chat_ai"] {{ background: {p.page}; border-radius: {FIELD_RADIUS}px; }}
     """
 
 

@@ -26,6 +26,9 @@ class AiTasks(QObject):
         # A site lookup in Settings isn't one of the marathon's own steps, so even that
         # marathon's steps wait for it.
         self.in_settings = False
+        # Chat replies run beside the one task (Greg's choice), so they are only counted,
+        # for what must wait for every call on the channel, such as switching channels.
+        self.chats = 0
 
     def start(
         self, marathon_id: int | None, label: str, *, in_settings: bool = False
@@ -54,6 +57,24 @@ class AiTasks(QObject):
     @property
     def busy(self) -> bool:
         return self.active
+
+    def chat_started(self) -> None:
+        self.chats += 1
+        self.changed.emit()
+
+    def chat_finished(self) -> None:
+        self.chats -= 1  # each chat call's worker finishes it exactly once
+        self.changed.emit()
+
+    @property
+    def channel_in_use(self) -> bool:
+        """The one task or a chat reply is running on the channel."""
+        return self.active or self.chats > 0
+
+    def running_note(self) -> str:
+        """Says what is running, for something that waits for every call on the channel."""
+        running = f"“{self.label}” is" if self.active else "A chat reply is"
+        return f"{running} still running. Switch when it's done."
 
     def wait_note(self) -> str:
         if self.in_settings:

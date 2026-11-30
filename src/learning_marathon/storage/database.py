@@ -166,6 +166,35 @@ MIGRATIONS: list[str] = [
         UNIQUE (module_id, position)
     ) STRICT;
     """,
+    # 10: chats. A marathon's chat sessions, each with its AI-written name and summary, and
+    # their messages, the learner's and the AI's in turn. `folded` counts the exchanges (a
+    # message and its reply) the summary covers. A message keeps what it was about: a
+    # module, one of its tracks, or (both NULL) the whole marathon, with that part's title
+    # as it was then, since a module can be written again.
+    """
+    CREATE TABLE chat_sessions (
+        -- AUTOINCREMENT: a deleted chat's id is never given to a new one, so a summary
+        -- still being written for it can't land in another chat.
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        marathon_id INTEGER NOT NULL REFERENCES marathons (id) ON DELETE CASCADE,
+        title TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL DEFAULT '',
+        folded INTEGER NOT NULL DEFAULT 0 CHECK (folded >= 0),
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) STRICT;
+    CREATE TABLE chat_messages (
+        id INTEGER PRIMARY KEY,
+        session_id INTEGER NOT NULL REFERENCES chat_sessions (id) ON DELETE CASCADE,
+        role TEXT NOT NULL CHECK (role IN ('learner', 'ai')),
+        text TEXT NOT NULL CHECK (text <> ''),
+        about_module INTEGER CHECK (about_module IS NULL OR about_module > 0),
+        about_track INTEGER CHECK (about_track IS NULL OR about_track > 0),
+        about_title TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        CHECK (about_track IS NULL OR about_module IS NOT NULL)
+    ) STRICT;
+    """,
 ]
 
 
