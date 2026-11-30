@@ -33,6 +33,7 @@ from learning_marathon.core.plan import (
 from learning_marathon.storage.interviews import SavedInterview
 from learning_marathon.storage.marathons import MarathonBasics
 from learning_marathon.ui import theme
+from learning_marathon.ui.about_you import personal_for
 from learning_marathon.ui.activity import Activity, count_answers, module_based_on
 from learning_marathon.ui.avoid_settings import avoided_sites
 from learning_marathon.ui.tab_bars import MarathonTabs, marathon_layout
@@ -150,13 +151,22 @@ class BuildingPage(QWidget):
         basics, interview = self.require_learner()
         self.set_steps("running", "waiting")
         self.clear_searches()
+        try:
+            personal = personal_for(self.connection, self.marathon_id)
+        except sqlite3.Error as error:
+            self.retry = self.write_outline
+            self.show_error(f"Couldn't read your notes about yourself: {error}")
+            return
         self.run(
-            lambda progress: write_outline(self.channel, basics, interview, progress),
+            lambda progress: write_outline(
+                self.channel, basics, interview, progress, personal
+            ),
             self.take_outline,
             retry=self.write_outline,
             activity=Activity(
                 f"Planning the modules: {interview.title}",
                 f"your basics · {count_answers(t.answer for t in interview.turns)} interview answers · "
+                f"{'your profile · ' if personal.written else ''}"
                 f"{planned_minutes(basics)} planned minutes",
             ),
         )
@@ -184,14 +194,24 @@ class BuildingPage(QWidget):
         self.see_plan_button.setVisible(False)
         try:
             avoided = avoided_sites(self.connection, self.marathon_id)
+            personal = personal_for(self.connection, self.marathon_id)
         except sqlite3.Error as error:
             self.retry = self.write_module
-            self.show_error(f"Couldn't read the sites to leave out: {error}")
+            self.show_error(
+                f"Couldn't read the sites to leave out or your notes about yourself: {error}"
+            )
             return
 
         def job(progress: ProgressCallback) -> GroundedModule:
             return write_module(
-                self.channel, basics, interview, outline, 1, progress, avoided=avoided
+                self.channel,
+                basics,
+                interview,
+                outline,
+                1,
+                progress,
+                avoided=avoided,
+                personal=personal,
             )
 
         first = outline.modules[0]
@@ -206,6 +226,7 @@ class BuildingPage(QWidget):
                     first.minutes,
                     count_answers(t.answer for t in interview.turns),
                     avoided,
+                    profile=personal.written,
                 ),
             ),
         )

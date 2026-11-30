@@ -288,12 +288,55 @@ def schedule(minutes: list[int], basics: MarathonBasics) -> Schedule:
     return Schedule(weeks, sum(minutes), available_minutes(basics))
 
 
+@dataclass(frozen=True)
+class Personal:
+    """What the learner wrote about themselves in Settings: for every marathon, and for
+    this one. Every call that plans or checks their learning reads it; the interview
+    doesn't."""
+
+    everywhere: str = ""
+    this_marathon: str = ""
+
+    @property
+    def written(self) -> bool:
+        return bool(self.everywhere.strip() or self.this_marathon.strip())
+
+
+NO_PERSONAL = Personal()
+
+
+def describe_personal(personal: Personal) -> str:
+    """The learner's own notes about themselves, fenced, with which wins where they
+    disagree: the more specific, this marathon's notes, then its interview."""
+    parts = []
+    if personal.everywhere.strip():
+        parts.append(
+            "What they wrote about themselves for every marathon:\n"
+            + fence("learner_profile", personal.everywhere.strip())
+        )
+    if personal.this_marathon.strip():
+        parts.append(
+            "What they wrote about themselves for this marathon:\n"
+            + fence("marathon_profile", personal.this_marathon.strip())
+        )
+    if not parts:
+        return ""
+    return (
+        "\n\nThe learner's own notes about themselves, written in Settings. Use them "
+        "throughout. Where they disagree, the more specific wins: their notes for this "
+        "marathon first, then this marathon's interview, then their notes for every "
+        "marathon.\n" + "\n".join(parts)
+    )
+
+
 def outline_request(
-    basics: MarathonBasics, interview: SavedInterview
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    personal: Personal = NO_PERSONAL,
 ) -> AiRequest[PlanOutline]:
     weeks = ((basics.end_date - basics.start_date).days + 1) / 7
     task = (
-        f"{describe_learner(basics, interview)}\n\n"
+        f"{describe_learner(basics, interview, personal)}\n\n"
         f"Time: {available_minutes(basics)} minutes in total, "
         f"{basics.hours_per_week * 60:g} minutes a week for {weeks:.1f} weeks.\n"
         f"Planned minutes: {planned_minutes(basics)}, which is {PLANNED_SHARE:.0%} of their "
@@ -312,6 +355,7 @@ def module_request(
     position: int,
     feedback: list[SavedFeedback] | None = None,
     avoided: Collection[str] = (),
+    personal: Personal = NO_PERSONAL,
 ) -> AiRequest[ModuleDetail]:
     if not 1 <= position <= len(outline.modules):
         raise ValueError(f"The outline has no module {position}.")
@@ -328,7 +372,7 @@ def module_request(
     )
     # The module's title is AI text, so it is named only inside the fenced outline.
     task = (
-        f"{describe_learner(basics, interview)}\n\n"
+        f"{describe_learner(basics, interview, personal)}\n\n"
         f"{fence('plan_outline', describe_outline(outline))}\n\n"
         f"{said}"
         f"{leave_out}"
@@ -348,8 +392,9 @@ def write_outline(
     basics: MarathonBasics,
     interview: SavedInterview,
     on_progress: ProgressCallback = ignore_progress,
+    personal: Personal = NO_PERSONAL,
 ) -> PlanOutline:
-    return ask_ai(channel, outline_request(basics, interview), on_progress)
+    return ask_ai(channel, outline_request(basics, interview, personal), on_progress)
 
 
 def write_module(
@@ -361,9 +406,12 @@ def write_module(
     on_progress: ProgressCallback = ignore_progress,
     feedback: list[SavedFeedback] | None = None,
     avoided: Collection[str] = (),
+    personal: Personal = NO_PERSONAL,
 ) -> GroundedModule:
     found = FoundLinks(on_progress)
-    request = module_request(basics, interview, outline, position, feedback, avoided)
+    request = module_request(
+        basics, interview, outline, position, feedback, avoided, personal
+    )
     detail = ask_ai(channel, request, found)
     return ground(detail, found, avoided)
 
@@ -431,7 +479,11 @@ def save_written_module(
     )
 
 
-def describe_learner(basics: MarathonBasics, interview: SavedInterview) -> str:
+def describe_learner(
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    personal: Personal = NO_PERSONAL,
+) -> str:
     """Everything the learner told the app, each part fenced as information."""
     lead_ins: dict[str, str] = {
         item: entry.lead_in for item, entry in CHECKLIST.items()
@@ -452,6 +504,7 @@ def describe_learner(basics: MarathonBasics, interview: SavedInterview) -> str:
         f"{fence('learner_review', chr(10).join(review) or '(nothing)')}\n\n"
         "The interview it came from:\n"
         f"{fence('learner_answers', chr(10).join(answers) or '(no questions)')}"
+        f"{describe_personal(personal)}"
     )
 
 

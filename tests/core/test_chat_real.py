@@ -16,6 +16,7 @@ from learning_marathon.core.chat import (
     fold_summary,
     load_file,
 )
+from learning_marathon.core.plan import Personal
 from learning_marathon.storage.chats import About, ChatMessage
 from learning_marathon.storage.plans import SavedModule, SavedPlan, SavedTrack
 
@@ -93,3 +94,14 @@ def test_a_real_reply_looks_at_an_attached_photo(qapp: object, tmp_path: Path) -
         files=[load_file(path, channel.reads)],
     )
     assert "red" in reply.text.lower()
+
+
+def test_a_real_reply_uses_what_the_learner_wrote_about_themselves() -> None:
+    personal = Personal("I always paint on A5 paper, in a small sketchbook.", "")
+    reply = answer(
+        ClaudeCodeChannel(),
+        describe_memory(Memory(BASICS, None, PLAN, [], personal), About(), ""),
+        [],
+        "What paper size do I usually paint on? Answer in a few words.",
+    )
+    assert "a5" in reply.text.lower()

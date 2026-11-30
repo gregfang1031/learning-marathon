@@ -74,6 +74,22 @@ def get_marathon(connection: sqlite3.Connection, marathon_id: int) -> Marathon |
     return Marathon(id=id_, basics=basics, created_at=created_at)
 
 
+def get_about_you(connection: sqlite3.Connection, marathon_id: int) -> str:
+    """What the learner wrote about themselves for this marathon, "" if nothing."""
+    row = connection.execute(
+        "SELECT about_you FROM marathons WHERE id = ?", (marathon_id,)
+    ).fetchone()
+    return row[0] if row is not None else ""
+
+
+def set_about_you(connection: sqlite3.Connection, marathon_id: int, text: str) -> None:
+    with connection:
+        connection.execute(
+            "UPDATE marathons SET about_you = ? WHERE id = ?",
+            (text.strip(), marathon_id),
+        )
+
+
 def list_marathon_ids(connection: sqlite3.Connection) -> list[int]:
     """Every marathon's id, the newest first."""
     return [

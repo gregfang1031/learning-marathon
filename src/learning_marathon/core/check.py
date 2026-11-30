@@ -28,7 +28,7 @@ from learning_marathon.core.guardrails import (
     normalize_link,
     with_ground_rules,
 )
-from learning_marathon.core.plan import describe_learner
+from learning_marathon.core.plan import NO_PERSONAL, Personal, describe_learner
 from learning_marathon.storage.checks import (
     CheckFinding,
     ModuleCheck,
@@ -269,9 +269,10 @@ def track_request(
     interview: SavedInterview,
     module: SavedModule,
     track: SavedTrack,
+    personal: Personal = NO_PERSONAL,
 ) -> AiRequest[TrackCheckReply]:
     task = (
-        f"{describe_learner(basics, interview)}\n\n"
+        f"{describe_learner(basics, interview, personal)}\n\n"
         f"{fence('module', describe_module(module))}\n\n"
         f"{fence('track', describe_track(track))}\n\n"
         "Check this track."
@@ -287,7 +288,10 @@ def track_request(
 
 
 def module_request(
-    basics: MarathonBasics, interview: SavedInterview, module: SavedModule
+    basics: MarathonBasics,
+    interview: SavedInterview,
+    module: SavedModule,
+    personal: Personal = NO_PERSONAL,
 ) -> AiRequest[ModuleCheckReply]:
     count = len(module.tracks)
     tracks = "\n\n".join(
@@ -298,7 +302,7 @@ def module_request(
         searches=MAX_SEARCHES_PER_TRACK * count, pages=MAX_PAGES_PER_TRACK * count
     )
     task = (
-        f"{describe_learner(basics, interview)}\n\n"
+        f"{describe_learner(basics, interview, personal)}\n\n"
         f"{fence('module', describe_module(module))}\n\n"
         f"{fence('tracks', tracks)}\n\n"
         "Check every track of this module, then whether it is learnable."
@@ -321,12 +325,14 @@ def check_track(
     track: SavedTrack,
     on_progress: ProgressCallback = ignore_progress,
     read_page: PageReader | None = None,
+    personal: Personal = NO_PERSONAL,
 ) -> TrackCheck:
     pages = OpenedPages(on_progress)
-    reply = ask_ai(channel, track_request(basics, interview, module, track), pages)
+    request = track_request(basics, interview, module, track, personal)
+    reply = ask_ai(channel, request, pages)
     entries: Entries = {1: (reply, track)}
     again = (
-        reread(channel, basics, interview, entries, pages, read_page)
+        reread(channel, basics, interview, entries, pages, read_page, personal)
         if read_page is not None
         else {}
     )
@@ -340,16 +346,18 @@ def check_module(
     module: SavedModule,
     on_progress: ProgressCallback = ignore_progress,
     read_page: PageReader | None = None,
+    personal: Personal = NO_PERSONAL,
 ) -> ModuleCheckResult:
     pages = OpenedPages(on_progress)
-    reply = ask_ai(channel, module_request(basics, interview, module), pages)
+    request = module_request(basics, interview, module, personal)
+    reply = ask_ai(channel, request, pages)
     # A reply with fewer entries than tracks leaves the rest unchecked, not guessed.
     entries: Entries = {
         n: (entry, track)
         for n, (entry, track) in enumerate(zip(reply.tracks, module.tracks), start=1)
     }
     again = (
-        reread(channel, basics, interview, entries, pages, read_page)
+        reread(channel, basics, interview, entries, pages, read_page, personal)
         if read_page is not None
         else {}
     )
@@ -403,6 +411,7 @@ def reread(
     entries: Entries,
     pages: OpenedPages,
     read_page: PageReader,
+    personal: Personal = NO_PERSONAL,
 ) -> dict[int, Again]:
     """Where a track's page didn't load for the AI's reader, the app reads it itself and
     one more call judges the unverified findings from those pages. A page the site doesn't
@@ -424,7 +433,7 @@ def reread(
             texts[url] = page.text[:REREAD_CHARACTERS]
     if not texts:
         return {}
-    request = rejudge_request(basics, interview, entries, waiting, texts)
+    request = rejudge_request(basics, interview, entries, waiting, texts, personal)
     reply = ask_ai(channel, request, pages.forward)
     # Only the pages this call was shown can verify what it says.
     shown = OpenedPages()
@@ -448,6 +457,7 @@ def rejudge_request(
     entries: Entries,
     waiting: dict[int, list[FindingDraft]],
     texts: dict[str, str],
+    personal: Personal = NO_PERSONAL,
 ) -> AiRequest[RejudgeReply]:
     findings = "\n\n".join(
         f"Track {n}\n{describe_track(entries[n][1])}\nFindings to judge again:\n"
@@ -461,7 +471,7 @@ def rejudge_request(
         fence("page", f"Address: {url}\n\n{text}") for url, text in texts.items()
     )
     task = (
-        f"{describe_learner(basics, interview)}\n\n"
+        f"{describe_learner(basics, interview, personal)}\n\n"
         f"{fence('findings', findings)}\n\n{shown}\n\n"
         "Judge these findings again from the pages given."
     )

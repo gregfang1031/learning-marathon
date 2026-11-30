@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import (
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QFrame,
@@ -57,6 +58,7 @@ from learning_marathon.core.chat import (
     load_file,
 )
 from learning_marathon.core.guardrails import normalize_link
+from learning_marathon.core.plan import NO_PERSONAL
 from learning_marathon.storage.chats import (
     About,
     ChatFile,
@@ -70,6 +72,7 @@ from learning_marathon.storage.chats import (
     rename_session,
     save_chat_feedback,
     save_summary,
+    set_use_profile,
     start_session,
     store_file,
 )
@@ -78,6 +81,7 @@ from learning_marathon.storage.interviews import get_interview
 from learning_marathon.storage.marathons import get_marathon
 from learning_marathon.storage.plans import SavedPlan, get_plan
 from learning_marathon.ui import theme
+from learning_marathon.ui.about_you import personal_for
 from learning_marathon.ui.activity import Activity
 from learning_marathon.ui.settings import saved_chat_memory
 from learning_marathon.ui.tasks import AiTasks
@@ -96,6 +100,7 @@ class Pending:
     session_id: int | None  # None: a new chat, saved together with this reply
     message: ChatMessage
     files: tuple[LoadedFile, ...] = ()
+    use_profile: bool = True  # for a new chat, kept with it when it is saved
 
 
 def about_choices(plan: SavedPlan | None) -> list[About]:
@@ -364,6 +369,7 @@ def file_filter(reads: frozenset[str]) -> str:
 
 class ChatPanel(QFrame):
     closed = Signal()
+    edit_profile = Signal()  # the learner wants to change their notes about themselves
 
     def __init__(
         self,
@@ -393,6 +399,7 @@ class ChatPanel(QFrame):
         ] = {}
         self.attached: list[LoadedFile] = []  # picked for the next message
         self.drafts: dict[int, str] = {}  # feedback notes being edited, by reply
+        self.new_chat_uses_profile = True  # "Use my profile" for a chat not saved yet
         self.reply_worker: AiWorker | None = None
         self.folding: dict[int, AiWorker] = {}  # summaries being rewritten, by session
 
@@ -422,10 +429,24 @@ class ChatPanel(QFrame):
         self.memory_button.toggled.connect(self.show_memory)
         self.delete_button = IconButton("trash", "Delete chat")
         self.delete_button.clicked.connect(self.ask_delete)
+        self.use_profile = QCheckBox("Use my profile")
+        self.use_profile.setChecked(True)
+        self.use_profile.setToolTip(
+            "Replies in this chat read what you wrote about yourself in Settings"
+        )
+        self.use_profile.toggled.connect(self.profile_toggled)
+        edit = QPushButton("edit profile")
+        edit.setProperty("role", "link")
+        edit.setFlat(True)
+        edit.clicked.connect(self.edit_profile.emit)
         tools = QHBoxLayout()
         tools.addWidget(self.memory_button)
         tools.addStretch()
         tools.addWidget(self.delete_button)
+        profile_row = QHBoxLayout()
+        profile_row.addWidget(self.use_profile)
+        profile_row.addWidget(edit)
+        profile_row.addStretch()
 
         self.confirm = QWidget()
         confirm_row = QHBoxLayout(self.confirm)
@@ -499,6 +520,7 @@ class ChatPanel(QFrame):
         layout.addLayout(top)
         layout.addWidget(self.rename_box)
         layout.addLayout(tools)
+        layout.addLayout(profile_row)
         layout.addWidget(self.confirm)
         layout.addWidget(self.message_scroll, stretch=1)
         layout.addWidget(self.memory_heading)
@@ -522,6 +544,7 @@ class ChatPanel(QFrame):
             self.marathon_id = marathon_id
             sessions = list_sessions(self.connection, marathon_id)
             self.session_id = sessions[0].id if sessions else None
+            self.new_chat_uses_profile = True  # another marathon's new chat starts on
             self.error.hide()
             self.saved_note.hide()
             self.confirm.hide()
@@ -568,6 +591,7 @@ class ChatPanel(QFrame):
             s.id != self.session_id for s in sessions
         ):
             self.session_id = None  # deleted
+            self.new_chat_uses_profile = True
         self.sessions.clear()
         if self.session_id is None:
             self.sessions.addItem(NEW_CHAT, None)
@@ -614,6 +638,9 @@ class ChatPanel(QFrame):
                     "its files, then open this chat again to get it back."
                 )
         self.show_files()  # the channel may have changed, and what it can read with it
+        self.use_profile.blockSignals(True)
+        self.use_profile.setChecked(self.profile_on())
+        self.use_profile.blockSignals(False)
         # A chat whose reply is being written can't be deleted until the reply lands.
         self.delete_button.setEnabled(
             self.session_id is not None and not self.pending_here()
@@ -658,6 +685,7 @@ class ChatPanel(QFrame):
 
     def new_chat(self) -> None:
         self.session_id = None
+        self.new_chat_uses_profile = True
         self.error.hide()
         self.saved_note.hide()
         self.confirm.hide()
@@ -709,12 +737,38 @@ class ChatPanel(QFrame):
             return
         sessions = list_sessions(self.connection, self.marathon_id)
         self.session_id = sessions[0].id if sessions else None
+        self.new_chat_uses_profile = True
         self.redraw()
         if left:
             self.say(
                 f"Chat deleted, but {len(left)} attached file copies couldn't be removed "
                 f"(open in another program?). They are in {self.folder}."
             )
+
+    # "Use my profile", kept with each chat.
+
+    def profile_on(self) -> bool:
+        if self.session_id is None:
+            return self.new_chat_uses_profile
+        try:
+            session = get_session(self.connection, self.session_id)
+        except sqlite3.Error:
+            return True
+        return session.use_profile if session is not None else True
+
+    def profile_toggled(self, on: bool) -> None:
+        if self.session_id is None:
+            self.new_chat_uses_profile = on
+        else:
+            try:
+                set_use_profile(self.connection, self.session_id, on)
+            except sqlite3.Error as error:
+                self.say(f"Couldn't save that: {error}")
+                self.use_profile.blockSignals(True)
+                self.use_profile.setChecked(not on)  # shows what is really kept
+                self.use_profile.blockSignals(False)
+        if self.memory_button.isChecked():
+            self.fill_memory()
 
     # The Memory view.
 
@@ -752,6 +806,9 @@ class ChatPanel(QFrame):
             get_interview(self.connection, self.marathon_id),
             get_plan(self.connection, self.marathon_id),
             get_feedback(self.connection, self.marathon_id),
+            personal_for(self.connection, self.marathon_id)
+            if self.use_profile.isChecked()
+            else NO_PERSONAL,
         )
         session = get_session(self.connection, session_id) if session_id else None
         summary = session.summary if session else ""
@@ -804,6 +861,7 @@ class ChatPanel(QFrame):
                 tuple(ChatFile(file.kind, file.name, "") for file in files),
             ),
             files,
+            self.use_profile.isChecked(),
         )
         self.waiting = pending
         self.input.clear()
@@ -821,8 +879,9 @@ class ChatPanel(QFrame):
             owner=self,
             activity=Activity(
                 "Chat reply",
-                f"About {about_words(about)}; your plan, progress and feedback; the "
-                f"chat's summary and its last {recent} exchanges",
+                f"About {about_words(about)}; your plan, progress and feedback"
+                f"{'; your profile' if pending.use_profile else ''}; the chat's summary "
+                f"and its last {recent} exchanges",
             ),
             log=self.tasks.activity,
         )
@@ -849,13 +908,21 @@ class ChatPanel(QFrame):
                 ),
             )
             if pending.session_id is None:
-                # A new chat is saved only now, with its first message and reply.
+                # A new chat is saved only now, with its first message and reply. If the
+                # learner changed "Use my profile" meanwhile, still on it, that is kept.
+                still_here = (
+                    self.marathon_id == pending.marathon_id and self.session_id is None
+                )
+                use_profile = (
+                    self.new_chat_uses_profile if still_here else pending.use_profile
+                )
                 saved = start_session(
                     self.connection,
                     pending.marathon_id,
                     message,
                     answer_message,
                     reply.title,
+                    use_profile,
                 )
                 if self.marathon_id == pending.marathon_id and self.session_id is None:
                     self.session_id = saved  # still on that new chat: it opens

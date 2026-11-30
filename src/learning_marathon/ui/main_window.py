@@ -94,6 +94,8 @@ class MainWindow(QMainWindow):
         self.building_page = BuildingPage(connection, channel, self.tasks)
         self.building_page.built.connect(self.plan_built)
         self.plan_page = PlanPage(connection, channel, self.tasks, attachments)
+        # The chat's "edit profile" opens the note in Global settings.
+        self.plan_page.chat.edit_profile.connect(self.open_global_settings)
         self.marathon_settings_page = MarathonSettingsPage(
             connection, channel, self.tasks
         )

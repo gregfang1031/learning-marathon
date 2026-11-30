@@ -52,6 +52,9 @@ class ChatSession:
     title: str  # "" until the AI names it
     summary: str  # "" until the first exchanges are folded into it
     folded: int  # how many of its exchanges the summary covers
+    use_profile: bool = (
+        True  # whether its replies read the learner's notes from Settings
+    )
 
 
 def start_session(
@@ -60,13 +63,14 @@ def start_session(
     message: ChatMessage,
     reply: ChatMessage,
     title: str = "",
+    use_profile: bool = True,
 ) -> int:
     """Save a new session with its first message and reply, all at once, so no session is
     ever left without them. Returns its id."""
     with connection:
         cursor = connection.execute(
-            "INSERT INTO chat_sessions (marathon_id, title) VALUES (?, ?)",
-            (marathon_id, title.strip()),
+            "INSERT INTO chat_sessions (marathon_id, title, use_profile) VALUES (?, ?, ?)",
+            (marathon_id, title.strip(), int(use_profile)),
         )
         assert cursor.lastrowid is not None
         insert_messages(connection, cursor.lastrowid, message, reply)
@@ -78,21 +82,36 @@ def list_sessions(
 ) -> list[ChatSession]:
     """A marathon's sessions, the one used last first."""
     return [
-        ChatSession(*row)
+        session_from(row)
         for row in connection.execute(
-            "SELECT id, title, summary, folded FROM chat_sessions"
+            "SELECT id, title, summary, folded, use_profile FROM chat_sessions"
             " WHERE marathon_id = ? ORDER BY updated_at DESC, id DESC",
             (marathon_id,),
         )
     ]
 
 
+def session_from(row: tuple[int, str, str, int, int]) -> ChatSession:
+    session_id, title, summary, folded, use_profile = row
+    return ChatSession(session_id, title, summary, folded, bool(use_profile))
+
+
 def get_session(connection: sqlite3.Connection, session_id: int) -> ChatSession | None:
     row = connection.execute(
-        "SELECT id, title, summary, folded FROM chat_sessions WHERE id = ?",
+        "SELECT id, title, summary, folded, use_profile FROM chat_sessions WHERE id = ?",
         (session_id,),
     ).fetchone()
-    return ChatSession(*row) if row is not None else None
+    return session_from(row) if row is not None else None
+
+
+def set_use_profile(
+    connection: sqlite3.Connection, session_id: int, use_profile: bool
+) -> None:
+    with connection:
+        connection.execute(
+            "UPDATE chat_sessions SET use_profile = ? WHERE id = ?",
+            (int(use_profile), session_id),
+        )
 
 
 def rename_session(connection: sqlite3.Connection, session_id: int, title: str) -> None:

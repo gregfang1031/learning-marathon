@@ -31,8 +31,11 @@ from learning_marathon.core.guardrails import (
 )
 from learning_marathon.core.interview import describe_basics
 from learning_marathon.core.plan import (
+    NO_PERSONAL,
+    Personal,
     describe_feedback,
     describe_learner,
+    describe_personal,
     module_finished,
     outline_from_plan,
 )
@@ -280,6 +283,8 @@ class Memory:
     interview: SavedInterview | None
     plan: SavedPlan | None
     feedback: list[SavedFeedback]
+    # The learner's own notes from Settings; empty when the chat's "Use my profile" is off.
+    personal: Personal = NO_PERSONAL
 
 
 def describe_memory(memory: Memory, about: About, summary: str) -> str:
@@ -287,9 +292,11 @@ def describe_memory(memory: Memory, about: About, summary: str) -> str:
 
     It is also what the Memory view shows the learner."""
     if memory.interview is not None:
-        learner = describe_learner(memory.basics, memory.interview)
+        learner = describe_learner(memory.basics, memory.interview, memory.personal)
     else:
-        learner = fence("learner_basics", describe_basics(memory.basics))
+        learner = fence(
+            "learner_basics", describe_basics(memory.basics)
+        ) + describe_personal(memory.personal)
     parts = [learner]
     if memory.plan is not None:
         parts.append(
