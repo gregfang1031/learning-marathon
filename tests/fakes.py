@@ -7,7 +7,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from learning_marathon.ai.channel import AiError, AiRequest
+from learning_marathon.ai.channel import AiError, AiRequest, FileKind
 from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
 
 
@@ -24,6 +24,8 @@ class ScriptedChannel:
 
     A reply may also be an AiError, which is raised instead, to test failures.
     """
+
+    reads: frozenset[FileKind] = frozenset({"photo", "pdf"})
 
     def __init__(self, replies: Iterable[BaseModel | AiError | WithProgress]) -> None:
         self.replies = list(replies)

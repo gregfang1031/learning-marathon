@@ -11,6 +11,7 @@ import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
 from datetime import date
+from pathlib import Path
 
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QResizeEvent
@@ -123,7 +124,11 @@ KIND_ICONS = {
 
 class PlanPage(QWidget):
     def __init__(
-        self, connection: sqlite3.Connection, channel: Channel, tasks: AiTasks
+        self,
+        connection: sqlite3.Connection,
+        channel: Channel,
+        tasks: AiTasks,
+        attachments: Path,
     ) -> None:
         super().__init__()
         self.connection = connection
@@ -194,7 +199,7 @@ class PlanPage(QWidget):
 
         # The chat sits on the right, beside both the tabs and the plan, and stays in
         # place while the plan scrolls. It starts hidden.
-        self.chat = ChatPanel(connection, channel, tasks)
+        self.chat = ChatPanel(connection, channel, tasks, attachments)
         self.chat.hide()
         self.chat.closed.connect(lambda: self.chat_button.setChecked(False))
         self.chat_button = IconButton("message-circle", "Chat")

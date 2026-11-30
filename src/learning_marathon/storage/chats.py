@@ -1,10 +1,15 @@
 """Saving and loading a marathon's chat sessions and their messages."""
 
 import sqlite3
-from dataclasses import dataclass
+import uuid
+from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal
 
+from learning_marathon.storage.feedback import SavedFeedback, insert_feedback
+
 Role = Literal["learner", "ai"]
+ChatFileKind = Literal["photo", "pdf", "text"]
 
 
 @dataclass(frozen=True)
@@ -22,10 +27,23 @@ class About:
 
 
 @dataclass(frozen=True)
+class ChatFile:
+    """A file attached to a learner's message. `stored` is its copy's name in the
+    attachments folder beside the database (see `store_file`)."""
+
+    kind: ChatFileKind
+    name: str
+    stored: str
+
+
+@dataclass(frozen=True)
 class ChatMessage:
     role: Role
     text: str
     about: About = About()
+    files: tuple[ChatFile, ...] = ()
+    saved_as_feedback: bool = False
+    id: int | None = field(default=None, compare=False)  # None until saved
 
 
 @dataclass(frozen=True)
@@ -85,10 +103,23 @@ def rename_session(connection: sqlite3.Connection, session_id: int, title: str) 
         )
 
 
-def delete_session(connection: sqlite3.Connection, session_id: int) -> None:
-    """Delete the session and every message in it."""
+def delete_session(
+    connection: sqlite3.Connection, session_id: int, folder: Path
+) -> list[str]:
+    """Delete the session, every message in it and its attached files' copies in
+    `folder`. Returns the names of copies that couldn't be removed (say, one open in
+    another program); the chat is gone either way."""
+    stored = [
+        name
+        for (name,) in connection.execute(
+            "SELECT stored FROM chat_files JOIN chat_messages"
+            " ON chat_messages.id = chat_files.message_id WHERE session_id = ?",
+            (session_id,),
+        )
+    ]
     with connection:
         connection.execute("DELETE FROM chat_sessions WHERE id = ?", (session_id,))
+    return remove_stored(folder, stored)
 
 
 def add_exchange(
@@ -119,11 +150,11 @@ def insert_messages(
     message: ChatMessage,
     reply: ChatMessage,
 ) -> None:
-    connection.executemany(
-        "INSERT INTO chat_messages"
-        " (session_id, role, text, about_module, about_track, about_title)"
-        " VALUES (?, ?, ?, ?, ?, ?)",
-        [
+    for entry in (message, reply):
+        cursor = connection.execute(
+            "INSERT INTO chat_messages"
+            " (session_id, role, text, about_module, about_track, about_title)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
             (
                 session_id,
                 entry.role,
@@ -131,22 +162,91 @@ def insert_messages(
                 entry.about.module,
                 entry.about.track,
                 entry.about.title,
-            )
-            for entry in (message, reply)
-        ],
-    )
+            ),
+        )
+        connection.executemany(
+            "INSERT INTO chat_files (message_id, position, kind, name, stored)"
+            " VALUES (?, ?, ?, ?, ?)",
+            [
+                (cursor.lastrowid, place, file.kind, file.name, file.stored)
+                for place, file in enumerate(entry.files, start=1)
+            ],
+        )
 
 
 def get_messages(connection: sqlite3.Connection, session_id: int) -> list[ChatMessage]:
-    """The session's messages, oldest first."""
+    """The session's messages, oldest first, with their files."""
+    files: dict[int, list[ChatFile]] = {}
+    for message_id, kind, name, stored in connection.execute(
+        "SELECT message_id, kind, name, stored FROM chat_files"
+        " JOIN chat_messages ON chat_messages.id = chat_files.message_id"
+        " WHERE session_id = ? ORDER BY chat_files.position",
+        (session_id,),
+    ):
+        files.setdefault(message_id, []).append(ChatFile(kind, name, stored))
     return [
-        ChatMessage(role, text, About(module, track, title))
-        for role, text, module, track, title in connection.execute(
-            "SELECT role, text, about_module, about_track, about_title"
-            " FROM chat_messages WHERE session_id = ? ORDER BY id",
+        ChatMessage(
+            role,
+            text,
+            About(module, track, title),
+            tuple(files.get(message_id, [])),
+            bool(saved),
+            message_id,
+        )
+        for message_id, role, text, module, track, title, saved in connection.execute(
+            "SELECT id, role, text, about_module, about_track, about_title,"
+            " saved_as_feedback FROM chat_messages WHERE session_id = ? ORDER BY id",
             (session_id,),
         )
     ]
+
+
+def save_chat_feedback(
+    connection: sqlite3.Connection,
+    marathon_id: int,
+    message_id: int,
+    feedback: SavedFeedback,
+) -> bool:
+    """Save a note from a reply as feedback and mark the reply saved, both or neither,
+    so a retry can never save it twice. Returns False if the reply is gone or was saved
+    already."""
+    with connection:
+        marked = connection.execute(
+            "UPDATE chat_messages SET saved_as_feedback = 1"
+            " WHERE id = ? AND role = 'ai' AND saved_as_feedback = 0",
+            (message_id,),
+        )
+        if marked.rowcount != 1:
+            return False
+        insert_feedback(connection, marathon_id, feedback)
+    return True
+
+
+def store_file(folder: Path, name: str, data: bytes) -> str:
+    """Keep a copy of a file the learner attached in `folder`, under a new name of its
+    own (so two files called photo.png never clash), and return that name. The copy is
+    written under a temporary name first, so a failed write leaves nothing half-made."""
+    stored = f"{uuid.uuid4().hex}{Path(name).suffix.lower()}"
+    folder.mkdir(parents=True, exist_ok=True)
+    part = folder / f"{stored}.part"
+    try:
+        part.write_bytes(data)
+        part.replace(folder / stored)
+    except OSError:
+        part.unlink(missing_ok=True)
+        raise
+    return stored
+
+
+def remove_stored(folder: Path, stored: list[str]) -> list[str]:
+    """Remove these copies, as far as possible. Returns the names that couldn't be."""
+    left: list[str] = []
+    for name in stored:
+        try:
+            (folder / name).unlink(missing_ok=True)
+        except OSError:
+            left.append(name)
+    return left
 
 
 def save_summary(

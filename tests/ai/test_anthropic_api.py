@@ -14,6 +14,7 @@ from learning_marathon.ai.anthropic_api import AnthropicChannel
 from learning_marathon.ai.channel import (
     AiError,
     AiRequest,
+    Attachment,
     ChannelUnavailableError,
     Tier,
 )
@@ -384,3 +385,15 @@ def test_cancel_closes_every_call_running_side_by_side() -> None:
     channel.streams.update(streams)
     channel.cancel()
     assert all(stream.closed for stream in streams)
+
+
+def test_photos_and_pdfs_go_with_the_task_as_content_blocks() -> None:
+    handle, sent = streamed(sse([text(REPLY_TEXT)]))
+    photo = Attachment("photo", "image/jpeg", b"jpg", "tree.jpg")
+    pdf = Attachment("pdf", "application/pdf", b"pdf", "notes.pdf")
+    request = AiRequest("Look.", "What is here?", Capital, attachments=(photo, pdf))
+    channel_for(handle).run(request)
+    content = sent[0]["messages"][0]["content"]
+    assert content[0] == {"type": "text", "text": "What is here?"}
+    assert [block["type"] for block in content[1:]] == ["image", "document"]
+    assert content[1]["source"]["media_type"] == "image/jpeg"

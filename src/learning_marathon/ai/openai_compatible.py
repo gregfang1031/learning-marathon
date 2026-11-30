@@ -9,6 +9,7 @@ gives the model two tools, `web_search` (through Tavily) and `open_page`, and ru
 channels' adapters give.
 """
 
+import base64
 import json
 import threading
 from collections.abc import Callable, Generator
@@ -25,6 +26,7 @@ from learning_marathon.ai.channel import (
     AiRequest,
     BadReplyError,
     ChannelUnavailableError,
+    FileKind,
 )
 from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
 from learning_marathon.ai.web_tools import WebTools
@@ -77,6 +79,9 @@ def make_client(base_url: str, key: str) -> openai.OpenAI:
 
 
 class OpenAiCompatibleChannel:
+    # These servers take photos (on models that can see), but no PDF block.
+    reads: frozenset[FileKind] = frozenset({"photo"})
+
     def __init__(
         self,
         base_url: str,
@@ -169,7 +174,7 @@ class OpenAiCompatibleChannel:
     ) -> ReplyT:
         messages: list[dict[str, Any]] = [
             {"role": "system", "content": request.instructions},
-            {"role": "user", "content": request.task},
+            {"role": "user", "content": user_content(request)},
         ]
         extra: dict[str, Any] = {"tools": tools} if tools else {}
         if not self.takes_schema:
@@ -319,6 +324,24 @@ def assistant_turn(message: Any) -> dict[str, Any]:
             for call in message.tool_calls
         ],
     }
+
+
+def user_content(request: AiRequest[Any]) -> str | list[dict[str, Any]]:
+    """The task, with any photos as data addresses, the way these servers take images."""
+    if not request.attachments:
+        return request.task
+    content: list[dict[str, Any]] = [{"type": "text", "text": request.task}]
+    for file in request.attachments:
+        if file.kind != "photo":
+            raise AiError(f"This channel can't read {file.name}: it takes no PDFs.")
+        data = base64.b64encode(file.data).decode("ascii")
+        content.append(
+            {
+                "type": "image_url",
+                "image_url": {"url": f"data:{file.media_type};base64,{data}"},
+            }
+        )
+    return content
 
 
 def run_tool(

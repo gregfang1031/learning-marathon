@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 import pytest
 from fakes import ScriptedChannel
+from folders import attachments
 from pytestqt.qtbot import QtBot
 
 from learning_marathon.ai.channel import ChannelUnavailableError
@@ -36,7 +37,7 @@ def every_channel_works(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def window_for(qtbot: QtBot, connection: sqlite3.Connection) -> MainWindow:
-    window = MainWindow(connection, ChosenChannel(ScriptedChannel([])))
+    window = MainWindow(connection, ChosenChannel(ScriptedChannel([])), attachments())
     qtbot.addWidget(window)
     return window
 

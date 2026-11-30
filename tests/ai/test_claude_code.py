@@ -1,5 +1,6 @@
 """Tests for the Claude Code channel with `subprocess.Popen` replaced, so nothing is really run."""
 
+import base64
 import io
 import json
 import os
@@ -17,6 +18,7 @@ from learning_marathon.ai import claude_code
 from learning_marathon.ai.channel import (
     AiError,
     AiRequest,
+    Attachment,
     BadReplyError,
     Channel,
     ChannelUnavailableError,
@@ -553,3 +555,30 @@ def test_the_sign_in_check_reads_only_logged_in(
         with pytest.raises(ChannelUnavailableError, match="claude auth login"):
             ClaudeCodeChannel().test()
     assert ran == [[FAKE_CLAUDE, "auth", "status"]]
+
+
+PHOTO = Attachment("photo", "image/png", b"png bytes", "lake.png")
+PDF = Attachment("pdf", "application/pdf", b"%PDF bytes", "notes.pdf")
+
+
+def test_files_go_in_as_one_json_message_with_tools_still_off(
+    fake_run: FakeRun,
+) -> None:
+    request = AiRequest("Look.", "What is in these?", Capital, attachments=(PHOTO, PDF))
+    ClaudeCodeChannel().run(request)
+    command = fake_run.command
+    assert command[command.index("--input-format") + 1] == "stream-json"
+    assert command[command.index("--tools") + 1] == ""
+    message = json.loads(fake_run.stdin.written)
+    assert message["type"] == "user"
+    text, photo, pdf = message["message"]["content"]
+    assert text == {"type": "text", "text": "What is in these?"}
+    assert photo["type"] == "image" and photo["source"]["media_type"] == "image/png"
+    assert base64.b64decode(photo["source"]["data"]) == b"png bytes"
+    assert pdf["type"] == "document"
+    assert pdf["source"]["media_type"] == "application/pdf"
+
+
+def test_a_task_without_files_still_goes_in_as_plain_text(fake_run: FakeRun) -> None:
+    ClaudeCodeChannel().run(REQUEST)
+    assert "--input-format" not in fake_run.command

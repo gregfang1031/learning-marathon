@@ -5,7 +5,7 @@ Every screen holds this one object; picking another channel swaps what it sends 
 
 from pydantic import BaseModel
 
-from learning_marathon.ai.channel import AiRequest, Channel
+from learning_marathon.ai.channel import AiRequest, Channel, FileKind
 from learning_marathon.ai.progress import ProgressCallback, ignore_progress
 
 
@@ -16,6 +16,10 @@ class ChosenChannel:
     def use(self, channel: Channel) -> None:
         """Send work to `channel` from now on. Only called while no AI work runs."""
         self.current = channel
+
+    @property
+    def reads(self) -> frozenset[FileKind]:
+        return self.current.reads
 
     def run[ReplyT: BaseModel](
         self,

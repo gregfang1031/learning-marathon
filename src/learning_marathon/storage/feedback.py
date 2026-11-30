@@ -4,7 +4,9 @@ import sqlite3
 from dataclasses import dataclass
 from typing import Literal
 
-FeedbackKind = Literal["review", "regenerate"]
+# review: the module form; regenerate: advice for writing it again; chat: a note the
+# learner saved from a chat reply, in words they edited.
+FeedbackKind = Literal["review", "regenerate", "chat"]
 Difficulty = Literal["too_easy", "about_right", "too_hard"]
 TimeTaken = Literal["less", "about", "more"]
 Fit = Literal["liked", "ok", "not_for_me"]
@@ -24,20 +26,27 @@ def add_feedback(
     connection: sqlite3.Connection, marathon_id: int, feedback: SavedFeedback
 ) -> None:
     with connection:
-        connection.execute(
-            "INSERT INTO module_feedback"
-            " (marathon_id, module_position, kind, difficulty, time_taken, fit, note)"
-            " VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                marathon_id,
-                feedback.module_position,
-                feedback.kind,
-                feedback.difficulty,
-                feedback.time_taken,
-                feedback.fit,
-                feedback.note.strip(),
-            ),
-        )
+        insert_feedback(connection, marathon_id, feedback)
+
+
+def insert_feedback(
+    connection: sqlite3.Connection, marathon_id: int, feedback: SavedFeedback
+) -> None:
+    """Add the row inside a transaction the caller holds."""
+    connection.execute(
+        "INSERT INTO module_feedback"
+        " (marathon_id, module_position, kind, difficulty, time_taken, fit, note)"
+        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        (
+            marathon_id,
+            feedback.module_position,
+            feedback.kind,
+            feedback.difficulty,
+            feedback.time_taken,
+            feedback.fit,
+            feedback.note.strip(),
+        ),
+    )
 
 
 def get_feedback(

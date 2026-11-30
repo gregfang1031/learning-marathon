@@ -36,6 +36,9 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
   ([ADR-0010](docs/decisions/0010-chat-memory.md)). It can search the web, with the same rule:
   only links its own searches returned. Past chats are kept to reopen, and the Memory view
   shows exactly what your next message is sent with.
+- **Feedback on your own work.** Attach a photo of what you made, a PDF or your code to a chat
+  message. Under any reply, "Save as feedback" lets you cut the reply down to what matters and
+  save it; later modules are written with it, alongside your module ratings.
 - **Every AI call in view.** The AI activity tab shows each call as it runs: what it was asked,
   each search, each page it opened, and the result.
 - **Your choice of AI.** Headless Claude Code on your own sign-in, the Anthropic API with your own
@@ -79,8 +82,22 @@ From real runs of the app, with the example marathon "Blender from zero".
     <td><img src="docs/images/marathon-settings.png" alt="Marathon settings"><br>Sites this marathon leaves out.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/global-settings.png" alt="Global settings"><br>Global settings: appearance, interview length, AI channel.</td>
+    <td><img src="docs/images/global-settings.png" alt="Global settings"><br>Global settings: appearance, interview length, chat memory, AI channel.</td>
     <td><img src="docs/images/ai-activity.png" alt="AI activity"><br>AI activity: every call and its steps.</td>
+  </tr>
+</table>
+
+The chat, drawn from example data (a made-up watercolor marathon and replies written for the
+pictures), not a real run:
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/images/chat.png" alt="The chat beside the plan"><br>The chat beside the plan, about one track: a photo of your work, a reply, and a file ready to send.</td>
+    <td width="50%"><img src="docs/images/chat-save-as-feedback.png" alt="Save as feedback"><br>Save as feedback: cut a reply down to what later modules should know.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/chat-saved-as-feedback.png" alt="Saved as feedback"><br>Saved: modules written from now on read it.</td>
+    <td><img src="docs/images/chat-memory.png" alt="Memory view"><br>Memory: exactly what your next message is sent with.</td>
   </tr>
 </table>
 
@@ -92,7 +109,9 @@ From real runs of the app, with the example marathon "Blender from zero".
 | Anthropic API | An API key from [console.anthropic.com](https://console.anthropic.com), billed per use | Anthropic, on your API account |
 | OpenAI-compatible | A server address and model name, an API key if the server needs one, and a [Tavily](https://tavily.com) key for web search | The server you enter; web searches go to Tavily |
 
-Your marathons and chats are kept in one SQLite file in your Windows app data folder. API keys are kept in
+Your marathons and chats are kept in one SQLite file in your Windows app data folder, and
+files you attach to a chat in an `attachments` folder beside it. A file is sent to your AI
+channel once, with the message it is attached to. API keys are kept in
 Windows Credential Manager, never in that file or in the app's settings.
 
 ## Requirements
@@ -142,8 +161,6 @@ uv run python evals/run_eval.py
 
 Planned, not built yet:
 
-- Feedback on your own work in the chat: attach a photo, a PDF or code, and save a reply as
-  feedback that later modules are written from.
 - A pacing dashboard that notices when you fall behind and lets you choose: keep the date, move
   it, or trim the plan.
 - Resuming an unfinished interview where you left it.

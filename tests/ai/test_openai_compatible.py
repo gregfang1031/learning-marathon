@@ -13,6 +13,7 @@ from pydantic import BaseModel
 from learning_marathon.ai.channel import (
     AiError,
     AiRequest,
+    Attachment,
     BadReplyError,
     ChannelUnavailableError,
 )
@@ -315,3 +316,22 @@ def test_cancel_closes_every_call_running_side_by_side() -> None:
     channel.webs_in_use.update(webs)  # type: ignore[arg-type]
     channel.cancel()
     assert all(item.closed for item in clients + webs)
+
+
+def test_a_photo_goes_as_a_data_address_and_a_pdf_is_refused() -> None:
+    handle, sent = server(completion(json.dumps({"city": "Paris"})))
+    photo = Attachment("photo", "image/png", b"png", "lake.png")
+    request = AiRequest("Look.", "What is here?", Capital, attachments=(photo,))
+    Setup(handle).channel.run(request)
+    text_part, image = sent[0]["messages"][1]["content"]
+    assert text_part == {"type": "text", "text": "What is here?"}
+    assert image["image_url"]["url"] == "data:image/png;base64,cG5n"
+
+    pdf = Attachment("pdf", "application/pdf", b"pdf", "notes.pdf")
+    with pytest.raises(AiError, match="takes no PDFs"):
+        Setup(handle).channel.run(
+            AiRequest("Look.", "What?", Capital, attachments=(pdf,))
+        )
+    assert OpenAiCompatibleChannel("", "", lambda: None, lambda: None).reads == {
+        "photo"
+    }

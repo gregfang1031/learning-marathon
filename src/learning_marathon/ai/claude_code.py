@@ -21,7 +21,9 @@ from learning_marathon.ai.channel import (
     AiRequest,
     BadReplyError,
     ChannelUnavailableError,
+    FileKind,
     Tier,
+    file_block,
 )
 from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_progress
 
@@ -45,6 +47,9 @@ WEB_FETCH_TOOL = "WebFetch"
 
 
 class ClaudeCodeChannel:
+    # Photos and PDFs travel inside the message, so the run still needs no file tools.
+    reads: frozenset[FileKind] = frozenset({"photo", "pdf"})
+
     def __init__(self) -> None:
         # Calls run on background threads, a chat beside other work, and cancel() comes
         # from the main thread, so the running processes are shared under a lock.
@@ -112,7 +117,9 @@ class ClaudeCodeChannel:
                 for progress in progress_from_event(event):
                     on_progress(progress)
 
-            completed = self.run_process(command, request.task, empty_folder, read)
+            completed = self.run_process(
+                command, task_input(request), empty_folder, read
+            )
         return parse_reply(result, completed, request.reply_type)
 
     def run_process(
@@ -239,6 +246,8 @@ def build_command[ReplyT: BaseModel](
     else:
         # No tools at all: the run can't read files, run commands or browse.
         tools = ["--tools", ""]
+    # A task with files goes in as one JSON message of content blocks (see task_input).
+    files = ["--input-format", "stream-json"] if request.attachments else []
     return [
         executable,
         "--print",
@@ -253,12 +262,24 @@ def build_command[ReplyT: BaseModel](
         "--system-prompt-file",
         str(instructions_file),
         *tools,
+        *files,
         # Ignore the user's own CLAUDE.md, plugins, hooks and MCP servers, so every
         # computer gets the same behavior.
         "--safe-mode",
         # Keep the run out of the user's Claude Code history.
         "--no-session-persistence",
     ]
+
+
+def task_input(request: AiRequest[Any]) -> str:
+    """What the run reads on its input: the task as text, or, with files, one user message
+    whose content is the task followed by each file (tested on Claude Code 2.1.325)."""
+    if not request.attachments:
+        return request.task
+    content = [{"type": "text", "text": request.task}]
+    content.extend(file_block(file) for file in request.attachments)
+    message = {"type": "user", "message": {"role": "user", "content": content}}
+    return json.dumps(message) + "\n"
 
 
 def child_environment() -> dict[str, str]:

@@ -159,7 +159,8 @@ How to write the tracks:
   - Fit: if a module wasn't for them, change the kind of activities and sources (for example
     more hands-on making, or a different teaching style), guided by how they said they learn.
   - Their own words matter most. Later feedback outweighs earlier feedback, and a pattern
-    across modules outweighs a single remark.
+    across modules outweighs a single remark. Notes saved from a chat are a reply about their
+    own work or questions, which they edited and chose to keep: treat them as their feedback.
   - If they asked for this module to be written again, fix each point they raised, and keep
     what they didn't complain about.
 
@@ -525,6 +526,9 @@ def describe_feedback(feedback: list[SavedFeedback], outline: PlanOutline) -> st
             outline.modules[index].title if 0 <= index < len(outline.modules) else ""
         )
         module = f"Module {entry.module_position}" + (f" ({title})" if title else "")
+        if entry.kind == "chat":
+            lines.append(f"{module}, a note they saved from a chat: {entry.note}")
+            continue
         if entry.kind == "regenerate":
             lines.append(
                 f"{module}, asked to write it again: {entry.note or '(no reason)'}"
