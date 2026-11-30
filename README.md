@@ -30,6 +30,10 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
   fixes" hands what it found to a rewrite. How "verified" is decided:
   [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
 - **Progress.** Tick or skip tracks; progress is counted in minutes of the plan.
+- **About you.** Write a note about yourself once in Global settings (your devices, budget, how
+  you like to learn), and one for a single marathon in its Settings. Plans, modules, checks and
+  chat replies read both; where they disagree, the more specific wins. The interview doesn't
+  read them, so each new goal is still asked about from the start.
 - **A chat beside the plan.** Ask about the whole marathon, a module or one track. Each reply is
   written from your plan, your progress and your feedback as they are saved, plus a summary of
   the chat and its latest messages, so a long chat doesn't forget or drift
@@ -79,10 +83,10 @@ From real runs of the app, with the example marathon "Blender from zero".
   </tr>
   <tr>
     <td><img src="docs/images/home.png" alt="Home"><br>Home: every marathon and how far along it is.</td>
-    <td><img src="docs/images/marathon-settings.png" alt="Marathon settings"><br>Sites this marathon leaves out.</td>
+    <td><img src="docs/images/marathon-settings.png" alt="Marathon settings"><br>A marathon's own Settings: about you for this plan, and sites it leaves out.</td>
   </tr>
   <tr>
-    <td><img src="docs/images/global-settings.png" alt="Global settings"><br>Global settings: appearance, interview length, chat memory, AI channel.</td>
+    <td><img src="docs/images/global-settings.png" alt="Global settings"><br>Global settings: about you, appearance, interview length, chat memory, AI channel.</td>
     <td><img src="docs/images/ai-activity.png" alt="AI activity"><br>AI activity: every call and its steps.</td>
   </tr>
 </table>

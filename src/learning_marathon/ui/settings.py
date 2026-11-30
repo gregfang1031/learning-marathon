@@ -34,7 +34,9 @@ from learning_marathon.core.interview import (
     MAX_QUESTION_LIMIT,
     MIN_QUESTION_LIMIT,
 )
+from learning_marathon.storage.marathons import get_about_you, set_about_you
 from learning_marathon.ui import theme
+from learning_marathon.ui.about_you import AboutYouBox, save_about_you, saved_about_you
 from learning_marathon.ui.avoid_settings import (
     AppSites,
     MarathonSites,
@@ -246,6 +248,19 @@ class GlobalSettingsPage(QWidget):
     def __init__(self, channel: Channel, tasks: AiTasks) -> None:
         super().__init__()
         self.panel = SettingsPanel()
+        # About you comes first, under the page's heading and its line.
+        self.about_you = AboutYouBox(
+            "ABOUT YOU",
+            "Anything about you the app should keep in mind in every marathon: your background, devic"
+            "es and apps, budget, how you like to learn and get feedback. Plans, modules, checks and "
+            "chat replies read it, not the interview. It stays on this computer and goes to your AI c"
+            "hannel with those calls.",
+            "For example: I'm a student with a Windows laptop and no budget for courses. I "
+            "learn best by making things, in sessions of about 40 minutes.",
+        )
+        self.about_you.show_store("everywhere", saved_about_you, save_about_you)
+        self.panel.inside.insertWidget(3, self.about_you)
+        self.panel.inside.insertSpacing(4, theme.SPACE_S)
         # The channel can be switched only when the app runs on the one the learner chose
         # (tests give the window a scripted channel instead).
         self.channels: ChannelSection | None = None
@@ -286,6 +301,14 @@ class MarathonSettingsPage(QWidget):
         inside.addWidget(make_label("heading", "Settings"))
         inside.addWidget(self.only_for)
         inside.addSpacing(theme.SPACE_S)
+        self.about_you = AboutYouBox(
+            "ABOUT YOU, FOR THIS MARATHON",
+            "Anything about you for this learning plan only. Read with your note in Global settings; "
+            "where they differ, this one comes first, then this marathon's interview.",
+            "For example: for this one I can only practise on weekends, in longer sessions.",
+        )
+        inside.addWidget(self.about_you)
+        inside.addSpacing(theme.SPACE_S)
         inside.addWidget(
             sites_section(
                 self.sites,
@@ -303,3 +326,8 @@ class MarathonSettingsPage(QWidget):
             f"Only for {title}." if title else "Only for this learning plan."
         )
         self.sites.show_store(MarathonSites(self.connection, marathon_id), marathon_id)
+        self.about_you.show_store(
+            marathon_id,
+            lambda: get_about_you(self.connection, marathon_id),
+            lambda text: set_about_you(self.connection, marathon_id, text),
+        )

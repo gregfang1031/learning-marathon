@@ -155,9 +155,12 @@ def module_based_on(
     answers: int,
     avoided: Sequence[str],
     feedback: Sequence[object] = (),
+    profile: bool = False,
 ) -> str:
     """What a module write is based on, in one short line."""
     parts = [f"its goal: {focus}", f"{minutes} min", f"{answers} interview answers"]
+    if profile:
+        parts.append("your profile")
     if feedback:
         parts.append(f"{len(feedback)} feedback notes")
     if avoided:

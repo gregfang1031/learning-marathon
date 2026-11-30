@@ -381,6 +381,13 @@ def style_sheet(palette: Palette) -> str:
         padding: 2px 0;
     }}
     QLabel[role="track_title"] {{ font-weight: 600; }}
+    QPushButton[role="link"] {{
+        background: transparent;
+        border: none;
+        color: {p.accent};
+        padding: 2px 4px;
+        text-decoration: underline;
+    }}
     QFrame[role="chat_panel"] {{
         background: {p.surface};
         border-left: 1px solid {p.border};

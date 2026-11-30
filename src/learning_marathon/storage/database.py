@@ -226,6 +226,13 @@ MIGRATIONS: list[str] = [
     DROP TABLE module_feedback;
     ALTER TABLE module_feedback_new RENAME TO module_feedback;
     """,
+    # 12: what the learner writes about themselves for one marathon, in its Settings (their
+    # notes for every marathon are an app setting), and whether a chat reads both.
+    """
+    ALTER TABLE marathons ADD COLUMN about_you TEXT NOT NULL DEFAULT '';
+    ALTER TABLE chat_sessions ADD COLUMN use_profile INTEGER NOT NULL DEFAULT 1
+        CHECK (use_profile IN (0, 1));
+    """,
 ]
 
 

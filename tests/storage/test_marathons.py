@@ -7,7 +7,9 @@ import pytest
 from learning_marathon.storage.marathons import (
     MarathonBasics,
     add_marathon,
+    get_about_you,
     get_marathon,
+    set_about_you,
 )
 
 BASICS = MarathonBasics(
@@ -57,3 +59,12 @@ def test_database_refuses_invalid_basics(
     with pytest.raises(sqlite3.IntegrityError):
         add_marathon(connection, bad_basics)
     assert connection.execute("SELECT COUNT(*) FROM marathons").fetchone() == (0,)
+
+
+def test_a_marathons_own_note_about_the_learner_is_kept(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    assert get_about_you(connection, marathon_id) == ""
+    set_about_you(connection, marathon_id, "  Weekends only.  ")
+    assert get_about_you(connection, marathon_id) == "Weekends only."

@@ -44,6 +44,7 @@ from learning_marathon.core.check import (
 )
 from learning_marathon.core.guardrails import normalize_link
 from learning_marathon.core.plan import (
+    NO_PERSONAL,
     GroundedModule,
     Schedule,
     can_write,
@@ -73,6 +74,7 @@ from learning_marathon.storage.plans import (
     set_track_state,
 )
 from learning_marathon.ui import theme
+from learning_marathon.ui.about_you import personal_for
 from learning_marathon.ui.activity import (
     Activity,
     ActivityLog,
@@ -469,9 +471,12 @@ class PlanPage(QWidget):
             return
         try:
             interview = get_interview(self.connection, marathon_id)
+            personal = personal_for(self.connection, marathon_id)
         except sqlite3.Error as error:
-            interview = None
-            reason = f"Couldn't read the interview: {error}"
+            interview, personal = None, NO_PERSONAL
+            reason = (
+                f"Couldn't read the interview or your notes about yourself: {error}"
+            )
         else:
             reason = "Couldn't read the interview this plan came from."
         if interview is None or self.basics is None:
@@ -483,13 +488,20 @@ class PlanPage(QWidget):
             label = f"Checking module {index + 1}"
             activity = Activity(
                 f"Checking module {index + 1}: “{module.title}”",
-                f"{len(module.tracks)} tracks · their links · your interview answers",
+                f"{len(module.tracks)} tracks · their links · your interview answers"
+                f"{' · your profile' if personal.written else ''}",
             )
 
             def job(progress: ProgressCallback) -> object:
                 with app_reader() as read_page:
                     return check_module(
-                        self.channel, basics, interview, module, progress, read_page
+                        self.channel,
+                        basics,
+                        interview,
+                        module,
+                        progress,
+                        read_page,
+                        personal,
                     )
 
         else:
@@ -497,7 +509,8 @@ class PlanPage(QWidget):
             label = f"Checking {track.title}"
             activity = Activity(
                 f"Checking a track: “{track.title}”",
-                f"its knowledge · {len(track.sources)} links · your interview answers",
+                f"its knowledge · {len(track.sources)} links · your interview answers"
+                f"{' · your profile' if personal.written else ''}",
             )
 
             def job(progress: ProgressCallback) -> object:
@@ -510,6 +523,7 @@ class PlanPage(QWidget):
                         track,
                         progress,
                         read_page,
+                        personal,
                     )
 
         self.tasks.start(marathon_id, label)
@@ -631,6 +645,7 @@ class PlanPage(QWidget):
                 )
             feedback = get_feedback(self.connection, self.marathon_id)
             avoided = avoided_sites(self.connection, self.marathon_id)
+            personal = personal_for(self.connection, self.marathon_id)
         except sqlite3.Error as error:
             self.show_error(f"Couldn't read the plan's details: {error}")
             return
@@ -649,6 +664,7 @@ class PlanPage(QWidget):
                 count_answers(t.answer for t in interview.turns),
                 avoided,
                 feedback,
+                profile=personal.written,
             ),
         )
 
@@ -662,6 +678,7 @@ class PlanPage(QWidget):
                 progress,
                 feedback,
                 avoided,
+                personal,
             )
 
         self.regenerating = False

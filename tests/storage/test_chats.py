@@ -16,6 +16,7 @@ from learning_marathon.storage.chats import (
     rename_session,
     save_chat_feedback,
     save_summary,
+    set_use_profile,
     start_session,
     store_file,
 )
@@ -254,3 +255,17 @@ def test_feedback_from_before_chats_survives_the_upgrade_and_chat_notes_fit() ->
         SavedFeedback(2, "chat", note="Edges bleed"),
     ]
     connection.close()
+
+
+def test_a_chat_keeps_whether_it_uses_the_profile(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon = add_marathon(connection, BASICS)
+    on = new_session(connection, marathon)
+    off = start_session(connection, marathon, *exchange("x"), use_profile=False)
+    saved_on, saved_off = get_session(connection, on), get_session(connection, off)
+    assert saved_on is not None and saved_on.use_profile
+    assert saved_off is not None and not saved_off.use_profile
+    set_use_profile(connection, off, True)
+    again = get_session(connection, off)
+    assert again is not None and again.use_profile
