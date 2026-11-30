@@ -208,6 +208,8 @@ class MainWindow(QMainWindow):
             self.building_page.show_load_error(error)  # See my plan tries again
             return
         self.show_page(self.plan_page, marathon_id)
+        # Module 1 was just written for the first time: check while writing, if it's on.
+        self.plan_page.auto_check(marathon_id, 0)
 
     def load_plan(self, marathon_id: int) -> str | None:
         """Put the plan as saved on the plan page, so it is the same after the app is

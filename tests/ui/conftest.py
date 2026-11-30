@@ -19,6 +19,9 @@ def private_settings(tmp_path: Path) -> Iterator[None]:
     QSettings.setPath(
         QSettings.Format.IniFormat, QSettings.Scope.UserScope, str(tmp_path)
     )
+    # Check while writing is on in the app; tests that are about it turn it on, so the
+    # others keep their scripted replies to the write itself.
+    QSettings().setValue("plan/check_while_writing", "false")
     yield
 
 

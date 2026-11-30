@@ -546,11 +546,11 @@ def test_a_failed_save_saves_again_without_asking_the_ai(
     real_save = plan_page.save_written_module
     calls: list[int] = []
 
-    def save_once_failing(*args: object) -> None:
+    def save_once_failing(*args: object, **kwargs: object) -> None:
         calls.append(1)
         if len(calls) == 1:
             raise sqlite3.OperationalError("database is locked")
-        real_save(*args)  # type: ignore[arg-type]
+        real_save(*args, **kwargs)  # type: ignore[arg-type]
 
     monkeypatch.setattr(plan_page, "save_written_module", save_once_failing)
     page, channel = page_with_interview(qtbot, connection, [MODULE_2])

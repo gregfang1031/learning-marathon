@@ -208,3 +208,19 @@ def test_sources_saved_before_needs_lines_existed_have_none(
     source = plan.modules[0].tracks[0].sources[0]
     assert source.needs == ""  # unknown, not guessed
     connection.close()
+
+
+def test_a_module_written_again_from_a_check_says_so_until_written_again(
+    connection: sqlite3.Connection,
+) -> None:
+    marathon_id = add_marathon(connection, BASICS)
+    save_outline(
+        connection, marathon_id, "o", [SavedModule("Washes", "f", "", "o", 60)]
+    )
+    track = SavedTrack("Flat wash", "Load the brush.", ["Paint."], 20)
+    save_module_tracks(connection, marathon_id, 1, [track], revised_from_check=3)
+    plan = get_plan(connection, marathon_id)
+    assert plan is not None and plan.modules[0].revised_from_check == 3
+    save_module_tracks(connection, marathon_id, 1, [track])  # the learner's own rewrite
+    plan = get_plan(connection, marathon_id)
+    assert plan is not None and plan.modules[0].revised_from_check == 0
