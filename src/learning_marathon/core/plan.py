@@ -410,7 +410,13 @@ def write_module(
 ) -> GroundedModule:
     found = FoundLinks(on_progress)
     request = module_request(
-        basics, interview, outline, position, feedback, avoided, personal
+        basics,
+        interview,
+        outline,
+        position,
+        feedback,
+        avoided,
+        personal,
     )
     detail = ask_ai(channel, request, found)
     return ground(detail, found, avoided)
@@ -456,6 +462,7 @@ def save_written_module(
     marathon_id: int,
     position: int,
     module: GroundedModule,
+    revised_from_check: int = 0,
 ) -> None:
     save_module_tracks(
         connection,
@@ -476,6 +483,7 @@ def save_written_module(
         ],
         module.dropped_sources,
         module.results_unreadable,
+        revised_from_check,
     )
 
 

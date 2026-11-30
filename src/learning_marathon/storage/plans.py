@@ -53,6 +53,9 @@ class SavedModule:
     # The module's searches ran, but the app couldn't read their results.
     results_unreadable: bool = False
     check: ModuleCheck | None = None  # its learnability check, None until checked
+    # Written again from this many findings of the check while writing, and not checked
+    # since; 0 when it wasn't (ADR-0011).
+    revised_from_check: int = 0
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,7 @@ def save_module_tracks(
     tracks: list[SavedTrack],
     dropped_sources: int = 0,
     results_unreadable: bool = False,
+    revised_from_check: int = 0,
 ) -> None:
     """Save one module's tracks and sources, replacing any it had."""
     with connection:
@@ -115,9 +119,9 @@ def save_module_tracks(
             raise ValueError(f"Marathon {marathon_id} has no module {position}.")
         module_id = row[0]
         connection.execute(
-            "UPDATE plan_modules SET dropped_sources = ?, results_unreadable = ?"
-            " WHERE id = ?",
-            (dropped_sources, int(results_unreadable), module_id),
+            "UPDATE plan_modules SET dropped_sources = ?, results_unreadable = ?,"
+            " revised_from_check = ? WHERE id = ?",
+            (dropped_sources, int(results_unreadable), revised_from_check, module_id),
         )
         # Written again, the module loses its checks: they judged the old text.
         clear_module_check(connection, module_id)
@@ -172,9 +176,11 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
         minutes,
         dropped,
         unreadable,
+        revised,
     ) in connection.execute(
         "SELECT id, title, focus, builds_on, outcome, minutes, dropped_sources,"
-        " results_unreadable FROM plan_modules WHERE marathon_id = ? ORDER BY position",
+        " results_unreadable, revised_from_check FROM plan_modules"
+        " WHERE marathon_id = ? ORDER BY position",
         (marathon_id,),
     ).fetchall():
         tracks = []
@@ -226,6 +232,7 @@ def get_plan(connection: sqlite3.Connection, marathon_id: int) -> SavedPlan | No
                 dropped,
                 bool(unreadable),
                 get_module_check(connection, module_id),
+                revised,
             )
         )
     return SavedPlan(overview=row[0], modules=modules)

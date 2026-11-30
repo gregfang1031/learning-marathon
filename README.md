@@ -27,7 +27,12 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
   says what it costs and what it needs, and sites you choose to leave out are never linked.
 - **Checks you can see.** The AI opens the pages behind a track and judges its facts and links;
   each track gets a badge (Verified, Unverified or Problem found), and "Write again with these
-  fixes" hands what it found to a rewrite. How "verified" is decided:
+  fixes" hands what it found to a rewrite.
+- **Checked while it's written.** When a module is first written, a writer agent drafts it and
+  a separate, stronger checker agent checks it once; if the checker finds a problem or a gap,
+  its fixes go back to the writer for one rewrite, which replaces the draft. The draft shows
+  meanwhile, marked "Checking…" ([ADR-0011](docs/decisions/0011-check-while-writing.md)). It
+  can be switched off in Global settings. How "verified" is decided:
   [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
 - **Progress.** Tick or skip tracks; progress is counted in minutes of the plan.
 - **About you.** Write a note about yourself once in Global settings (your devices, budget, how
@@ -53,10 +58,12 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
 ```mermaid
 flowchart LR
     A[Basics] --> B[AI interview] --> C[Review card] --> D[Outline]
-    D --> E[Module with real links] --> F{Check}
+    D --> W[Writer drafts a module with real links] --> K[Checker checks it once]
+    K -- problems --> E[Writer rewrites it with the fixes] --> H[Tick off tracks]
+    K -- no problems --> H
+    H --> F{Check again?}
     F -- issues --> G[Write again with the fixes] --> F
-    F -- verified --> H[Tick off tracks]
-    H --> I[Next module, shaped by your feedback] --> F
+    H --> I[Next module, shaped by your feedback] --> W
 ```
 
 Every AI call goes through the same guardrails: what you type and what web pages say is fenced

@@ -233,6 +233,12 @@ MIGRATIONS: list[str] = [
     ALTER TABLE chat_sessions ADD COLUMN use_profile INTEGER NOT NULL DEFAULT 1
         CHECK (use_profile IN (0, 1));
     """,
+    # 13: how many findings of the check while writing a module was written again from;
+    # 0 when it wasn't (ADR-0011).
+    """
+    ALTER TABLE plan_modules ADD COLUMN revised_from_check INTEGER NOT NULL DEFAULT 0
+        CHECK (revised_from_check >= 0);
+    """,
 ]
 
 

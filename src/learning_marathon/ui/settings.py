@@ -11,6 +11,7 @@ from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
+    QCheckBox,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -55,6 +56,7 @@ THEME_OPTIONS: list[tuple[ThemeChoice, str, str]] = [
     ("dark", "Dark", "moon"),
 ]
 QUESTION_LIMIT_SETTING = "interview/question_limit"
+CHECK_WHILE_WRITING_SETTING = "plan/check_while_writing"
 CHAT_KEEP_SETTING = "chat/keep"
 CHAT_FOLD_SETTING = "chat/fold"
 
@@ -70,6 +72,18 @@ def saved_question_limit() -> int:
     """The most questions a new interview may ask, as last set in Global settings."""
     limit = saved_number(QUESTION_LIMIT_SETTING, DEFAULT_QUESTION_LIMIT)
     return min(max(limit, MIN_QUESTION_LIMIT), MAX_QUESTION_LIMIT)
+
+
+def saved_check_while_writing() -> bool:
+    """Whether each module is checked once and written again from the check when it is
+    first written (ADR-0011); on unless switched off in Global settings."""
+    return (
+        str(QSettings().value(CHECK_WHILE_WRITING_SETTING, "true")).lower() != "false"
+    )
+
+
+def save_check_while_writing(on: bool) -> None:
+    QSettings().setValue(CHECK_WHILE_WRITING_SETTING, "true" if on else "false")
 
 
 def saved_chat_memory() -> tuple[int, int]:
@@ -152,6 +166,23 @@ class SettingsPanel(QWidget):
         limit_row.addStretch()
         inside.addLayout(limit_row)
 
+        self.check_while_writing = QCheckBox(
+            "Check each new module, then write it again from what the check finds"
+        )
+        self.check_while_writing.toggled.connect(save_check_while_writing)
+        inside.addSpacing(theme.SPACE_S)
+        inside.addWidget(make_label("label", "WRITING MODULES"))
+        inside.addWidget(
+            make_label(
+                "hint",
+                "When a module is first written, a separate, stronger checker reads it "
+                "once, and the writer fixes what it finds. A module then takes about two "
+                "to three times as long, and uses more of your quota, or money on an API "
+                "key.",
+            )
+        )
+        inside.addWidget(self.check_while_writing)
+
         self.chat_keep = number_box(MIN_EXCHANGES, MAX_KEEP)
         self.chat_fold = number_box(MIN_EXCHANGES, MAX_KEEP)
         self.chat_keep.valueChanged.connect(self.save_chat_keep)
@@ -199,6 +230,8 @@ class SettingsPanel(QWidget):
         # Showing them isn't a change to save.
         with QSignalBlocker(self.question_limit):
             self.question_limit.setValue(saved_question_limit())
+        with QSignalBlocker(self.check_while_writing):
+            self.check_while_writing.setChecked(saved_check_while_writing())
         keep, fold = saved_chat_memory()
         with QSignalBlocker(self.chat_keep), QSignalBlocker(self.chat_fold):
             self.chat_keep.setValue(keep)

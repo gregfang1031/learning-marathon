@@ -480,6 +480,28 @@ def rejudge_request(
     )
 
 
+def round_findings(module: SavedModule, result: ModuleCheckResult) -> tuple[str, int]:
+    """What the check of a first draft found wrong, as advice for the writer, and how many
+    findings that is (ADR-0011). Only problems and learnability gaps count (Greg's choice):
+    a finding the checker couldn't confirm, often a site that blocks automated reading,
+    stays on the draft as its amber badge rather than sending a good link to be replaced."""
+    found = [f"- {gap}" for gap in result.module.gaps if gap.strip()]
+    if result.module.outcome == "problem" and not found and result.module.note.strip():
+        found.append(
+            f"- {result.module.note.strip()}"
+        )  # not learnable, gaps not listed
+    for number, track in enumerate(module.tracks, start=1):
+        check = result.tracks.get(number)
+        for finding in check.findings if check is not None else []:
+            if finding.outcome == "problem":
+                found.append(f"- {track.title}: {finding.note}")
+    if not found:
+        return "", 0
+    return "The check found these problems; fix each one:\n" + "\n".join(found), len(
+        found
+    )
+
+
 def fixes_for(module: SavedModule) -> str:
     """What the checks found to fix, as advice for writing the module again."""
     lines = [f"- {gap}" for gap in (module.check.gaps if module.check else [])]
