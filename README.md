@@ -28,9 +28,10 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
 - **Checks you can see.** The AI opens the pages behind a track and judges its facts and links;
   each track gets a badge (Verified, Unverified or Problem found), and "Write again with these
   fixes" hands what it found to a rewrite.
-- **Checked while it's written.** When a module is first written, a writer agent drafts it and
-  a separate, stronger checker agent checks it once; if the checker finds a problem or a gap,
-  its fixes go back to the writer for one rewrite, which replaces the draft. The draft shows
+- **Checked while it's written.** An evaluator–optimizer workflow: when a module is first
+  written, a writer agent drafts it and a separate, stronger checker agent checks it once; if
+  the checker finds a problem or a gap, its fixes go back to the writer for one rewrite, which
+  replaces the draft. The draft shows
   meanwhile, marked "Checking…" ([ADR-0011](docs/decisions/0011-check-while-writing.md)). It
   can be switched off in Global settings. How "verified" is decided:
   [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
