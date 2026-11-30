@@ -1,12 +1,15 @@
 """Check while writing on a real model (headless Claude Code): a writer drafts a module, the
-stronger checker checks it, and the writer writes it again from the findings. Several minutes;
-skipped when Claude Code isn't signed in."""
+stronger checker checks it, and, as a learner pressing "Write again with these fixes" would,
+the writer revises the draft from the check's list (ADR-0012). Several minutes; skipped when
+Claude Code isn't signed in."""
+
+from dataclasses import replace
 
 from examples import BASICS
 from real_ai import requires_claude_code
 
 from learning_marathon.ai.claude_code import ClaudeCodeChannel
-from learning_marathon.core.check import check_module, round_findings
+from learning_marathon.core.check import check_module, fixes_for
 from learning_marathon.core.plan import ModuleOutline, PlanOutline, write_module
 from learning_marathon.storage.feedback import SavedFeedback
 from learning_marathon.storage.interviews import SavedFinding, SavedInterview
@@ -37,7 +40,7 @@ OUTLINE = PlanOutline(
 )
 
 
-def saved(position_module: ModuleOutline, written: object) -> SavedModule:
+def saved(outline: ModuleOutline, written: object) -> SavedModule:
     tracks = [
         SavedTrack(
             t.title,
@@ -48,23 +51,33 @@ def saved(position_module: ModuleOutline, written: object) -> SavedModule:
         )
         for t in written.tracks  # type: ignore[attr-defined]
     ]
-    m = position_module
+    m = outline
     return SavedModule(m.title, m.focus, m.builds_on, m.outcome, m.minutes, tracks)
 
 
-def test_a_real_draft_is_checked_and_written_again_from_the_findings() -> None:
+def test_a_real_draft_is_checked_then_revised_from_the_checks_list() -> None:
     channel = ClaudeCodeChannel()
     draft = write_module(channel, BASICS, INTERVIEW, OUTLINE, 1)
     assert draft.tracks
     module = saved(OUTLINE.modules[0], draft)
     result = check_module(channel, BASICS, INTERVIEW, module)
-    findings, count = round_findings(module, result)
-    print(f"\n{len(module.tracks)} tracks drafted; the check found {count} to fix")
-    if not count:
-        return  # verified as written: nothing to rewrite
-    # The checker hands its findings back to the writer, the way "Write again with
-    # these fixes" does: as advice for writing the module again.
-    advice = [SavedFeedback(1, "regenerate", note=findings)]
-    revised = write_module(channel, BASICS, INTERVIEW, OUTLINE, 1, feedback=advice)
+    checked = replace(
+        module,
+        tracks=[
+            replace(track, check=result.tracks.get(n))
+            for n, track in enumerate(module.tracks, start=1)
+        ],
+        check=result.module,
+    )
+    fixes = fixes_for(checked)
+    print(
+        f"\n{len(module.tracks)} tracks drafted; the check's list:\n{fixes or '(none)'}"
+    )
+    if not fixes:
+        return  # verified as written: nothing to send
+    sent = [SavedFeedback(1, "regenerate", note=fixes, from_check=True)]
+    revised = write_module(
+        channel, BASICS, INTERVIEW, OUTLINE, 1, feedback=sent, current=module.tracks
+    )
     assert revised.tracks
-    print(f"rewritten into {len(revised.tracks)} tracks")
+    print(f"revised into {len(revised.tracks)} tracks")

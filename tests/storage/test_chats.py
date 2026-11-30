@@ -247,7 +247,12 @@ def test_feedback_from_before_chats_survives_the_upgrade_and_chat_notes_fit() ->
             connection.executescript(script)
             connection.execute(f"PRAGMA user_version = {number}")
     marathon = add_marathon(connection, BASICS)
-    add_feedback(connection, marathon, SavedFeedback(1, "review", "too_hard"))
+    with connection:  # a row as that version of the app saved it
+        connection.execute(
+            "INSERT INTO module_feedback (marathon_id, module_position, kind, difficulty)"
+            " VALUES (?, 1, 'review', 'too_hard')",
+            (marathon,),
+        )
     migrate(connection)
     add_feedback(connection, marathon, SavedFeedback(2, "chat", note="Edges bleed"))
     assert get_feedback(connection, marathon) == [

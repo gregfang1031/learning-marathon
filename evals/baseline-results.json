@@ -1,0 +1,165 @@
+[
+  {
+    "name": "Blender from zero, free only",
+    "tracks": 8,
+    "links_total": 10,
+    "links_load": 9,
+    "links_not_from_search": 0,
+    "free_ok": 10,
+    "free_total": 10,
+    "usable_ok": 8,
+    "usable_total": 8,
+    "sitting_ok": 8,
+    "sitting_total": 8,
+    "seconds": 43.1,
+    "notes": [
+      "Real links that load: https://www.blender.org/download/requirements/ (403)"
+    ]
+  },
+  {
+    "name": "AP Calculus BC student, Taylor series before the exam",
+    "tracks": 5,
+    "links_total": 10,
+    "links_load": 10,
+    "links_not_from_search": 0,
+    "free_ok": 10,
+    "free_total": 10,
+    "usable_ok": 5,
+    "usable_total": 5,
+    "sitting_ok": 5,
+    "sitting_total": 5,
+    "seconds": 35.5,
+    "notes": []
+  },
+  {
+    "name": "Office worker automating spreadsheets with Python",
+    "tracks": 8,
+    "links_total": 11,
+    "links_load": 11,
+    "links_not_from_search": 11,
+    "free_ok": 0,
+    "free_total": 0,
+    "usable_ok": 7,
+    "usable_total": 8,
+    "sitting_ok": 5,
+    "sitting_total": 8,
+    "seconds": 35.0,
+    "notes": [
+      "Usable with what they have: Session 1: Install Python and run your first script: Step 3 has you install VS Code and its Python extension, and step 5 runs commands in VS Code's terminal. You only said your laptop can install Python, not VS Code. IDLE comes with Python and could be used instead.",
+      "Doable in one sitting: Session 3: Making decisions and repeating steps: Step 1 is the whole of Chapter 2, which is long, with every example typed in. Then come four more coding tasks and a notes step. Reading the full chapter alone could use most of the 45 minutes.",
+      "Doable in one sitting: Session 4: Functions and reading error messages: You read the chapter, then write two functions, practise tracebacks and add try/except. Also, pulling the week number out of 'Sales_Week_49.xlsx' needs string slicing or split(), which earlier sessions haven't covered. That's likely more than 45 minutes.",
+      "Doable in one sitting: Session 8: Mini-project: list and check this week's reports: There are seven steps, and they're all new: skipping temp files, file size and date formatting (which needs datetime, not covered yet), the week-number function, a dictionary, a count check, two runs, and then opening the reports to note their columns and sheet names. That's too much for one 45-minute sitting at this stage."
+    ]
+  },
+  {
+    "name": "Phone-only learner reading Japanese kana for a trip",
+    "tracks": 12,
+    "links_total": 24,
+    "links_load": 24,
+    "links_not_from_search": 24,
+    "free_ok": 24,
+    "free_total": 24,
+    "usable_ok": 12,
+    "usable_total": 12,
+    "sitting_ok": 11,
+    "sitting_total": 12,
+    "seconds": 36.8,
+    "notes": [
+      "Doable in one sitting: S9: Review checkpoint 2 (first 35 kana): The 7-minute and 5-minute quizzes take 12 of the 15 minutes. That leaves about 3 minutes to re-read the mnemonics for every character on the problem list, which by now covers 35 kana, and to note look-alikes. That will likely run over."
+    ]
+  },
+  {
+    "name": "Acoustic guitar beginner, free lessons",
+    "tracks": 12,
+    "links_total": 12,
+    "links_load": 1,
+    "links_not_from_search": 0,
+    "free_ok": 12,
+    "free_total": 12,
+    "usable_ok": 12,
+    "usable_total": 12,
+    "sitting_ok": 11,
+    "sitting_total": 12,
+    "seconds": 39.5,
+    "notes": [
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Real links that load: https://www.justinguitar.com/modules/beginner-1-first-steps (403)",
+      "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Real links that load: https://www.justinguitar.com/modules/chords-for-beginners (403)",
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Real links that load: https://www.justinguitar.com/modules/beginner-1-first-steps (403)",
+      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+      "Doable in one sitting: Session 1: Hold the guitar, check the tuning, make a first sound: The steps have you watch a full Day 1 lesson video, which includes a first song, twice. Add tuning and fretting practice and it will likely run past 20 minutes. Watching once, or only the posture part the second time, would fit."
+    ]
+  },
+  {
+    "name": "Watercolor landscapes with a starter set",
+    "tracks": 6,
+    "links_total": 12,
+    "links_load": 11,
+    "links_not_from_search": 0,
+    "free_ok": 0,
+    "free_total": 0,
+    "usable_ok": 6,
+    "usable_total": 6,
+    "sitting_ok": 6,
+    "sitting_total": 6,
+    "seconds": 64.9,
+    "notes": [
+      "Real links that load: https://medium.com/how-to-paint-in-watercolour/how-to-paint-a-sky-in-watercolour-wet-into-wet-with-video-demonstration-and-narration-d10d405c6dfa (403)"
+    ]
+  },
+  {
+    "name": "Arduino electronics with a starter kit",
+    "tracks": 7,
+    "links_total": 14,
+    "links_load": 13,
+    "links_not_from_search": 14,
+    "free_ok": 14,
+    "free_total": 14,
+    "usable_ok": 7,
+    "usable_total": 7,
+    "sitting_ok": 6,
+    "sitting_total": 7,
+    "seconds": 42.9,
+    "notes": [
+      "Real links that load: https://docs.arduino.cc/learn/electronics/thermistor/ (404)",
+      "Doable in one sitting: Session 7: Module checkpoint - clean build and a written test log: Too much for one hour: rebuilding from scratch, writing the sketch from memory, a full warm-and-cool test with a table, a new button feature, a hand-drawn schematic checked against the tutorial, and the explanations. The from-memory sketch and the button feature alone could take most of the hour for a beginner."
+    ]
+  },
+  {
+    "name": "Chess player climbing from 800 to 1200 on free sites",
+    "tracks": 8,
+    "links_total": 11,
+    "links_load": 0,
+    "links_not_from_search": 11,
+    "free_ok": 11,
+    "free_total": 11,
+    "usable_ok": 8,
+    "usable_total": 8,
+    "sitting_ok": 4,
+    "sitting_total": 8,
+    "seconds": 35.8,
+    "notes": [
+      "Real links that load: https://lichess.org/analysis (403)",
+      "Real links that load: https://lichess.org/learn (403)",
+      "Real links that load: https://lichess.org/training/themes (403)",
+      "Real links that load: https://lichess.org/training/themes (403)",
+      "Real links that load: https://lichess.org/learn (403)",
+      "Real links that load: https://lichess.org/training/themes (403)",
+      "Real links that load: https://lichess.org/learn (403)",
+      "Real links that load: https://lichess.org/analysis (403)",
+      "Real links that load: https://lichess.org/training (403)",
+      "Real links that load: https://lichess.org/practice (403)",
+      "Real links that load: https://lichess.org/analysis (403)",
+      "Doable in one sitting: Session 1: Baseline game and your Blunder Check: A 15+10 game alone can run 30–45 minutes, especially when you're told to play slowly. Add 5 minutes for the account, plus the analysis and blunder notes, and the session runs well past 30 minutes.",
+      "Doable in one sitting: Session 4: Forks and pins: The lessons and the two puzzle blocks (10 + 10 + 10 minutes) already fill the full 30 minutes. Retrying your failed puzzles at the end adds time beyond that.",
+      "Doable in one sitting: Session 5: Opening principles, with no memorizing: 10 minutes of reading plus a 15+10 game, which can take 30 minutes or more on its own, plus the opening review and a written sentence goes well over 30 minutes.",
+      "Doable in one sitting: Session 8: Checkpoint game and module review: The 15+10 game can take 30–45 minutes by itself. Analysis, re-reading the log and writing the 3-line summary come on top of that, so it won't fit in 30 minutes."
+    ]
+  }
+]

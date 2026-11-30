@@ -28,7 +28,13 @@ from learning_marathon.core.guardrails import (
     normalize_link,
     with_ground_rules,
 )
-from learning_marathon.core.plan import NO_PERSONAL, Personal, describe_learner
+from learning_marathon.core.plan import (
+    NO_PERSONAL,
+    Personal,
+    describe_learner,
+    describe_track,
+    describe_tracks,
+)
 from learning_marathon.storage.checks import (
     CheckFinding,
     ModuleCheck,
@@ -91,6 +97,10 @@ learner, from where they start, reach the module's outcome in its minutes?
 - verified: they could.
 - problem: something would stop them.
 - unverified: you can't tell.
+Go through every step of every track: can they do it with what they said they have? A step
+that needs an app, a device, an account or special materials they didn't say they have, such
+as "tune with a tuner app" for someone who named only a guitar, stops them: it is a gap, and
+learnable is a problem.
 In gaps, list each thing the module expects them to know or have that they didn't say they
 know or have and no track teaches, one short sentence each, to the learner. In
 learnable_note, say in one or two sentences why.
@@ -250,20 +260,6 @@ def describe_module(module: SavedModule) -> str:
     return "\n".join(lines)
 
 
-def describe_track(track: SavedTrack) -> str:
-    steps = "\n".join(f"  {n}. {step}" for n, step in enumerate(track.steps, start=1))
-    links = "\n".join(
-        f"  - {s.title}: {s.url} (needs: {s.needs or 'not given'})"
-        for s in track.sources
-    )
-    return (
-        f"Title: {track.title} ({track.minutes} min)\n"
-        f"Knowledge: {track.knowledge}\n"
-        f"Steps:\n{steps}\n"
-        f"Links:\n{links or '  (none)'}"
-    )
-
-
 def track_request(
     basics: MarathonBasics,
     interview: SavedInterview,
@@ -294,10 +290,7 @@ def module_request(
     personal: Personal = NO_PERSONAL,
 ) -> AiRequest[ModuleCheckReply]:
     count = len(module.tracks)
-    tracks = "\n\n".join(
-        f"Track {n}\n{describe_track(track)}"
-        for n, track in enumerate(module.tracks, start=1)
-    )
+    tracks = describe_tracks(module.tracks)
     instructions = MODULE_INSTRUCTIONS.format(
         searches=MAX_SEARCHES_PER_TRACK * count, pages=MAX_PAGES_PER_TRACK * count
     )
@@ -477,28 +470,6 @@ def rejudge_request(
     )
     return AiRequest(
         with_ground_rules(REJUDGE_INSTRUCTIONS), task, RejudgeReply, Tier.STRONG
-    )
-
-
-def round_findings(module: SavedModule, result: ModuleCheckResult) -> tuple[str, int]:
-    """What the check of a first draft found wrong, as advice for the writer, and how many
-    findings that is (ADR-0011). Only problems and learnability gaps count (Greg's choice):
-    a finding the checker couldn't confirm, often a site that blocks automated reading,
-    stays on the draft as its amber badge rather than sending a good link to be replaced."""
-    found = [f"- {gap}" for gap in result.module.gaps if gap.strip()]
-    if result.module.outcome == "problem" and not found and result.module.note.strip():
-        found.append(
-            f"- {result.module.note.strip()}"
-        )  # not learnable, gaps not listed
-    for number, track in enumerate(module.tracks, start=1):
-        check = result.tracks.get(number)
-        for finding in check.findings if check is not None else []:
-            if finding.outcome == "problem":
-                found.append(f"- {track.title}: {finding.note}")
-    if not found:
-        return "", 0
-    return "The check found these problems; fix each one:\n" + "\n".join(found), len(
-        found
     )
 
 

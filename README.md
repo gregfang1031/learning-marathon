@@ -28,12 +28,14 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
 - **Checks you can see.** The AI opens the pages behind a track and judges its facts and links;
   each track gets a badge (Verified, Unverified or Problem found), and "Write again with these
   fixes" hands what it found to a rewrite.
-- **Checked while it's written.** An evaluator–optimizer workflow: when a module is first
-  written, a writer agent drafts it and a separate, stronger checker agent checks it once; if
-  the checker finds a problem or a gap, its fixes go back to the writer for one rewrite, which
-  replaces the draft. The draft shows
-  meanwhile, marked "Checking…" ([ADR-0011](docs/decisions/0011-check-while-writing.md)). It
-  can be switched off in Global settings. How "verified" is decided:
+- **Checked while it's written.** An evaluator–optimizer workflow with you in the loop: when a
+  module is first written, a writer agent drafts it and a separate, stronger checker agent
+  checks it once, while the draft shows marked "Checking…". What the checker finds shows on the
+  module, and "Write again with these fixes" sends it back to the writer, which revises its
+  draft; whether to send it is your call
+  ([ADR-0011](docs/decisions/0011-check-while-writing.md),
+  [ADR-0012](docs/decisions/0012-rewrite-is-the-learners-call.md)). The check can be switched
+  off in Global settings. How "verified" is decided:
   [ADR-0006](docs/decisions/0006-checks-open-pages.md), [ADR-0008](docs/decisions/0008-reading-refused-pages.md).
 - **Progress.** Tick or skip tracks; progress is counted in minutes of the plan.
 - **About you.** Write a note about yourself once in Global settings (your devices, budget, how
@@ -60,8 +62,9 @@ Learning is a marathon, big or small, and this app is meant to be your pacer, na
 flowchart LR
     A[Basics] --> B[AI interview] --> C[Review card] --> D[Outline]
     D --> W[Writer drafts a module with real links] --> K[Checker checks it once]
-    K -- problems --> E[Writer rewrites it with the fixes] --> H[Tick off tracks]
-    K -- no problems --> H
+    K --> R{Write it again with the fixes?}
+    R -- you say yes --> E[Writer revises its draft with the fixes] --> H[Tick off tracks]
+    R -- no --> H
     H --> F{Check again?}
     F -- issues --> G[Write again with the fixes] --> F
     H --> I[Next module, shaped by your feedback] --> W
@@ -168,6 +171,15 @@ Code signed in and writes [evals/results.md](evals/results.md):
 ```powershell
 uv run python evals/run_eval.py
 ```
+
+Three more evaluations, each writing its results next to its script:
+
+- [Planted mistakes](evals/planted-results.md) (`run_planted.py`): 15 tracks, 11 with one known
+  mistake each, through the track check.
+- [Plain-chat baseline](evals/baseline-results.md) (`run_baseline.py`): eight learners in
+  `evals/profiles.py` asked of the same model in a plain chat, scored the same way as the app.
+- [Profiles, draft against final](evals/profiles-results.md) (`run_profiles.py`): the same eight
+  learners through the app, first draft against the version after "Write again with these fixes".
 
 ## Roadmap
 

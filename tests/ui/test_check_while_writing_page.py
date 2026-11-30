@@ -1,5 +1,6 @@
-"""Check while writing on the plan page (ADR-0011): a first write goes to the checker once,
-and the writer writes the module again from what it found."""
+"""Check while writing on the plan page (ADR-0011, ADR-0012): a first write goes to the
+checker once; writing it again with the fixes is the learner's call, and that rewrite sees the
+module as it was."""
 
 import sqlite3
 import threading
@@ -20,6 +21,7 @@ from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_pro
 from learning_marathon.core.check import FindingDraft, ModuleCheckReply, TrackCheckReply
 from learning_marathon.core.plan import ModuleDetail, SourceDraft, TrackDraft
 from learning_marathon.storage.database import open_database
+from learning_marathon.storage.feedback import get_feedback
 from learning_marathon.storage.interviews import SavedInterview, save_interview
 from learning_marathon.storage.marathons import add_marathon
 from learning_marathon.storage.plans import (
@@ -29,7 +31,7 @@ from learning_marathon.storage.plans import (
     save_module_tracks,
     save_outline,
 )
-from learning_marathon.ui.plan_page import PlanPage, TrackField
+from learning_marathon.ui.plan_page import PlanPage, RegenerateBox, TrackField
 from learning_marathon.ui.settings import CHECK_WHILE_WRITING_SETTING, SettingsPanel
 from learning_marathon.ui.tasks import AiTasks
 
@@ -128,27 +130,46 @@ def module_2(page: PlanPage) -> SavedModule:
     return plan.modules[1]
 
 
-def test_a_first_write_is_checked_then_written_again_with_the_fixes(
+def visible(page: PlanPage, word: str) -> bool:
+    return any(
+        b.text() == word and b.isVisibleTo(page) for b in page.findChildren(QPushButton)
+    )
+
+
+def test_a_first_write_is_checked_and_the_rewrite_waits_for_the_learner(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
     channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, REVISED])
     page = ready_for_module_2(qtbot, connection, channel)
     press(page, "Write this module")
     qtbot.waitUntil(
-        lambda: page.auto is None and len(channel.requests) == 3, timeout=5000
+        lambda: page.auto is None and len(channel.requests) == 2, timeout=5000
     )
-
-    write, check, rewrite = channel.requests
+    write, check = channel.requests
     assert not write.open_pages
     assert check.open_pages  # the stronger checker opens pages
     assert check.tier.value == "strong" and write.tier.value == "standard"
-    # The button's own path: the fixes go in as advice for writing it again.
-    assert "asked to write it again: The check found these problems" in rewrite.task
+    qtbot.wait(100)
+    assert len(channel.requests) == 2  # no rewrite unless the learner asks
+    module = module_2(page)
+    assert module.tracks[0].check is not None
+    assert module.tracks[0].check.outcome == "problem"
+    assert visible(page, "Write again with these fixes")
+
+    # The learner sends the check's list: the writer sees the draft, and the list is
+    # said to be the check's, not the learner's words.
+    press(page, "Write again with these fixes")
+    press(page, "Write again")
+    qtbot.waitUntil(lambda: page.writing_index is None and len(channel.requests) == 3)
+    rewrite = channel.requests[2]
+    assert "<current_module>\nTrack 1\nTitle: Mix greens (20 min)" in rewrite.task
+    assert "the app's check found these and the learner sent them" in rewrite.task
     assert "Red mutes it." in rewrite.task
+    assert [f.from_check for f in get_feedback(connection, page.marathon_id)] == [True]
     module = module_2(page)
     assert [t.title for t in module.tracks] == ["Mix greens, corrected"]
-    # Only the problem counts; the link the checker didn't open stays a badge.
-    assert module.revised_from_check == 1 and module.check is None
+    # The button's list: the problem, and the link the checker didn't open.
+    assert module.revised_from_check == 2 and module.check is None
     qtbot.waitUntil(lambda: "not checked again" in texts(page))
     titles = [call.activity.title for call in page.tasks.activity.calls]
     assert titles == [
@@ -175,21 +196,21 @@ class HoldsChecks(ScriptedChannel):
         return super().run(request, on_progress)
 
 
-def test_the_draft_shows_as_checking_and_cannot_be_ticked(
+def test_the_draft_shows_as_checking_and_can_still_be_ticked(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
-    channel = HoldsChecks([DRAFT, FOUND_PROBLEM, REVISED])
+    channel = HoldsChecks([DRAFT, FOUND_PROBLEM])
     page = ready_for_module_2(qtbot, connection, channel)
     press(page, "Write this module")
     qtbot.waitUntil(lambda: page.auto is not None, timeout=5000)
-    qtbot.waitUntil(lambda: "Checking… The stronger checker" in texts(page))
+    qtbot.waitUntil(lambda: "Checking… A separate, stronger checker" in texts(page))
     (field,) = page.findChildren(TrackField)
-    assert not field.tick.isEnabled() and not field.skip_button.isEnabled()
-    assert not page.set_state(0, "done")  # nothing ticks a track about to change
+    assert field.tick.isEnabled()  # nothing rewrites it behind the learner's back
+    assert page.set_state(0, "done")
+    assert not visible(page, "Write again with these fixes")  # nothing found yet
     channel.released.set()
     qtbot.waitUntil(lambda: page.auto is None, timeout=5000)
-    (field,) = page.findChildren(TrackField)
-    assert field.tick.isEnabled()
+    assert "Checking… A separate" not in texts(page)
 
 
 def test_a_draft_the_check_passes_keeps_its_badges(
@@ -242,23 +263,6 @@ def test_a_failed_check_leaves_the_draft_and_says_so(
     qtbot.waitUntil(lambda: "The check didn't finish" in texts(page))
 
 
-def test_a_failed_rewrite_keeps_the_draft_with_what_the_check_found(
-    qtbot: QtBot, connection: sqlite3.Connection
-) -> None:
-    channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, AiError("Timed out.")])
-    page = ready_for_module_2(qtbot, connection, channel)
-    press(page, "Write this module")
-    qtbot.waitUntil(lambda: len(channel.requests) == 3, timeout=5000)
-    module = module_2(page)
-    assert [t.title for t in module.tracks] == ["Mix greens"]
-    assert module.tracks[0].check is not None
-    assert module.tracks[0].check.outcome == "problem"
-    qtbot.waitUntil(lambda: "Hit a snag reaching the AI" in texts(page))
-    assert page.auto is not None  # ticking waits until it's written or given up
-    press(page, "Cancel")
-    assert page.auto is None
-
-
 def test_switched_off_a_write_is_as_before(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
@@ -270,7 +274,7 @@ def test_switched_off_a_write_is_as_before(
     assert len(channel.requests) == 1 and page.auto is None
 
 
-def test_the_learners_own_rewrite_gets_no_round(
+def test_the_learners_own_rewrite_is_theirs_and_gets_no_check(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
     channel = ScriptedChannel([DRAFT])
@@ -278,9 +282,11 @@ def test_the_learners_own_rewrite_gets_no_round(
     page.start_write(1, advice="More hands-on, please.")
     qtbot.waitUntil(lambda: page.writing_index is None, timeout=5000)
     assert len(channel.requests) == 1 and page.auto is None
+    assert "asked to write it again: More hands-on, please." in channel.requests[0].task
+    assert [f.from_check for f in get_feedback(connection, page.marathon_id)] == [False]
 
 
-def test_module_1_of_a_new_plan_gets_the_round_but_only_once(
+def test_module_1_of_a_new_plan_is_checked_but_only_once(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
     channel = ScriptedChannel([AiError("Stop here.")])
@@ -308,46 +314,10 @@ def test_the_switch_in_global_settings_starts_on_and_is_remembered(
     assert QSettings().value(CHECK_WHILE_WRITING_SETTING) == "false"
 
 
-class HoldsRewrites(ScriptedChannel):
-    """Answers at once, but holds a second write (the rewrite) until `release()`."""
-
-    def __init__(self, replies: list[Any]) -> None:
-        super().__init__(replies)
-        self.released = threading.Event()
-        self.writes = 0
-
-    def run[ReplyT: BaseModel](
-        self,
-        request: AiRequest[ReplyT],
-        on_progress: ProgressCallback = ignore_progress,
-    ) -> ReplyT:
-        if request.web_search and not request.open_pages:
-            self.writes += 1
-            if self.writes == 2 and not self.released.wait(timeout=10):
-                raise AiError("Never released.")
-        return super().run(request, on_progress)
-
-
-def test_the_rewrite_never_offers_its_own_fixes_again(
-    qtbot: QtBot, connection: sqlite3.Connection
-) -> None:
-    channel = HoldsRewrites([DRAFT, FOUND_PROBLEM, REVISED])
-    page = ready_for_module_2(qtbot, connection, channel)
-    press(page, "Write this module")
-    qtbot.waitUntil(lambda: page.auto is not None and page.auto[2] > 0, timeout=5000)
-    qtbot.waitUntil(lambda: "Writing it again with the check's" in texts(page))
-    assert not any(
-        b.text() == "Write again with these fixes" and b.isVisibleTo(page)
-        for b in page.findChildren(QPushButton)
-    )
-    channel.released.set()
-    qtbot.waitUntil(lambda: page.auto is None, timeout=5000)
-
-
 def test_the_app_checking_for_you_never_moves_the_page(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
-    channel = HoldsChecks([DRAFT, FOUND_PROBLEM, REVISED])
+    channel = HoldsChecks([DRAFT, FOUND_PROBLEM])
     page = ready_for_module_2(qtbot, connection, channel)
     press(page, "Write this module")
     page.module_list.setCurrentRow(0)  # the learner goes back to read module 1
@@ -358,38 +328,77 @@ def test_the_app_checking_for_you_never_moves_the_page(
     assert page.module_index == 0
 
 
-def test_cancel_in_one_marathon_leaves_another_marathons_round(
+def test_cancel_in_one_marathon_leaves_another_marathons_check(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
     page = ready_for_module_2(qtbot, connection, ScriptedChannel([]))
-    page.auto = (page.marathon_id + 7, 0, 0)  # a round running for another marathon
+    page.auto = (page.marathon_id + 7, 0)  # a check running for another marathon
     page.writing_marathon, page.writing_index = page.marathon_id, 1
     page.cancel_write()
-    assert page.auto == (page.marathon_id + 7, 0, 0)
+    assert page.auto == (page.marathon_id + 7, 0)
     page.writing_marathon, page.writing_index = page.marathon_id + 7, 0
     page.cancel_write()
     assert page.auto is None
 
 
-def test_a_failed_rewrite_left_behind_ends_its_round_when_another_write_starts(
+def checked_with_a_problem(
+    qtbot: QtBot, connection: sqlite3.Connection, channel: ScriptedChannel
+) -> PlanPage:
+    page = ready_for_module_2(qtbot, connection, channel)
+    press(page, "Write this module")
+    qtbot.waitUntil(
+        lambda: page.auto is None and len(channel.requests) == 2, timeout=5000
+    )
+    qtbot.waitUntil(lambda: visible(page, "Write again with these fixes"))
+    return page
+
+
+def test_own_words_after_closing_the_fixes_box_are_the_learners(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:
-    channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, AiError("Timed out.")])
-    page = ready_for_module_2(qtbot, connection, channel)
-    first = page.marathon_id
-    press(page, "Write this module")
-    qtbot.waitUntil(lambda: len(channel.requests) == 3, timeout=5000)
-    qtbot.waitUntil(lambda: "Hit a snag reaching the AI" in texts(page))
-    assert page.auto is not None and page.auto[0] == first
-    # The learner opens another marathon and writes a module there.
-    other = add_marathon(connection, BASICS)
-    save_outline(connection, other, "o", MODULES)
-    save_interview(connection, other, SavedInterview("Other", [], []))
-    plan = get_plan(connection, other)
-    assert plan is not None
-    page.show_plan(other, "Other", BASICS, plan)
-    channel.replies.append(DRAFT)
-    QSettings().setValue(CHECK_WHILE_WRITING_SETTING, "false")
-    page.start_write(0)
-    qtbot.waitUntil(lambda: page.writing_index is None, timeout=5000)
-    assert page.auto is None
+    channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, REVISED])
+    page = checked_with_a_problem(qtbot, connection, channel)
+    press(page, "Write again with these fixes")
+    press(page, "Cancel")
+    page.open_regenerate()  # "Write this module again…" from the menu
+    (box,) = page.findChildren(RegenerateBox)
+    box.advice.setPlainText("Shorter tracks, please.")
+    box.write_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None and len(channel.requests) == 3)
+    (saved,) = get_feedback(connection, page.marathon_id)
+    assert saved.note == "Shorter tracks, please." and not saved.from_check
+    assert module_2(page).revised_from_check == 0
+    task = channel.requests[2].task
+    assert "asked to write it again: Shorter tracks, please." in task
+    assert "the app's check found these" not in task
+    assert "not checked again" not in texts(page)
+
+
+def test_an_edited_list_is_sent_as_edited_and_still_marked_the_checks(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, REVISED])
+    page = checked_with_a_problem(qtbot, connection, channel)
+    press(page, "Write again with these fixes")
+    (box,) = page.findChildren(RegenerateBox)
+    box.advice.setPlainText("- Red mutes it; use a cooler yellow.")
+    box.write_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None and len(channel.requests) == 3)
+    (saved,) = get_feedback(connection, page.marathon_id)
+    assert saved.note == "- Red mutes it; use a cooler yellow." and saved.from_check
+    assert "use a cooler yellow" in channel.requests[2].task
+
+
+def test_an_emptied_list_is_not_saved_as_the_checks(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = ScriptedChannel([DRAFT, FOUND_PROBLEM, REVISED])
+    page = checked_with_a_problem(qtbot, connection, channel)
+    press(page, "Write again with these fixes")
+    (box,) = page.findChildren(RegenerateBox)
+    box.advice.setPlainText("   ")
+    box.write_button.click()
+    qtbot.waitUntil(lambda: page.writing_index is None and len(channel.requests) == 3)
+    (saved,) = get_feedback(connection, page.marathon_id)
+    assert not saved.from_check
+    assert module_2(page).revised_from_check == 0

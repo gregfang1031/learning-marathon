@@ -1,6 +1,6 @@
 # 11. Each new module is checked once and written again with the check's fixes
 
-Status: Accepted, 2026-11-29.
+Status: Accepted, 2026-11-29. Its automatic rewrite is superseded by [ADR-0012](0012-rewrite-is-the-learners-call.md).
 
 ## Context
 

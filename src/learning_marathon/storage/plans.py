@@ -53,8 +53,8 @@ class SavedModule:
     # The module's searches ran, but the app couldn't read their results.
     results_unreadable: bool = False
     check: ModuleCheck | None = None  # its learnability check, None until checked
-    # Written again from this many findings of the check while writing, and not checked
-    # since; 0 when it wasn't (ADR-0011).
+    # Written again from a check's list of this many findings, and not checked since; 0
+    # when it wasn't (ADR-0012).
     revised_from_check: int = 0
 
 

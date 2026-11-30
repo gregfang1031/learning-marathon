@@ -11,7 +11,7 @@ re-paced at once when dates or hours change, and it can say when a plan doesn't 
 
 import math
 import sqlite3
-from collections.abc import Collection
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from typing import Annotated, Literal
 
@@ -61,7 +61,8 @@ How the study app uses the plan:
   learner's minutes per week, and warns them if the plan needs more time than they have.
 - The plan's outline is written first, then module 1 in full. Each later module is written in
   full when the learner reaches it, by a writer who sees only the outline and the learner's
-  answers.
+  answers. The learner can ask for a module to be written again; that writer also sees the
+  module as it is.
 """
 
 OUTLINE_INSTRUCTIONS = f"""\
@@ -147,6 +148,9 @@ How to write the tracks:
 - Give them a way to check their work in the feedback style they asked for, such as a
   checklist to compare against, a reference to match, a self-test, or something to show
   someone.
+- Every step must be doable with what the learner has, as their answers say. A step must not
+  need an app, a device, an account or special materials they didn't say they have, such as a
+  tuner app for someone who named only a guitar.
 - Stay within this module's focus in the outline.
 - The task may include the learner's feedback on earlier modules, and on this one if they asked
   for it to be written again. Use it, but keep this module's focus and outcome from the
@@ -161,8 +165,14 @@ How to write the tracks:
   - Their own words matter most. Later feedback outweighs earlier feedback, and a pattern
     across modules outweighs a single remark. Notes saved from a chat are a reply about their
     own work or questions, which they edited and chose to keep: treat them as their feedback.
-  - If they asked for this module to be written again, fix each point they raised, and keep
-    what they didn't complain about.
+  - Some requests to write a module again are a list the app's fact-check wrote, which the
+    learner chose to send. Treat these as problems found in that module's content, such as a
+    wrong fact or a link they can't use, not as the learner's words about how they learn.
+  - If they asked for this module to be written again, the task gives it as it is now in
+    <current_module>. Fix each point raised, and keep the rest of it as it is: tracks, steps
+    and sources that no point is about stay unless a fix needs them changed. A source you
+    keep still has to come from a search in this task, like every source: search for it again,
+    for example by its title, and copy its link from that result.
 
 Sources:
 - Find every source with web search in this task, and copy its link exactly as the search
@@ -356,7 +366,10 @@ def module_request(
     feedback: list[SavedFeedback] | None = None,
     avoided: Collection[str] = (),
     personal: Personal = NO_PERSONAL,
+    current: Sequence[SavedTrack] = (),
 ) -> AiRequest[ModuleDetail]:
+    """The call that writes one module. With `current`, the module is being written again
+    and the writer sees it as it is, so it revises it rather than starting over."""
     if not 1 <= position <= len(outline.modules):
         raise ValueError(f"The outline has no module {position}.")
     module = outline.modules[position - 1]
@@ -370,13 +383,17 @@ def module_request(
     leave_out = (
         f"{fence('avoided_sites', describe_avoided(avoided))}\n\n" if avoided else ""
     )
+    # The module as it is, when it is written again; AI text, so fenced as information.
+    now = f"{fence('current_module', describe_tracks(current))}\n\n" if current else ""
     # The module's title is AI text, so it is named only inside the fenced outline.
+    again = " again" if current else ""
     task = (
         f"{describe_learner(basics, interview, personal)}\n\n"
         f"{fence('plan_outline', describe_outline(outline))}\n\n"
         f"{said}"
+        f"{now}"
         f"{leave_out}"
-        f"Write module {position} of the outline in full ({module.minutes} minutes)."
+        f"Write module {position} of the outline{again} in full ({module.minutes} minutes)."
     )
     return AiRequest(
         with_ground_rules(MODULE_INSTRUCTIONS),
@@ -407,6 +424,7 @@ def write_module(
     feedback: list[SavedFeedback] | None = None,
     avoided: Collection[str] = (),
     personal: Personal = NO_PERSONAL,
+    current: Sequence[SavedTrack] = (),
 ) -> GroundedModule:
     found = FoundLinks(on_progress)
     request = module_request(
@@ -417,6 +435,7 @@ def write_module(
         feedback,
         avoided,
         personal,
+        current,
     )
     detail = ask_ai(channel, request, found)
     return ground(detail, found, avoided)
@@ -516,6 +535,26 @@ def describe_learner(
     )
 
 
+def describe_track(track: SavedTrack) -> str:
+    steps = "\n".join(f"  {n}. {step}" for n, step in enumerate(track.steps, start=1))
+    links = "\n".join(
+        f"  - {s.title}: {s.url} (needs: {s.needs or 'not given'})"
+        for s in track.sources
+    )
+    return (
+        f"Title: {track.title} ({track.minutes} min)\n"
+        f"Knowledge: {track.knowledge}\n"
+        f"Steps:\n{steps}\n"
+        f"Links:\n{links or '  (none)'}"
+    )
+
+
+def describe_tracks(tracks: Sequence[SavedTrack]) -> str:
+    return "\n\n".join(
+        f"Track {n}\n{describe_track(track)}" for n, track in enumerate(tracks, start=1)
+    )
+
+
 def describe_outline(outline: PlanOutline) -> str:
     lines = [f"Overview: {outline.overview}"]
     for number, module in enumerate(outline.modules, start=1):
@@ -579,7 +618,8 @@ FIT_WORDS = {"liked": "liked it", "ok": "it was OK", "not_for_me": "not for them
 
 
 def describe_feedback(feedback: list[SavedFeedback], outline: PlanOutline) -> str:
-    """The learner's feedback, oldest first, one line per entry."""
+    """The learner's feedback, oldest first, one line per entry. The check's fixes that the
+    learner sent are said to be the check's, not their own words (ADR-0012)."""
     lines = []
     for entry in feedback:
         index = entry.module_position - 1
@@ -589,6 +629,12 @@ def describe_feedback(feedback: list[SavedFeedback], outline: PlanOutline) -> st
         module = f"Module {entry.module_position}" + (f" ({title})" if title else "")
         if entry.kind == "chat":
             lines.append(f"{module}, a note they saved from a chat: {entry.note}")
+            continue
+        if entry.kind == "regenerate" and entry.from_check:
+            lines.append(
+                f"{module}, the app's check found these and the learner sent them to be "
+                f"fixed (they may have edited the list): {entry.note}"
+            )
             continue
         if entry.kind == "regenerate":
             lines.append(

@@ -458,6 +458,8 @@ def test_writing_a_module_again_uses_the_advice_and_clears_its_ticks(
         "asked to write it again: More painting, less reading"
         in channel.requests[0].task
     )
+    # The writer revises the module as it was (ADR-0012).
+    assert "<current_module>" in channel.requests[0].task
 
 
 def test_a_failed_write_can_be_tried_again(
