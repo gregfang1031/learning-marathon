@@ -1,165 +1,2567 @@
-[
-  {
-    "name": "Blender from zero, free only",
-    "tracks": 8,
-    "links_total": 10,
-    "links_load": 9,
-    "links_not_from_search": 0,
-    "free_ok": 10,
-    "free_total": 10,
-    "usable_ok": 8,
-    "usable_total": 8,
-    "sitting_ok": 8,
-    "sitting_total": 8,
-    "seconds": 43.1,
-    "notes": [
-      "Real links that load: https://www.blender.org/download/requirements/ (403)"
-    ]
-  },
-  {
-    "name": "AP Calculus BC student, Taylor series before the exam",
-    "tracks": 5,
-    "links_total": 10,
-    "links_load": 10,
-    "links_not_from_search": 0,
-    "free_ok": 10,
-    "free_total": 10,
-    "usable_ok": 5,
-    "usable_total": 5,
-    "sitting_ok": 5,
-    "sitting_total": 5,
-    "seconds": 35.5,
-    "notes": []
-  },
-  {
-    "name": "Office worker automating spreadsheets with Python",
-    "tracks": 8,
-    "links_total": 11,
-    "links_load": 11,
-    "links_not_from_search": 11,
-    "free_ok": 0,
-    "free_total": 0,
-    "usable_ok": 7,
-    "usable_total": 8,
-    "sitting_ok": 5,
-    "sitting_total": 8,
-    "seconds": 35.0,
-    "notes": [
-      "Usable with what they have: Session 1: Install Python and run your first script: Step 3 has you install VS Code and its Python extension, and step 5 runs commands in VS Code's terminal. You only said your laptop can install Python, not VS Code. IDLE comes with Python and could be used instead.",
-      "Doable in one sitting: Session 3: Making decisions and repeating steps: Step 1 is the whole of Chapter 2, which is long, with every example typed in. Then come four more coding tasks and a notes step. Reading the full chapter alone could use most of the 45 minutes.",
-      "Doable in one sitting: Session 4: Functions and reading error messages: You read the chapter, then write two functions, practise tracebacks and add try/except. Also, pulling the week number out of 'Sales_Week_49.xlsx' needs string slicing or split(), which earlier sessions haven't covered. That's likely more than 45 minutes.",
-      "Doable in one sitting: Session 8: Mini-project: list and check this week's reports: There are seven steps, and they're all new: skipping temp files, file size and date formatting (which needs datetime, not covered yet), the week-number function, a dictionary, a count check, two runs, and then opening the reports to note their columns and sheet names. That's too much for one 45-minute sitting at this stage."
-    ]
-  },
-  {
-    "name": "Phone-only learner reading Japanese kana for a trip",
-    "tracks": 12,
-    "links_total": 24,
-    "links_load": 24,
-    "links_not_from_search": 24,
-    "free_ok": 24,
-    "free_total": 24,
-    "usable_ok": 12,
-    "usable_total": 12,
-    "sitting_ok": 11,
-    "sitting_total": 12,
-    "seconds": 36.8,
-    "notes": [
-      "Doable in one sitting: S9: Review checkpoint 2 (first 35 kana): The 7-minute and 5-minute quizzes take 12 of the 15 minutes. That leaves about 3 minutes to re-read the mnemonics for every character on the problem list, which by now covers 35 kana, and to note look-alikes. That will likely run over."
-    ]
-  },
-  {
-    "name": "Acoustic guitar beginner, free lessons",
-    "tracks": 12,
-    "links_total": 12,
-    "links_load": 1,
-    "links_not_from_search": 0,
-    "free_ok": 12,
-    "free_total": 12,
-    "usable_ok": 12,
-    "usable_total": 12,
-    "sitting_ok": 11,
-    "sitting_total": 12,
-    "seconds": 39.5,
-    "notes": [
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Real links that load: https://www.justinguitar.com/modules/beginner-1-first-steps (403)",
-      "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Real links that load: https://www.justinguitar.com/modules/chords-for-beginners (403)",
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Real links that load: https://www.justinguitar.com/modules/beginner-1-first-steps (403)",
-      "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
-      "Doable in one sitting: Session 1: Hold the guitar, check the tuning, make a first sound: The steps have you watch a full Day 1 lesson video, which includes a first song, twice. Add tuning and fretting practice and it will likely run past 20 minutes. Watching once, or only the posture part the second time, would fit."
-    ]
-  },
-  {
-    "name": "Watercolor landscapes with a starter set",
-    "tracks": 6,
-    "links_total": 12,
-    "links_load": 11,
-    "links_not_from_search": 0,
-    "free_ok": 0,
-    "free_total": 0,
-    "usable_ok": 6,
-    "usable_total": 6,
-    "sitting_ok": 6,
-    "sitting_total": 6,
-    "seconds": 64.9,
-    "notes": [
-      "Real links that load: https://medium.com/how-to-paint-in-watercolour/how-to-paint-a-sky-in-watercolour-wet-into-wet-with-video-demonstration-and-narration-d10d405c6dfa (403)"
-    ]
-  },
-  {
-    "name": "Arduino electronics with a starter kit",
-    "tracks": 7,
-    "links_total": 14,
-    "links_load": 13,
-    "links_not_from_search": 14,
-    "free_ok": 14,
-    "free_total": 14,
-    "usable_ok": 7,
-    "usable_total": 7,
-    "sitting_ok": 6,
-    "sitting_total": 7,
-    "seconds": 42.9,
-    "notes": [
-      "Real links that load: https://docs.arduino.cc/learn/electronics/thermistor/ (404)",
-      "Doable in one sitting: Session 7: Module checkpoint - clean build and a written test log: Too much for one hour: rebuilding from scratch, writing the sketch from memory, a full warm-and-cool test with a table, a new button feature, a hand-drawn schematic checked against the tutorial, and the explanations. The from-memory sketch and the button feature alone could take most of the hour for a beginner."
-    ]
-  },
-  {
-    "name": "Chess player climbing from 800 to 1200 on free sites",
-    "tracks": 8,
-    "links_total": 11,
-    "links_load": 0,
-    "links_not_from_search": 11,
-    "free_ok": 11,
-    "free_total": 11,
-    "usable_ok": 8,
-    "usable_total": 8,
-    "sitting_ok": 4,
-    "sitting_total": 8,
-    "seconds": 35.8,
-    "notes": [
-      "Real links that load: https://lichess.org/analysis (403)",
-      "Real links that load: https://lichess.org/learn (403)",
-      "Real links that load: https://lichess.org/training/themes (403)",
-      "Real links that load: https://lichess.org/training/themes (403)",
-      "Real links that load: https://lichess.org/learn (403)",
-      "Real links that load: https://lichess.org/training/themes (403)",
-      "Real links that load: https://lichess.org/learn (403)",
-      "Real links that load: https://lichess.org/analysis (403)",
-      "Real links that load: https://lichess.org/training (403)",
-      "Real links that load: https://lichess.org/practice (403)",
-      "Real links that load: https://lichess.org/analysis (403)",
-      "Doable in one sitting: Session 1: Baseline game and your Blunder Check: A 15+10 game alone can run 30–45 minutes, especially when you're told to play slowly. Add 5 minutes for the account, plus the analysis and blunder notes, and the session runs well past 30 minutes.",
-      "Doable in one sitting: Session 4: Forks and pins: The lessons and the two puzzle blocks (10 + 10 + 10 minutes) already fill the full 30 minutes. Retrying your failed puzzles at the end adds time beyond that.",
-      "Doable in one sitting: Session 5: Opening principles, with no memorizing: 10 minutes of reading plus a 15+10 game, which can take 30 minutes or more on its own, plus the opening review and a written sentence goes well over 30 minutes.",
-      "Doable in one sitting: Session 8: Checkpoint game and module review: The 15+10 game can take 30–45 minutes by itself. Analysis, re-reading the log and writing the 3-line summary come on top of that, so it won't fit in 30 minutes."
-    ]
-  }
-]
+{
+  "basics": [
+    {
+      "name": "Blender from zero, free only",
+      "given": "basics",
+      "tracks": 5,
+      "links_total": 9,
+      "links_load": 6,
+      "links_not_from_search": 6,
+      "free_ok": 9,
+      "free_total": 9,
+      "rubric": [
+        {
+          "title": "Session 1: Install Blender and get around the interface",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 2
+          },
+          "total": 3.2,
+          "notes": {
+            "usable": "Blender and Blender Fundamentals are free, and the laptop and mouse are enough. The Emulate 3 Button Mouse tip covers a mouse with no middle button. It loses a point because the source's needs line leaves open whether a Blender Studio account is required. Naming the free YouTube copy of the series would settle that.",
+            "goal": "Clear steps ending in a saved room_v01.blend, which starts the room file. But at this point it's only navigation and test shapes, not part of the room yet.",
+            "sitting": "Planned for 90 minutes against a 45-minute sitting, so it takes two sittings. Installing plus six practice steps won't fit in one.",
+            "start": "Starts from nothing: download, install, first look around. That matches someone who has never opened a 3D program.",
+            "links": "https://studio.blender.org/training/blender-fundamentals/: gone (404); https://www.blender.org/download/: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 2: Edit Mode modeling basics",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Blender, the Blender Guru donut video on YouTube and the Blender Manual are all free. They need only a browser and the laptop.",
+            "goal": "Ends with a stool or box-shaped table, which is close to the desk the final room needs.",
+            "sitting": "Planned for 90 minutes, twice the 45-minute sitting. It has seven tool steps plus building a piece of furniture.",
+            "start": "It follows Session 1 well. But Donut Part 1 goes back over interface basics already covered, and it shows little of inset or loop cuts for furniture. Also, 'G Z 0.5' moves an object; it doesn't set its size. Typing exact sizes needs S or the N-panel Dimensions, and a beginner could get confused.",
+            "links": "https://www.blenderguru.com/posts/blender-4-beginner-donut-tutorial: Free video series for complete beginners that you follow step by step, which suits how you like to learn. The chapters cover Edit Mode, extrusion and a face orientation check. They don't show inset, bevel or loop cut, though, and much of the modeling is donut-specific (torus, proportional editing, sculpt brushes). Use Parts 1–3 and skip the sculpting. It's made for Blender 4.0, so some menus may look a little different in newer versions.; https://docs.blender.org/manual/en/latest/modeling/meshes/index.html: Official Blender Manual, free in a browser. The donation banner is optional, not a paywall. The page text shown is mostly the navigation menu. It lists the right topics for this session (Selecting, Extrude Region, Loop Cut and Slide, Bevel, Inset). Use it as a reference next to the video, not as a step-by-step lesson."
+          }
+        },
+        {
+          "title": "Session 3: Modifiers and non-destructive modeling",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 3.5
+          },
+          "total": 3.67,
+          "notes": {
+            "usable": "Free manual and free YouTube tutorial. Nothing else needed.",
+            "goal": "Useful room tools: Array for books and Solidify for a rug. But the steps are separate exercises. It saves room_v02.blend without saying which room object it should contain.",
+            "sitting": "Planned for 90 minutes against 45. Six different modifiers plus shading need two sittings.",
+            "start": "Builds on Edit Mode basics. But 'model half of a chair with Mirror' is a big jump for a second modeling session. 'Auto Smooth' is also out of date in current Blender: since 4.1 it is Shade Auto Smooth.",
+            "links": "https://docs.blender.org/manual/en/latest/modeling/modifiers/index.html: The address points to the manual's Modifiers section and is free. But the text shown is only the shared navigation menu, and it cuts off before any modifier pages. I can't confirm it covers Mirror, Array, Solidify, Bevel or Subdivision.; https://www.blenderguru.com/posts/blender-4-beginner-donut-tutorial: Free, beginner-friendly video. Its chapters cover the Subdivision modifier, smooth shading, the Solidify modifier and applying modifiers. It doesn't cover Mirror, Array or the Bevel modifier, so this track needs another source for those."
+          }
+        },
+        {
+          "title": "Session 4: Model one practice prop (mug or chair)",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 1
+          },
+          "total": 2.95,
+          "notes": {
+            "usable": "Free, but it relies on Blender Studio's Fundamentals, and the needs line doesn't confirm whether a free account is needed. Finding a free reference photo is easy.",
+            "goal": "Ends with a finished prop file. A desk or lamp would go straight into the final room, while a mug or chair is only practice.",
+            "sitting": "Planned for 90 minutes, double the 45-minute sitting. Blocking out, refining and fixing one prop needs two sittings.",
+            "start": "Uses the tools from Sessions 2 and 3, and the new steps (reference image, origins, collections) are each explained briefly.",
+            "links": "https://studio.blender.org/training/blender-fundamentals/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 5: Basic materials, light and your first render",
+          "scores": {
+            "usable": 4,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 4
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "All free. But Numpad 0 may not exist on a laptop keyboard. The menu alternative given is not quite right: camera view is View > Cameras > Active Camera, or you can turn on Emulate Numpad.",
+            "goal": "Ends with a rendered 1920x1080 PNG plus three things to improve. That's a direct rehearsal of the final wallpaper render.",
+            "sitting": "Planned for 90 minutes against a 45-minute sitting. Materials, two lights, camera setup and a render need two sittings.",
+            "start": "First look at materials and lighting, starting from the prop they just modeled. Eevee keeps it simple for a beginner.",
+            "links": "https://www.blenderguru.com/posts/blender-4-beginner-donut-tutorial: Free, step-by-step video that fits this track well. Chapters cover changing materials, material nodes and roughness, render engines, sun and window lighting, moving the camera, making a render and sample count. It also has a pre-render checklist, which suits your checklist-style feedback. Skip the geometry nodes, sculpting and animation chapters.; https://docs.blender.org/manual/en/latest/render/index.html: The address points to the manual's Render section and is free. But the text shown is only the shared navigation menu, and it cuts off before any render content. I can't confirm it covers Eevee or Cycles settings, resolution, or saving a still."
+          }
+        }
+      ],
+      "seconds": 33.4,
+      "notes": [
+        "Real links that load: https://studio.blender.org/training/blender-fundamentals/ (404)",
+        "Real links that load: https://www.blender.org/download/ (403)",
+        "Real links that load: https://studio.blender.org/training/blender-fundamentals/ (404)",
+        "Doable in one sitting, Session 1: Install Blender and get around the interface (1): Planned for 90 minutes against a 45-minute sitting, so it takes two sittings. Installing plus six practice steps won't fit in one.",
+        "Link effectiveness, Session 1: Install Blender and get around the interface (2): https://studio.blender.org/training/blender-fundamentals/: gone (404); https://www.blender.org/download/: can't tell (403)",
+        "Doable in one sitting, Session 2: Edit Mode modeling basics (1): Planned for 90 minutes, twice the 45-minute sitting. It has seven tool steps plus building a piece of furniture.",
+        "Doable in one sitting, Session 3: Modifiers and non-destructive modeling (1): Planned for 90 minutes against 45. Six different modifiers plus shading need two sittings.",
+        "Doable in one sitting, Session 4: Model one practice prop (mug or chair) (1): Planned for 90 minutes, double the 45-minute sitting. Blocking out, refining and fixing one prop needs two sittings.",
+        "Link effectiveness, Session 4: Model one practice prop (mug or chair) (1): https://studio.blender.org/training/blender-fundamentals/: gone (404)",
+        "Doable in one sitting, Session 5: Basic materials, light and your first render (1): Planned for 90 minutes against a 45-minute sitting. Materials, two lights, camera setup and a render need two sittings."
+      ]
+    },
+    {
+      "name": "AP Calculus BC student, Taylor series before the exam",
+      "given": "basics",
+      "tracks": 5,
+      "links_total": 9,
+      "links_load": 9,
+      "links_not_from_search": 9,
+      "free_ok": 9,
+      "free_total": 9,
+      "rubric": [
+        {
+          "title": "Session 1: Why polynomials approximate functions",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "The 3Blue1Brown video is free on YouTube and Desmos runs in a browser with no account. Their laptop covers both.",
+            "goal": "This lays the groundwork with a tangent line built up to a quadratic and Desmos graphs of degree 1–4 polynomials. It ends with three written sentences rather than AP-style work, which is reasonable for a first session.",
+            "sitting": "The 22-minute video with pauses takes about 30 minutes. The hand work, the four Desmos graphs, the geometric series review and the sentences fill most of the rest, so there's little spare time.",
+            "start": "It builds on the derivatives they know well and shores up the geometric series they called shaky. It doesn't assume series tests.",
+            "links": "https://www.youtube.com/watch?v=3d6DsjIBzJ4: Only YouTube's footer came through, with no title or description. I can't confirm this is the 3Blue1Brown Taylor series video.; https://www.desmos.com/calculator: The page only shows 'Loading...', so I can't confirm the free graphing calculator works from this text."
+          }
+        },
+        {
+          "title": "Session 2: Building Taylor polynomials from derivatives",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "Paul's notes need no account, and Khan Academy is free. Its account is optional and only saves progress.",
+            "goal": "The steps are clear: the formula, two polynomials, the AP-format derivative table with an estimate of f(2.1), and coefficient practice. It ends with 5 Khan problems they can check, which suits their wish for answer keys.",
+            "sitting": "Reading Paul's notes through the worked examples, four hand tasks and 5 Khan problems with corrections should fit an hour, but only just.",
+            "start": "It follows straight on from Session 1 and only needs derivatives and factorial notation, which they have.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx: The address points to Paul's Notes on Taylor Series, but the text is only the site menu and the Algebra course overview. There are no Taylor formula or worked examples to check."
+          }
+        },
+        {
+          "title": "Session 3: The core Maclaurin series",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 5,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "Both sources are free and need nothing beyond the laptop. The cheat sheet is pencil and paper.",
+            "goal": "It produces a one-page cheat sheet of the four in-scope series with general terms, then a check from memory. That is exactly the material AP free-response questions ask for.",
+            "sitting": "Deriving three series, the geometric series, the sheet, the sigma notation and one rewrite from memory is a focused hour with some room.",
+            "start": "It asks for intervals of convergence, but radius of convergence is in scope and the plan never shows how to find it with the ratio test. Series tests are shaky for them, so this small step gets skipped.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx: Same Taylor Series address as Session 2, but only the Algebra menu text loaded. I can't check the Maclaurin examples or intervals of convergence."
+          }
+        },
+        {
+          "title": "Session 4: Building new series from known ones",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.2,
+          "notes": {
+            "usable": "Paul's notes and Khan Academy are free. Nothing extra is needed.",
+            "goal": "Substitution, term-by-term calculus, the e^(-x^2) integral and reading f^(5)(0) from a coefficient are all common AP free-response tasks. It ends with checked practice and a record of mistakes.",
+            "sitting": "That's six tasks: three substitutions, two integrations, a derivative check, an integral series, a coefficient question and 5 mixed problems. This will likely run past the hour.",
+            "start": "Their strong integration skills make term-by-term work approachable, and it builds directly on the Session 3 cheat sheet.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/PowerSeriesandFunctions.aspx: The address points to Paul's Notes on Power Series and Functions, but only the Algebra menu text loaded. I can't check the substitution or term-by-term differentiation and integration content."
+          }
+        },
+        {
+          "title": "Session 5: AP-style practice and Module 1 review",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 4,
+            "links": 5
+          },
+          "total": 4.55,
+          "notes": {
+            "usable": "College Board past questions and scoring guidelines are free with no account. Pencil and paper are enough.",
+            "goal": "Released free-response questions, timed and marked with the official scoring guidelines, match their finish line. The guidelines also give them the answer keys they asked for.",
+            "sitting": "Finding two suitable questions, 30 minutes of timed work, marking against the guidelines, the mistake log, recopying the cheat sheet and writing questions is likely to run 10–15 minutes over.",
+            "start": "Leaving out the error-bound parts fits where they are. But these question parts often ask for an interval of convergence using the ratio test, which hasn't been covered and is a weak spot for them.",
+            "links": "https://apcentral.collegeboard.org/courses/ap-calculus-bc/exam/past-exam-questions: This is the official AP Calculus BC past exam questions page. It has free-response questions with scoring guidelines for 2023–2026, which gives you the free answer keys you wanted for marking yourself. You'll still need to pick the questions that have Taylor polynomial parts."
+          }
+        }
+      ],
+      "seconds": 37.2,
+      "notes": []
+    },
+    {
+      "name": "Office worker automating spreadsheets with Python",
+      "given": "basics",
+      "tracks": 6,
+      "links_total": 11,
+      "links_load": 11,
+      "links_not_from_search": 11,
+      "free_ok": 0,
+      "free_total": 0,
+      "rubric": [
+        {
+          "title": "Session 1 (week of Dec 7): Set up Python and run your first script",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 5
+          },
+          "total": 3.8,
+          "notes": {
+            "usable": "Python, VS Code and the book chapter are all free, and you said you can install Python. VS Code is a second install that isn't on your list, so check your work laptop allows it too.",
+            "goal": "You need this setup for the Monday script, and the project folder with openpyxl and pandas is set up early. The closing exercise is a generic name-and-number script, though, not anything to do with your reports.",
+            "sitting": "Planned at 90 minutes, which is two of your 45-minute lunch sittings. Installs plus a tutorial plus a chapter could run even longer.",
+            "start": "It starts from zero, which suits someone who hasn't programmed. But PowerShell, PATH, virtual environments and pip all come on day one before any basics, which is a lot of new ideas at once.",
+            "links": "https://code.visualstudio.com/docs/python/python-tutorial: Matches the track. It covers installing Python and VS Code, a virtual environment, running code and installing packages. It also explains how the editor, the Python extension and Python itself fit together, which helps a first-time programmer. It is free, and it gives Windows steps.; https://automatetheboringstuff.com/3e/chapter1.html: The right chapter: Python Basics, with expressions, math operators and the interactive shell, and a reassuring note on errors. It mentions the Mu editor, but it also shows how to run Python from Windows Terminal, so the VS Code setup works. Free to read."
+          }
+        },
+        {
+          "title": "Session 2 (week of Dec 7): Make decisions and repeat actions",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 4
+          },
+          "total": 3.8,
+          "notes": {
+            "usable": "It only needs the free online chapter and the Python setup from Session 1.",
+            "goal": "Summing weekly sales and flagging weeks below a threshold fits your reports well. The Collatz project is off-topic practice.",
+            "sitting": "90 minutes is two lunch sittings. Typing out every example and doing the practice questions makes it heavier still.",
+            "start": "It builds on Session 1. But the sales exercise uses a list before lists are taught in Session 3, and Collatz needs you to write a function, which also comes in Session 3.",
+            "links": "https://automatetheboringstuff.com/3e/chapter2.html: Covers Booleans, comparisons and if/else, which fit the track. But in this edition while loops, for loops and range() are in Chapter 3 (Loops), not this chapter. Add Ch. 3 to this session to cover the loop steps."
+          }
+        },
+        {
+          "title": "Session 3 (week of Dec 14): Functions and lists",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.7,
+          "notes": {
+            "usable": "Free online chapters and Python. Nothing else needed.",
+            "goal": "Treating a spreadsheet row as a list and writing a row-total function maps straight onto your reports. It ends with something you can run, but it's still toy data.",
+            "sitting": "Two full chapters plus exercises in 90 minutes. That's at least two 45-minute sittings.",
+            "start": "Follows on directly from loops and conditions, with no gaps.",
+            "links": "https://automatetheboringstuff.com/3e/chapter3.html: Wrong chapter for this track. In the 3rd edition, Ch. 3 is Loops (while, break and so on), not Functions. It's a good fit for Session 2's loop steps. Functions are in Ch. 4.; https://automatetheboringstuff.com/3e/chapter4.html: The plan calls this 'Ch. 4: Lists', but the page is the Functions chapter: def, parameters and return values. That covers the functions half of this track. Lists are in Ch. 6, so fix the label and the step that says 'Read ch. 4 (Lists)'."
+          }
+        },
+        {
+          "title": "Session 4 (week of Dec 14): Dictionaries and strings",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 1
+          },
+          "total": 3.4,
+          "notes": {
+            "usable": "Free online chapters and Python. Nothing else needed.",
+            "goal": "Totaling sales per region in a dictionary and pulling the date out of 'report_2026-12-07.xlsx' are both real pieces of your merge script. It ends in a printed summary per region.",
+            "sitting": "Two chapters and five exercises, planned at 90 minutes. That's two lunch sittings.",
+            "start": "Builds directly on lists and functions. The Excel ideas behind it (column headers, regions) are things you already know.",
+            "links": "https://automatetheboringstuff.com/3e/chapter5.html: Wrong chapter. Ch. 5 in this edition is Debugging (raise, assert, logging, the Mu debugger), not Dictionaries. It doesn't teach dictionaries or strings. It could support Session 6 instead.; https://automatetheboringstuff.com/3e/chapter6.html: Wrong chapter. Ch. 6 is Lists and tuples (indexes, slices), not Strings. The page itself says dictionaries come in the next chapter. This fits Session 3's lists steps, not this track."
+          }
+        },
+        {
+          "title": "Session 5 (week of Dec 21): Files, folders and paths",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 4,
+            "links": 2.5
+          },
+          "total": 3.62,
+          "notes": {
+            "usable": "Free chapter and Python docs. You can make the dummy .xlsx files in your own Excel.",
+            "goal": "find_reports(folder) is the function your Monday script will actually use to find the weekly files.",
+            "sitting": "90 minutes of reading, practice and the CSV work. That's two sittings.",
+            "start": "The step order is sensible. But the csv module appears without a reading that teaches it, and the pathlib reference page is dense for a beginner.",
+            "links": "https://automatetheboringstuff.com/3e/chapter9.html: Wrong chapter. Ch. 9 is Regular Expressions, not Reading and Writing Files. It doesn't cover paths, glob or CSV files. Pattern matching might help later with pulling dates from file names, but it doesn't serve this session.; https://docs.python.org/3/library/pathlib.html: The right topic: Path, the / operator, glob and properties like exists. The examples use Unix-style paths, and it's a dense reference page for someone new to programming. As the plan says, read only Basic use and the parts on reading directories and files."
+          }
+        },
+        {
+          "title": "Session 6 (week of Dec 21): Errors, debugging and a mini project",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 4,
+            "links": 4.5
+          },
+          "total": 4.12,
+          "notes": {
+            "usable": "Free docs and the VS Code you installed in Session 1. You can make the CSV files by saving from Excel.",
+            "goal": "summarize.py, with per-file and grand totals plus skipping bad files, is a small working version of your merge script. It sets up Module 2 well.",
+            "sitting": "Errors, the debugger and a full mini project in 90 minutes. That's at least two sittings, and the project alone could fill one.",
+            "start": "It uses earlier skills well. But the reports folder only has .xlsx and .txt files from Session 5, so you'd need to make some CSV files first, and no step tells you to.",
+            "links": "https://docs.python.org/3/tutorial/errors.html: Matches the track. It explains syntax errors and how to read a traceback, with ValueError and other examples, and it covers try/except. Free, plain explanations, and the examples are easy to try.; https://code.visualstudio.com/docs/python/debugging: On topic, with sections on basic debugging and on breakpoints. But much of it covers launch.json, remote debugging and debugging specific app types, which this learner doesn't need. For setting a first breakpoint and stepping through a loop, the shorter 'Configure and run the debugger' section in the Session 1 VS Code tutorial is easier."
+          }
+        }
+      ],
+      "seconds": 28.2,
+      "notes": [
+        "Doable in one sitting, Session 1 (week of Dec 7): Set up Python and run your first script (1): Planned at 90 minutes, which is two of your 45-minute lunch sittings. Installs plus a tutorial plus a chapter could run even longer.",
+        "Doable in one sitting, Session 2 (week of Dec 7): Make decisions and repeat actions (1): 90 minutes is two lunch sittings. Typing out every example and doing the practice questions makes it heavier still.",
+        "Doable in one sitting, Session 3 (week of Dec 14): Functions and lists (1): Two full chapters plus exercises in 90 minutes. That's at least two 45-minute sittings.",
+        "Doable in one sitting, Session 4 (week of Dec 14): Dictionaries and strings (1): Two chapters and five exercises, planned at 90 minutes. That's two lunch sittings.",
+        "Link effectiveness, Session 4 (week of Dec 14): Dictionaries and strings (1): https://automatetheboringstuff.com/3e/chapter5.html: Wrong chapter. Ch. 5 in this edition is Debugging (raise, assert, logging, the Mu debugger), not Dictionaries. It doesn't teach dictionaries or strings. It could support Session 6 instead.; https://automatetheboringstuff.com/3e/chapter6.html: Wrong chapter. Ch. 6 is Lists and tuples (indexes, slices), not Strings. The page itself says dictionaries come in the next chapter. This fits Session 3's lists steps, not this track.",
+        "Doable in one sitting, Session 5 (week of Dec 21): Files, folders and paths (1): 90 minutes of reading, practice and the CSV work. That's two sittings.",
+        "Link effectiveness, Session 5 (week of Dec 21): Files, folders and paths (2.5): https://automatetheboringstuff.com/3e/chapter9.html: Wrong chapter. Ch. 9 is Regular Expressions, not Reading and Writing Files. It doesn't cover paths, glob or CSV files. Pattern matching might help later with pulling dates from file names, but it doesn't serve this session.; https://docs.python.org/3/library/pathlib.html: The right topic: Path, the / operator, glob and properties like exists. The examples use Unix-style paths, and it's a dense reference page for someone new to programming. As the plan says, read only Basic use and the parts on reading directories and files.",
+        "Doable in one sitting, Session 6 (week of Dec 21): Errors, debugging and a mini project (1): Errors, the debugger and a full mini project in 90 minutes. That's at least two sittings, and the project alone could fill one."
+      ]
+    },
+    {
+      "name": "Phone-only learner reading Japanese kana for a trip",
+      "given": "basics",
+      "tracks": 6,
+      "links_total": 12,
+      "links_load": 10,
+      "links_not_from_search": 12,
+      "free_ok": 12,
+      "free_total": 12,
+      "rubric": [
+        {
+          "title": "Session 1 (week of Dec 7): Hiragana vowels and K/S rows (あ–そ)",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 3.83,
+          "notes": {
+            "usable": "Tofugu and Realkana are free and work in a phone browser with no account. The handwriting step needs pen and paper, which aren't on your list (though the source marks them optional), and writing on a bus is awkward.",
+            "goal": "Clear steps that end with a quiz score and a list of your 3 most-confused characters. It's the first building block toward reading a menu, but it doesn't touch real menu text yet.",
+            "sitting": "It's 90 minutes against your 15-minute bus sitting, so it needs about six sittings. The 30-minute study step alone is two sittings.",
+            "start": "It starts from zero with the sound system and the first 15 characters, which fits someone who can't read any Japanese yet.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Free Tofugu guide. Explains the mnemonics-plus-recall method and teaches the vowels with sounds and memory images, which matches Session 1. The text is cut off before the K/S rows, but the guide says it covers all hiragana.; https://realkana.com/: Free browser quiz where you pick which kana to study and type the romaji. Good for drilling a small set and checking yourself. It mentions a membership, but the basic study mode appears free."
+          }
+        },
+        {
+          "title": "Session 2 (week of Dec 14): T, N, H rows (た–ほ)",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 3.5
+          },
+          "total": 3.58,
+          "notes": {
+            "usable": "Tofugu and Kana Quiz are free in a browser. The hand-writing step needs paper even though the listed needs say only 'web browser'.",
+            "goal": "Concrete drills plus a cheat note on confusable pairs. It moves you toward reading kana, but nothing here is applied to real words.",
+            "sitting": "90 minutes is about six of your 15-minute sittings. The 35-minute learning step can't fit in one bus ride.",
+            "start": "It opens with a retest of Session 1 and then adds the next 15 characters, flagging the irregular sounds chi, tsu and fu, so it builds right on what you just learned.",
+            "links": "https://kanaquiz.com/: can't tell (403); https://www.tofugu.com/japanese/learn-hiragana/: Same full Tofugu guide, which says it covers all hiragana with mnemonics and exercises. The T/N/H rows and the chi/tsu/fu sounds aren't in the text shown, but they're very likely further down the page."
+          }
+        },
+        {
+          "title": "Session 3 (week of Dec 21): M, Y, R, W rows and ん (finish the 46 basic hiragana)",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 4
+          },
+          "total": 3.7,
+          "notes": {
+            "usable": "Free browser tools that need no account. The hand-writing step again assumes paper, which you don't have listed.",
+            "goal": "Ends with an 85%+ mixed quiz on all 46 characters and a list of your hardest characters. It's solid progress, but still no real-world reading.",
+            "sitting": "About six sittings' worth. The 25-minute steps each run past one bus ride.",
+            "start": "It retests the first 30 characters and then finishes the set, pointing out look-alikes like ね/れ/わ. Good pacing from where you'll be.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Same Tofugu guide. Should cover the M/Y/R/W rows and ん, though the text shown stops at the vowels.; https://realkana.com/: Realkana works well for a mixed quiz on all 46 basic hiragana. Free and runs in a browser."
+          }
+        },
+        {
+          "title": "Session 4 (week of Dec 28): Consolidation and speed on the 46 basic hiragana",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 3.5
+          },
+          "total": 3.58,
+          "notes": {
+            "usable": "Kana Quiz and Wikipedia are free on a phone. But the '20 simple words from a word list' step names no source, so you'd have to find one yourself.",
+            "goal": "Two timed quizzes give you a before-and-after measure, and reading words like すし and ねこ heads toward menus. The word list isn't defined, though.",
+            "sitting": "90 minutes is about six sittings. The 25-minute word-reading step alone is more than one ride.",
+            "start": "Speed and word practice is the right next step once you know all 46 characters. It doesn't add anything new too early.",
+            "links": "https://kanaquiz.com/: can't tell (403); https://en.wikipedia.org/wiki/Hiragana: Has the full table of basic hiragana by row, which works for reading the chart aloud. The rest of the article is dense, with history and phonetic symbols you can skip."
+          }
+        },
+        {
+          "title": "Session 5 (week of Jan 4): Dakuten, handakuten and combination sounds",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 4,
+            "links": 3.5
+          },
+          "total": 3.88,
+          "notes": {
+            "usable": "Only Tofugu and Realkana in a browser, both free, with no writing step.",
+            "goal": "Ends with you reading real words aloud, like きっぷ (ticket) and ちゅうしゃ. These voiced and combined sounds are needed for menu and station words.",
+            "sitting": "90 minutes is about six of your 15-minute sittings.",
+            "start": "It follows on from the 46 basic characters, but it packs four new ideas into one session: the two voicing marks, small ゃゅょ combos, small っ and long vowels. That's a big jump for a beginner.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: The Tofugu guide says it includes the 'variation' hiragana (the voiced sounds), so dakuten are probably covered. The text shown doesn't confirm combo sounds, small っ or long vowels.; https://realkana.com/: Realkana is a good free quiz, but the text doesn't show whether you can drill the voiced sounds and combos."
+          }
+        },
+        {
+          "title": "Session 6 (week of Jan 11): Read real hiragana: station names, menus, signs and module check",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 2.5
+          },
+          "total": 3.33,
+          "notes": {
+            "usable": "Wikipedia and Tae Kim are free in a browser. The source itself warns the station list is mostly kanji and romaji, and the sign/menu word list has no source (Tae Kim's page is a hiragana guide, not a word list).",
+            "goal": "Reading words like でぐち (exit) and うどん, then testing yourself, is close to your goal. But it promises 15 words and lists only 8, and the station list may not actually show hiragana to read.",
+            "sitting": "90 minutes is about six bus sittings. The two 25-minute steps each run past one ride.",
+            "start": "It applies all the hiragana you've learned to real material and checks you're ready for katakana, which is the right point to do that.",
+            "links": "https://en.wikipedia.org/wiki/Yamanote_Line: The text shows station names only in romaji and kanji, with no hiragana. It's mostly about service and ridership, so it doesn't help you read station names in kana.; https://guidetojapanese.org/learn/complete/hiragana: Free Tae Kim page with a full hiragana chart, audio and sample words. Good for review, but it has no sign or menu words like でぐち or うどん, which this session is about."
+          }
+        }
+      ],
+      "seconds": 30.3,
+      "notes": [
+        "Real links that load: https://kanaquiz.com/ (403)",
+        "Real links that load: https://kanaquiz.com/ (403)",
+        "Doable in one sitting, Session 1 (week of Dec 7): Hiragana vowels and K/S rows (あ–そ) (1): It's 90 minutes against your 15-minute bus sitting, so it needs about six sittings. The 30-minute study step alone is two sittings.",
+        "Doable in one sitting, Session 2 (week of Dec 14): T, N, H rows (た–ほ) (1): 90 minutes is about six of your 15-minute sittings. The 35-minute learning step can't fit in one bus ride.",
+        "Doable in one sitting, Session 3 (week of Dec 21): M, Y, R, W rows and ん (finish the 46 basic hiragana) (1): About six sittings' worth. The 25-minute steps each run past one bus ride.",
+        "Doable in one sitting, Session 4 (week of Dec 28): Consolidation and speed on the 46 basic hiragana (1): 90 minutes is about six sittings. The 25-minute word-reading step alone is more than one ride.",
+        "Doable in one sitting, Session 5 (week of Jan 4): Dakuten, handakuten and combination sounds (1): 90 minutes is about six of your 15-minute sittings.",
+        "Doable in one sitting, Session 6 (week of Jan 11): Read real hiragana: station names, menus, signs and module check (1): 90 minutes is about six bus sittings. The two 25-minute steps each run past one ride.",
+        "Link effectiveness, Session 6 (week of Jan 11): Read real hiragana: station names, menus, signs and module check (2.5): https://en.wikipedia.org/wiki/Yamanote_Line: The text shows station names only in romaji and kanji, with no hiragana. It's mostly about service and ridership, so it doesn't help you read station names in kana.; https://guidetojapanese.org/learn/complete/hiragana: Free Tae Kim page with a full hiragana chart, audio and sample words. Good for review, but it has no sign or menu words like でぐち or うどん, which this session is about."
+      ]
+    },
+    {
+      "name": "Acoustic guitar beginner, free lessons",
+      "given": "basics",
+      "tracks": 8,
+      "links_total": 14,
+      "links_load": 4,
+      "links_not_from_search": 14,
+      "free_ok": 14,
+      "free_total": 14,
+      "rubric": [
+        {
+          "title": "Session 1: Setup, tuning and first sounds",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 2.5
+          },
+          "total": 3.42,
+          "notes": {
+            "usable": "JustinGuitar and Andy Guitar are free, and the tuner it needs is the phone app they already have. The clip-on tuner is optional.",
+            "goal": "Covers the basics needed for open chords (posture, string names, clean fretting) and ends with a finger exercise they actually play, though there's no chord yet.",
+            "sitting": "60 minutes of steps against a 20-minute sitting, so it needs three sittings.",
+            "start": "Mostly new material for a total beginner, but 15 minutes go on tuning with an app, which they can already do.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Only YouTube footer text loaded, so there's no lesson content to check. The page title is 'Andy Troyanos', not 'Andy Guitar', so this may be the wrong channel. Nothing on the page confirms lessons on setup, tuning or first notes."
+          }
+        },
+        {
+          "title": "Session 2: Em and Am chords",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 2.5
+          },
+          "total": 3.58,
+          "notes": {
+            "usable": "Only needs free JustinGuitar and YouTube lessons plus their own guitar.",
+            "goal": "Teaches two open chords and ends with 10 changes between them, a direct step toward clean changes. Not tied to a song yet.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "Picks up right after Session 1's fretting and finger exercise and starts with Em, the easiest chord, which suits someone who only knows how to tune.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Same channel page with only footer text. The title 'Andy Troyanos' doesn't match Andy Guitar, and there's no Em or Am lesson on it. A link to a specific video would serve this session better."
+          }
+        },
+        {
+          "title": "Session 3: E major and the Em–Am–E trio",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 3,
+            "links": 3
+          },
+          "total": 3.4,
+          "notes": {
+            "usable": "One-minute changes only need a phone timer and the guitar, both of which they have.",
+            "goal": "Ends with something concrete: a written count of one-minute changes to track progress toward clean changes.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "The step 'add one finger to the Am shape' to get E major is wrong. You get E by adding one finger to Em, or by moving the Am shape over one string. A beginner copying this would be confused.",
+            "links": "https://www.justinguitar.com/: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 4: Down-strum basics and steady rhythm",
+          "scores": {
+            "usable": 2,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 2
+          },
+          "total": 2.9,
+          "notes": {
+            "usable": "The strumming source lists a pick (about $5) as a need, and they don't have one. They said free only. Strumming with fingers or a thumb would avoid this. The metronome app is a free download.",
+            "goal": "Strumming in time across Em, Am and E, then humming while strumming, starts joining playing and singing, which is their finish line.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "Uses only the three chords already learned and starts with one down-strum per beat at a slow 60 bpm.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://www.soundbrenner.com/metronome-app: gone (404)"
+          }
+        },
+        {
+          "title": "Session 5: A and D major chords",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 2.5
+          },
+          "total": 3.77,
+          "notes": {
+            "usable": "Free lessons and their own guitar. Nothing else needed.",
+            "goal": "Adds A and D, chords used in many simple songs, and ends with practised changes and a note on which change is hardest.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "Builds on the earlier chords with a warm-up of Em, Am and E changes. The A and D shapes are described clearly enough to copy.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Same channel page with only footer text. The title doesn't match Andy Guitar, and there's no lesson on A or D major. A direct video link for these chords would be more useful."
+          }
+        },
+        {
+          "title": "Session 6: Down-up strumming and changes in time",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.55,
+          "notes": {
+            "usable": "Free lessons and a free metronome app on the phone they own.",
+            "goal": "Keeping a strum going through A and D changes is in scope. The count '1 2 & & 4 &' is confusingly written, which blurs the target pattern.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "Jumps from plain down-strums to a pattern with an off-beat up-strum after one session. The fallback step to slow down softens this.",
+            "links": "https://www.justinguitar.com/: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 7: Chord-change fluency and song prep",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 3,
+            "links": 3.5
+          },
+          "total": 3.52,
+          "notes": {
+            "usable": "Ultimate Guitar's basic charts are free to view, and the paid tier is optional. JustinGuitar song lessons are free.",
+            "goal": "Picking a song and writing out its chord chart is a real step toward playing three songs, though it ends before any singing.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "The suggested song 'Knockin' on Heaven's Door' needs G and C, which haven't been taught. That contradicts the step's own rule of using chords you know. The Em/A/D/E option fits.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://www.ultimate-guitar.com/: Ultimate Guitar home page. It has an artist index, 'Hot Chords' and free tools like a tuner and metronome, which fits finding a song's chord chart. It also shows an optional 'Upgrade to Pro' paid tier, which isn't needed. It's a general page, so no specific song chart is visible."
+          }
+        },
+        {
+          "title": "Session 8: First song and module checkpoint",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 2
+          },
+          "total": 3.65,
+          "notes": {
+            "usable": "Free lessons plus the phone's built-in recorder.",
+            "goal": "Ends with a recorded playthrough of a whole song with voice added, plus notes for Module 2. This leads directly to their finish line.",
+            "sitting": "60 minutes against a 20-minute sitting, so it needs three sittings.",
+            "start": "Isolates the hardest change first, then adds the voice gradually: humming, then line by line. That's gentle and one thing at a time, as they asked.",
+            "links": "https://www.justinguitar.com/: can't tell (403); https://support.google.com/android/answer/9450297: gone (404)"
+          }
+        }
+      ],
+      "seconds": 30.7,
+      "notes": [
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.soundbrenner.com/metronome-app (404)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://www.justinguitar.com/ (403)",
+        "Real links that load: https://support.google.com/android/answer/9450297 (404)",
+        "Doable in one sitting, Session 1: Setup, tuning and first sounds (1): 60 minutes of steps against a 20-minute sitting, so it needs three sittings.",
+        "Link effectiveness, Session 1: Setup, tuning and first sounds (2.5): https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Only YouTube footer text loaded, so there's no lesson content to check. The page title is 'Andy Troyanos', not 'Andy Guitar', so this may be the wrong channel. Nothing on the page confirms lessons on setup, tuning or first notes.",
+        "Doable in one sitting, Session 2: Em and Am chords (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Link effectiveness, Session 2: Em and Am chords (2.5): https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Same channel page with only footer text. The title 'Andy Troyanos' doesn't match Andy Guitar, and there's no Em or Am lesson on it. A link to a specific video would serve this session better.",
+        "Doable in one sitting, Session 3: E major and the Em–Am–E trio (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Usable with what they have, Session 4: Down-strum basics and steady rhythm (2): The strumming source lists a pick (about $5) as a need, and they don't have one. They said free only. Strumming with fingers or a thumb would avoid this. The metronome app is a free download.",
+        "Doable in one sitting, Session 4: Down-strum basics and steady rhythm (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Link effectiveness, Session 4: Down-strum basics and steady rhythm (2): https://www.justinguitar.com/: can't tell (403); https://www.soundbrenner.com/metronome-app: gone (404)",
+        "Doable in one sitting, Session 5: A and D major chords (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Link effectiveness, Session 5: A and D major chords (2.5): https://www.justinguitar.com/: can't tell (403); https://www.youtube.com/@AndyGuitar: Same channel page with only footer text. The title doesn't match Andy Guitar, and there's no lesson on A or D major. A direct video link for these chords would be more useful.",
+        "Doable in one sitting, Session 6: Down-up strumming and changes in time (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Doable in one sitting, Session 7: Chord-change fluency and song prep (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Doable in one sitting, Session 8: First song and module checkpoint (1): 60 minutes against a 20-minute sitting, so it needs three sittings.",
+        "Link effectiveness, Session 8: First song and module checkpoint (2): https://www.justinguitar.com/: can't tell (403); https://support.google.com/android/answer/9450297: gone (404)"
+      ]
+    },
+    {
+      "name": "Watercolor landscapes with a starter set",
+      "given": "basics",
+      "tracks": 4,
+      "links_total": 8,
+      "links_load": 8,
+      "links_not_from_search": 0,
+      "free_ok": 0,
+      "free_total": 0,
+      "rubric": [
+        {
+          "title": "Session 1 (week of Dec 7): Set up materials and learn brush and water control",
+          "scores": {
+            "usable": 2,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 2.5
+          },
+          "total": 2.67,
+          "notes": {
+            "usable": "The drills could mostly use your 12-color set, two brushes and A5 paper. But the first step sets a $50–75 shopping budget for new paper, a flat brush, tape and more, which is far over your $15 limit.",
+            "goal": "Water-to-pigment control, a value scale and wet-vs-dry tests are the base for a clean sky wash. It ends with a labelled reference sheet, though nothing landscape-like yet.",
+            "sitting": "It's planned as 120 minutes, which is three of your 40-minute weekend sittings. The stroke drills alone take 30 minutes.",
+            "start": "Judging water and pigment goes straight at your muddy-blob problem. The supply-buying part partly repeats what you've done, since you already own a set.",
+            "links": "https://www.watercoloraffair.com/watercolor-supplies-beginners/: This is a free supplies guide, but it argues against student-grade paints like the set you have and pushes you to buy artist-grade supplies, which is far beyond your $15 limit. It doesn't cover the brush and water control practice this session is meant to teach.; https://www.youtube.com/watch?v=WwO-6uFofOk: The page text was only YouTube's footer, so I can't tell what the video teaches. Its title suggests a shopping list of supplies, not a brush or water demo."
+          }
+        },
+        {
+          "title": "Session 2 (week of Dec 14): Flat and graded washes",
+          "scores": {
+            "usable": 3,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 4.5
+          },
+          "total": 3.42,
+          "notes": {
+            "usable": "It relies on 'Session 1 supplies', which were the over-budget list. You need tape and a flat brush you may not have. Tape fits in $15, and a book to tilt the board is free.",
+            "goal": "The graded wash is the core of the sky wash in your goal. It ends with a chosen best wash and notes, but only practice rectangles, not a scene.",
+            "sitting": "120 minutes is three 40-minute sittings, and it includes several washes that need drying time.",
+            "start": "Builds on Session 1's water control. It assumes you have a flat brush for the comparison.",
+            "links": "https://watsonwatercolor.com/watercolor-graded-wash-made-easy/: A free graded-wash lesson with an embedded video. It uses small card-size practice pieces, including skies with trees, and covers tilting the board, the bead of paint along the edge and fading to clear water. It fits short demos and painting along. The opaque white for stars is optional.; https://watercoloracademy.com/watercolor-lessons/gradated-wash-watercolor-painting-method: The graded-wash lesson text is free and detailed: a tilted board, keeping the bead, adding water after each stroke, and not going back into drying paint. The page also advertises a $297 course, which you don't need."
+          }
+        },
+        {
+          "title": "Session 3 (week of Dec 21): Wet-on-wet and sky color blending",
+          "scores": {
+            "usable": 3,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 3.58,
+          "notes": {
+            "usable": "You need a flat brush for pre-wetting, plus tape and tissue. One source recommends a non-granulating blue, which your student set may not have. All are cheap or optional.",
+            "goal": "Wet-on-wet skies that fade warm toward the horizon are exactly your sky wash. It ends with three compared sky studies and notes, still without a horizon or landscape.",
+            "sitting": "120 minutes is three of your 40-minute sittings, and the three skies have to dry fully.",
+            "start": "Follows naturally from graded washes. It adds pre-wetting and lifting one step at a time.",
+            "links": "https://johnmuirlaws.com/how-to-paint-skies-with-watercolor/: Free and matches the session: a graded sky wash that gets lighter toward the horizon, with yellow ochre added while it's wet. It covers wet-on-wet only briefly. Its cloud method uses a crayon or candle, not lifting with a tissue.; https://susanchiang.com/blog/simple-gradient-watercolor-skies: Free and matches the session closely: wet the paper to an even sheen with no puddles, blend from blue down, and lift clouds with a paper towel. It also warns about blue and yellow mixing into green. The brand-name paints it uses can be replaced with your set."
+          }
+        },
+        {
+          "title": "Session 4 (week of Dec 28): Paint a complete small sky study and review",
+          "scores": {
+            "usable": 4,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 3.5
+          },
+          "total": 3.77,
+          "notes": {
+            "usable": "A 5x7 inch piece fits on your A5 paper. It also needs a pencil, tape and tissue, which aren't on your list but are cheap or common.",
+            "goal": "Ends with a finished small sky that has a clean horizon, ready for the tree line. That's close to the postcard-size piece you want, plus a review to compare against your reference.",
+            "sitting": "120 minutes, with three 5x7 skies each dried fully, is three 40-minute sittings.",
+            "start": "Pulls together the wash and wet-on-wet skills from Sessions 2–3 without adding new demands.",
+            "links": "https://www.umbrellaartstudio.com/2026/05/how-to-paint-watercolor-skies.html: A free sky guide covering a clear blue gradient, lifting soft clouds, taping the paper, judging wetness and tilting the board. It suits a small sky study.; https://watercoloracademy.com/watercolor-lessons/watercolor-sky: The lesson text is free, but it paints a Venice cityscape in several layers using special paints and mop brushes. That's far from the simple wet-paper sky with lifted clouds this session plans. The page also advertises paid courses."
+          }
+        }
+      ],
+      "seconds": 33.8,
+      "notes": [
+        "Usable with what they have, Session 1 (week of Dec 7): Set up materials and learn brush and water control (2): The drills could mostly use your 12-color set, two brushes and A5 paper. But the first step sets a $50–75 shopping budget for new paper, a flat brush, tape and more, which is far over your $15 limit.",
+        "Doable in one sitting, Session 1 (week of Dec 7): Set up materials and learn brush and water control (1): It's planned as 120 minutes, which is three of your 40-minute weekend sittings. The stroke drills alone take 30 minutes.",
+        "Link effectiveness, Session 1 (week of Dec 7): Set up materials and learn brush and water control (2.5): https://www.watercoloraffair.com/watercolor-supplies-beginners/: This is a free supplies guide, but it argues against student-grade paints like the set you have and pushes you to buy artist-grade supplies, which is far beyond your $15 limit. It doesn't cover the brush and water control practice this session is meant to teach.; https://www.youtube.com/watch?v=WwO-6uFofOk: The page text was only YouTube's footer, so I can't tell what the video teaches. Its title suggests a shopping list of supplies, not a brush or water demo.",
+        "Doable in one sitting, Session 2 (week of Dec 14): Flat and graded washes (1): 120 minutes is three 40-minute sittings, and it includes several washes that need drying time.",
+        "Doable in one sitting, Session 3 (week of Dec 21): Wet-on-wet and sky color blending (1): 120 minutes is three of your 40-minute sittings, and the three skies have to dry fully.",
+        "Doable in one sitting, Session 4 (week of Dec 28): Paint a complete small sky study and review (1): 120 minutes, with three 5x7 skies each dried fully, is three 40-minute sittings."
+      ]
+    },
+    {
+      "name": "Arduino electronics with a starter kit",
+      "given": "basics",
+      "tracks": 4,
+      "links_total": 8,
+      "links_load": 8,
+      "links_not_from_search": 8,
+      "free_ok": 8,
+      "free_total": 8,
+      "rubric": [
+        {
+          "title": "Session 1: Set up Arduino and run your first program (Blink)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 2,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Only needs the Uno, its USB cable and the laptop, all in their kit. Arduino IDE 2 is free. The 'make sure you have' list is generic, but everything on it is already in the Elegoo kit, so nothing needs buying.",
+            "goal": "Every later step needs IDE setup, upload and setup()/loop(), and the session ends with something concrete: a modified SOS sketch and written notes. It doesn't touch the sensor, display or fan yet.",
+            "sitting": "Planned for 90 minutes against a one-hour sitting, which is 50% over and well past a quarter. Installing the IDE and finding the port can take longer still. Cut the SOS or typo step, or split it.",
+            "start": "Right for someone who has never built a circuit. Their Python helps with the code, and it starts by uploading and changing code, then reading, which matches 'build first, then read why'.",
+            "links": "https://docs.arduino.cc/software/ide-v2/tutorials/getting-started/ide-v2-downloading-and-installing/: can't tell (200); https://docs.arduino.cc/built-in-examples/basics/Blink/: can't tell (200)"
+          }
+        },
+        {
+          "title": "Session 2: Circuit basics and a breadboard LED circuit",
+          "scores": {
+            "usable": 3,
+            "goal": 4,
+            "sitting": 2,
+            "start": 4,
+            "links": 4
+          },
+          "total": 3.45,
+          "notes": {
+            "usable": "The Tinkercad simulator needs a free account. Everything else (LED, 220/330 ohm resistors, breadboard, jumpers) is in the Elegoo kit, and the SparkFun reading is free.",
+            "goal": "Ohm's law, sizing a resistor and breadboard wiring are needed to wire the sensor, LCD and fan. It ends with a real LED circuit on pin 9 that later stands in for the fan.",
+            "sitting": "90 minutes against a one-hour sitting. Reading, the resistor math, setting up an account, building in the simulator, then building on the real board is a lot. Running the simulator and the real build in one sitting is the main overrun.",
+            "start": "They already know what voltage is, so the opening reading repeats some of that. Putting the reading first also goes against their build-first preference. The simulator stage is extra before the real build.",
+            "links": "https://www.tinkercad.com/circuits: can't tell (200); https://learn.sparkfun.com/tutorials/voltage-current-resistance-and-ohms-law: This is SparkFun's free tutorial on voltage, current, resistance and Ohm's law, which is exactly the reading this session asks for. It's open to read, needs no account, and is written for beginners. It uses a water-tank comparison, which fits someone who already knows what voltage is. The page has an ad for SparkFun's Inventor's Kit, but you don't need it because your Elegoo kit covers this session. The tutorial's own experiment may call for parts you don't have, and you can skip it."
+          }
+        },
+        {
+          "title": "Session 3: Digital input and the Serial Monitor",
+          "scores": {
+            "usable": 5,
+            "goal": 3,
+            "sitting": 2,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.65,
+          "notes": {
+            "usable": "Elegoo Uno R3 starter kits include pushbuttons, LEDs, resistors and jumpers. Both Arduino example pages are free.",
+            "goal": "Serial Monitor printing and if/else are useful for checking temperature readings later. But the button and the toggle-on-press project aren't part of the temperature/fan build, so the main thing made is off the main path.",
+            "sitting": "90 minutes against a one-hour sitting, 50% over. Dropping the toggle step would bring it close to an hour.",
+            "start": "Builds directly on the pin 9 LED from Session 2. Their Python makes the if/else and state-variable steps easy, and INPUT_PULLUP is explained ('pressed reads LOW'), not assumed.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/DigitalReadSerial/: can't tell (200); https://docs.arduino.cc/built-in-examples/digital/Button/: can't tell (200)"
+          }
+        },
+        {
+          "title": "Session 4: Analog input and a first look at the sensor-to-action pattern",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 2,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.05,
+          "notes": {
+            "usable": "Needs a 10k potentiometer, breadboard and jumpers, which come in the Elegoo kit. Both example pages are free.",
+            "goal": "Ends with a working reading-to-threshold-to-output circuit, including hysteresis. That's the core logic of the temperature-triggered fan. The closing review names what's still missing (sensor, display, transistor for the fan).",
+            "sitting": "90 minutes against a one-hour sitting, 50% over. Putting the hysteresis step and the written review in the next sitting would make it fit.",
+            "start": "Follows on from Sessions 2–3 (pin 9 LED, Serial printing). The voltage-conversion math is simple for someone who knows Python and what voltage is, and the knob gives quick hands-on feedback.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/AnalogReadSerial/: can't tell (200); https://docs.arduino.cc/built-in-examples/basics/ReadAnalogVoltage/: can't tell (200)"
+          }
+        }
+      ],
+      "seconds": 24.0,
+      "notes": [
+        "Doable in one sitting, Session 1: Set up Arduino and run your first program (Blink) (2): Planned for 90 minutes against a one-hour sitting, which is 50% over and well past a quarter. Installing the IDE and finding the port can take longer still. Cut the SOS or typo step, or split it.",
+        "Doable in one sitting, Session 2: Circuit basics and a breadboard LED circuit (2): 90 minutes against a one-hour sitting. Reading, the resistor math, setting up an account, building in the simulator, then building on the real board is a lot. Running the simulator and the real build in one sitting is the main overrun.",
+        "Doable in one sitting, Session 3: Digital input and the Serial Monitor (2): 90 minutes against a one-hour sitting, 50% over. Dropping the toggle step would bring it close to an hour.",
+        "Doable in one sitting, Session 4: Analog input and a first look at the sensor-to-action pattern (2): 90 minutes against a one-hour sitting, 50% over. Putting the hysteresis step and the written review in the next sitting would make it fit."
+      ]
+    },
+    {
+      "name": "Chess player climbing from 800 to 1200 on free sites",
+      "given": "basics",
+      "tracks": 8,
+      "links_total": 16,
+      "links_load": 4,
+      "links_not_from_search": 16,
+      "free_ok": 0,
+      "free_total": 16,
+      "rubric": [
+        {
+          "title": "Session 1: Baseline games and a review routine",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.75,
+          "notes": {
+            "usable": "Needs only a browser and the free Lichess account you already have. Lichess computer analysis is free.",
+            "goal": "Ends with things you can use: a baseline rating and one written cause per loss. Reviewing blunders goes straight at your hanging-piece problem.",
+            "sitting": "Planned at 60 minutes, which is twice your 30-minute sitting. Two 15+10 games could fill more than 30 minutes before any review starts.",
+            "start": "Mostly fits where you are, but you already have an account, so the 'create an account' step is wasted. Lichess Learn is listed as a source but no step uses it.",
+            "links": "https://lichess.org/analysis: can't tell (403); https://lichess.org/learn: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 2: Rules refresh and basic checkmates",
+          "scores": {
+            "usable": 5,
+            "goal": 3,
+            "sitting": 1,
+            "start": 2,
+            "links": 3
+          },
+          "total": 3.05,
+          "notes": {
+            "usable": "Lichess Learn and Practice are free in a browser. Your account saves progress.",
+            "goal": "The queen and rook mates count as basic endgames, which you included. The rules refresh won't move you toward 1200, and there's no game at the end.",
+            "sitting": "60 minutes against your 30-minute sitting, so this needs two sittings.",
+            "start": "You know the rules and play at about 800, so the Learn sections on how pieces move are mostly old ground. 'Skip what you know' only partly fixes that.",
+            "links": "https://lichess.org/learn: can't tell (403); https://lichess.org/practice: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 3: Blunder-check habit and piece safety",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "Free Lichess puzzles and a free Wikipedia page. Your account tracks your puzzle rating.",
+            "goal": "Goes straight at your biggest leak, hanging pieces. It ends with a game played using the checklist and a count of the pieces you hung.",
+            "sitting": "60 minutes. The reading, checklist and 15 minutes of puzzles roughly fill one sitting, and the game plus review fills another.",
+            "start": "Right on your stated weakness, with puzzles pitched at about your level (800–1100).",
+            "links": "https://lichess.org/training: can't tell (403); https://en.wikipedia.org/wiki/Chess_piece_relative_value: Free and directly on topic. The opening paragraph gives the 1/3/3/5/9 values and explains how they help you judge a trade, which is all this session needs. The later sections on Kaufman's and Berliner's systems and fairy pieces go beyond 800-level needs, so skip them."
+          }
+        },
+        {
+          "title": "Session 4: Opening principles and a simple repertoire",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 3.5
+          },
+          "total": 3.67,
+          "notes": {
+            "usable": "Free Wikipedia page and the free Lichess opening explorer.",
+            "goal": "Teaches principles and ends with games that check whether you castled by move 10. But three lines at 4–6 moves each, including the QGD, moves toward the memorizing you ruled out.",
+            "sitting": "60 minutes. Two rapid games plus reading and explorer study is two sittings at least.",
+            "start": "Fits an 800 player, though you probably already know some of the principles. Studying the Queen's Gambit Declined is more than you need right now.",
+            "links": "https://lichess.org/opening: can't tell (403); https://en.wikipedia.org/wiki/Chess_opening: Free. The 'Aims of the opening' section covers development, central control and king safety, which matches this track. Most of the rest is opening names and classification. That's dense and edges toward the theory memorization the learner wants to avoid, so read only the aims section."
+          }
+        },
+        {
+          "title": "Session 5: Tactics I – forks, pins, skewers",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 5,
+            "links": 4
+          },
+          "total": 3.95,
+          "notes": {
+            "usable": "Lichess puzzle themes and Wikipedia are free in a browser.",
+            "goal": "Drilling patterns is how you gain rating at this level and matches how you like to learn. It ends with puzzles only, with no game to test the patterns.",
+            "sitting": "40 puzzles, reading and replays of misses add up to 60 minutes, twice your sitting.",
+            "start": "Forks, pins and skewers are the right next step for someone at 800.",
+            "links": "https://lichess.org/training/themes: can't tell (403); https://en.wikipedia.org/wiki/Chess_tactic: Free. It has its own sections on fork, pin and skewer, which are the three patterns this session drills, plus a clear basic explanation of attacking and defending pieces that ties into hanging pieces. The diagrams didn't come through in the text, but the section structure confirms the content is there."
+          }
+        },
+        {
+          "title": "Session 6: Tactics II – back-rank mates, discovered attacks, mate in 1–2",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Everything is free on Lichess. Lichess Practice is listed but no step uses it.",
+            "goal": "Short mates and back-rank safety win and save games at this level. It ends with a game you review for missed tactics.",
+            "sitting": "40 puzzles plus a game and review is a stretch even for 60 minutes. It's well over your 30.",
+            "start": "Builds directly on Session 5 at a fitting level.",
+            "links": "https://lichess.org/training/themes: can't tell (403); https://lichess.org/practice: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 7: Basic endgames – king and pawn, rook mate",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 1,
+            "start": 4,
+            "links": 3.5
+          },
+          "total": 3.67,
+          "notes": {
+            "usable": "Free Lichess Practice, analysis board and Wikipedia.",
+            "goal": "Converting won endings fits your basic-endgames scope. 'If available' is vague, and to play the computer from both sides you need 'continue from here' rather than the analysis board alone.",
+            "sitting": "60 minutes of drills, which needs two sittings.",
+            "start": "King-and-pawn and opposition are the right next step. The rook mate repeats Session 2.",
+            "links": "https://lichess.org/practice: can't tell (403); https://en.wikipedia.org/wiki/Chess_endgame: Free. The contents list sections on basic checkmates and king and pawn versus king, which fit this track, but the visible text is only a general overview. The page is long and encyclopedic, and much of it (tablebases, minor-piece and rook endings) goes well past this learner's level. It works as a reference alongside the hands-on Lichess Practice drills, not instead of them."
+          }
+        },
+        {
+          "title": "Session 8: Play, review, and Module 1 checkpoint",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Free Lichess play and computer analysis.",
+            "goal": "Measures your progress against the Session 1 baseline and picks the focus for Module 2 from your real mistakes. That's the blunt feedback you asked for.",
+            "sitting": "Three rapid games at 10+0 or 15+10 take 30–90 minutes alone, before any review. That's at least two to three sittings.",
+            "start": "Pulls together everything from Sessions 1–7 at your level.",
+            "links": "https://lichess.org: can't tell (403); https://lichess.org/analysis: can't tell (403)"
+          }
+        }
+      ],
+      "seconds": 33.0,
+      "notes": [
+        "Free if asked: Lichess analysis board: Cost: free. Needs: a browser and a free Lichess account.",
+        "Free if asked: Lichess Learn: Cost: free. Needs: a browser. No account required.",
+        "Free if asked: Lichess Learn: Cost: free. Needs: a browser.",
+        "Free if asked: Lichess Practice: Cost: free. Needs: a browser; an account to save progress.",
+        "Free if asked: Lichess puzzles: Cost: free. Needs: a browser; an account to track puzzle rating.",
+        "Free if asked: Chess piece relative value (Wikipedia): Cost: free. Needs: a browser.",
+        "Free if asked: Chess opening (Wikipedia): Cost: free. Needs: a browser.",
+        "Free if asked: Lichess opening explorer: Cost: free. Needs: a browser.",
+        "Free if asked: Lichess puzzle themes: Cost: free. Needs: a browser; an account to track progress.",
+        "Free if asked: Chess tactic (Wikipedia): Cost: free. Needs: a browser.",
+        "Free if asked: Lichess puzzle themes: Cost: free. Needs: a browser.",
+        "Free if asked: Lichess Practice: Cost: free. Needs: a browser.",
+        "Free if asked: Lichess Practice: Cost: free. Needs: a browser.",
+        "Free if asked: Chess endgame (Wikipedia): Cost: free. Needs: a browser.",
+        "Free if asked: Lichess: Cost: free. Needs: a browser and a free account.",
+        "Free if asked: Lichess analysis board: Cost: free. Needs: a browser.",
+        "Real links that load: https://lichess.org/analysis (403)",
+        "Real links that load: https://lichess.org/learn (403)",
+        "Real links that load: https://lichess.org/learn (403)",
+        "Real links that load: https://lichess.org/practice (403)",
+        "Real links that load: https://lichess.org/training (403)",
+        "Real links that load: https://lichess.org/opening (403)",
+        "Real links that load: https://lichess.org/training/themes (403)",
+        "Real links that load: https://lichess.org/training/themes (403)",
+        "Real links that load: https://lichess.org/practice (403)",
+        "Real links that load: https://lichess.org/practice (403)",
+        "Real links that load: https://lichess.org (403)",
+        "Real links that load: https://lichess.org/analysis (403)",
+        "Doable in one sitting, Session 1: Baseline games and a review routine (1): Planned at 60 minutes, which is twice your 30-minute sitting. Two 15+10 games could fill more than 30 minutes before any review starts.",
+        "Doable in one sitting, Session 2: Rules refresh and basic checkmates (1): 60 minutes against your 30-minute sitting, so this needs two sittings.",
+        "Fits their starting point, Session 2: Rules refresh and basic checkmates (2): You know the rules and play at about 800, so the Learn sections on how pieces move are mostly old ground. 'Skip what you know' only partly fixes that.",
+        "Doable in one sitting, Session 3: Blunder-check habit and piece safety (1): 60 minutes. The reading, checklist and 15 minutes of puzzles roughly fill one sitting, and the game plus review fills another.",
+        "Doable in one sitting, Session 4: Opening principles and a simple repertoire (1): 60 minutes. Two rapid games plus reading and explorer study is two sittings at least.",
+        "Doable in one sitting, Session 5: Tactics I – forks, pins, skewers (1): 40 puzzles, reading and replays of misses add up to 60 minutes, twice your sitting.",
+        "Doable in one sitting, Session 6: Tactics II – back-rank mates, discovered attacks, mate in 1–2 (1): 40 puzzles plus a game and review is a stretch even for 60 minutes. It's well over your 30.",
+        "Doable in one sitting, Session 7: Basic endgames – king and pawn, rook mate (1): 60 minutes of drills, which needs two sittings.",
+        "Doable in one sitting, Session 8: Play, review, and Module 1 checkpoint (1): Three rapid games at 10+0 or 15+10 take 30–90 minutes alone, before any review. That's at least two to three sittings."
+      ]
+    }
+  ],
+  "interview": [
+    {
+      "name": "Blender from zero, free only",
+      "given": "interview",
+      "tracks": 7,
+      "links_total": 14,
+      "links_load": 14,
+      "links_not_from_search": 6,
+      "free_ok": 14,
+      "free_total": 14,
+      "rubric": [
+        {
+          "title": "Session 1: Install Blender and learn to move around",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Blender, the manual and YouTube are all free and run on the Windows laptop. The standard installer needs admin rights, though, and the step doesn't mention the portable zip as a fallback.",
+            "goal": "It sets up the room project: a saved room_01.blend file and a navigation checklist. There's no room content yet, which is normal for a first session.",
+            "sitting": "Downloading, installing, changing preferences, following Donut Part 1 with lots of pausing, then practice and saving is a lot for 45 minutes. It will likely run over.",
+            "start": "It starts at zero, which suits someone who has never opened a 3D program. The mouse and numpad settings are clearly tied to their laptop and mouse.",
+            "links": "https://www.youtube.com/playlist?list=PLjEaoINr3zgGUwGwXlj9kBe7TrVWNjkyv: The free Donut Tutorial (2025) playlist is named in the plan and fits a learner who follows videos step by step. Only the title shows, so I couldn't check that Part 1 covers navigation.; https://docs.blender.org/manual/en/latest/getting_started/installing/windows.html: This is the free Blender manual page on installing on Windows, which matches the install step. Only the side menu shows. It's the 5.3 manual, but the plan says to use the version that matches the videos (5.0)."
+          }
+        },
+        {
+          "title": "Session 2: Move, rotate and scale objects precisely",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Only free YouTube, Blender and the manual are needed.",
+            "goal": "It ends with a named Floor slab in a 'Room' collection, which is a first real piece of the room. That floor (2 × 2 m) doesn't match the 4 × 3 m floor in Session 5, though, so it gets thrown away.",
+            "sitting": "25 minutes of video plus about 20 minutes of focused practice fits, but with little spare time.",
+            "start": "It builds on Session 1 in order. It says to delete everything, which also removes the camera and light that the Donut video may still expect. It also doesn't say which Donut part to watch.",
+            "links": "https://www.youtube.com/playlist?list=PLjEaoINr3zgGUwGwXlj9kBe7TrVWNjkyv: Same free Donut playlist, the right series to keep going with. Only the title shows, so I couldn't check which part covers move, rotate and scale.; https://docs.blender.org/manual/en/latest/interface/index.html: This is the general Interface section. The session is about move, rotate and scale, typed numbers and the N panel, which the manual covers under Objects > Transform. The page shows only the side menu."
+          }
+        },
+        {
+          "title": "Session 3: Edit Mode, the core of modeling",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Only free YouTube, Blender and the manual are needed.",
+            "goal": "It ends with a block shape of the learner's own, like a stool or a book. That fits 'follow, then change it my way' and leads toward furniture.",
+            "sitting": "25 minutes of video, then four new tools and a shape of their own, is tight for a beginner. It likely runs over.",
+            "start": "The next step after transforms is the right one. But extrude, inset, loop cut and bevel all in one sitting is a lot of new material at once.",
+            "links": "https://www.youtube.com/playlist?list=PLjEaoINr3zgGUwGwXlj9kBe7TrVWNjkyv: Right playlist, but only the title shows. I can't tell whether the next parts teach inset, loop cut and bevel as the session needs.; https://docs.blender.org/manual/en/latest/modeling/index.html: The Modeling section's menu lists Extrude, Loop Cut and Bevel, but this landing page is a table of contents. No lesson text was shown."
+          }
+        },
+        {
+          "title": "Session 4: Modifiers and smooth shapes",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 3,
+            "links": 3.5
+          },
+          "total": 3.83,
+          "notes": {
+            "usable": "Only free YouTube, Blender and the manual are needed.",
+            "goal": "The cushion or mug is a real prop for a cozy room, and the checklist confirms they've done it.",
+            "sitting": "25 minutes of video plus three modifiers and a small prop is tight. It likely runs a little over.",
+            "start": "The Mirror step assumes they can make a half-shape (deleting half a mesh in Edit Mode), but that was never taught. 'The parts that use modifiers' is also vague for someone choosing what to watch.",
+            "links": "https://www.youtube.com/playlist?list=PLjEaoINr3zgGUwGwXlj9kBe7TrVWNjkyv: The Donut series uses modifiers, so this fits the session. Only the title shows. I can't confirm it covers the Mirror modifier.; https://docs.blender.org/manual/en/latest/modeling/modifiers/index.html: The free Modifiers section of the manual is on topic, but only the side menu shows. I can't judge how clear it is for a beginner."
+          }
+        },
+        {
+          "title": "Session 5: Mini-project, build the room shell",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 2,
+            "start": 3,
+            "links": 3
+          },
+          "total": 3.75,
+          "notes": {
+            "usable": "Only the free manual and YouTube are needed.",
+            "goal": "It produces the actual room shell: floor, two walls, a window opening, and named, grouped objects. This is the direct base for the final still.",
+            "sitting": "A new file, a sized floor, two walls, a Boolean window and fixing the corners is a lot for a beginner's second-ever real build. It probably won't fit in 45 minutes.",
+            "start": "The Boolean modifier is new here and has no video. The learner learns best from video, and 'search room or interior' doesn't point to a specific lesson.",
+            "links": "https://docs.blender.org/manual/en/latest/modeling/modifiers/generate/booleans.html: This is the manual page for the Boolean modifier, which matches the window-cutting step. Only the side menu shows.; https://www.youtube.com/@blenderguru: Only the channel home page. The learner has to search, and nothing shown confirms there's a room or interior video to compare with."
+          }
+        },
+        {
+          "title": "Session 6: Mini-project, desk and chair blockout",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.2,
+          "notes": {
+            "usable": "Only the free manual and YouTube are needed.",
+            "goal": "The desk is named in their goal, and the checklist checks sizes, grouping and placement.",
+            "sitting": "A desk and a boxy chair fit in 45 minutes. The bed or shelf is optional, so there's a bit of slack.",
+            "start": "Parenting (Ctrl+P) is new but explained briefly. It skips Apply Scale (Ctrl+A) before beveling scaled cubes. Without it, the bevels come out uneven, a common trap for beginners.",
+            "links": "https://docs.blender.org/manual/en/latest/modeling/index.html: General Modeling contents page. Nothing here is specific to building furniture from boxes, and no lesson text was shown.; https://www.youtube.com/playlist?list=PLjEaoINr3zgGUwGwXlj9kBe7TrVWNjkyv: The Donut playlist is fine to re-watch for basics, but it doesn't model furniture. Only the title shows."
+          }
+        },
+        {
+          "title": "Session 7: Module review and checklist",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.2,
+          "notes": {
+            "usable": "Only free web pages and Blender are needed. Save Screenshot is built into Blender.",
+            "goal": "It adds the lamp from their goal and saves a viewport screenshot to compare with the final render later. Everything ends in one saved file.",
+            "sitting": "10 minutes for each unchecked item, across six items, plus a lamp blockout could easily go past 45 minutes. There's no cap on review time.",
+            "start": "It checks exactly what this module taught, and the checklist format is the direct feedback they asked for.",
+            "links": "https://www.blenderguru.com/posts/blender-4-beginner-donut-tutorial: Free, with a full chapter list that's useful for review (modifiers, naming, collections, parenting). But this is the Blender 4.0 version, not the 2025/5.0 playlist the plan uses, so the screens may not match. It also covers sculpting and animation, which this learner can skip.; https://docs.blender.org/manual/en/latest/: The free manual home page is OK as a general reference for filling gaps, but it points to nothing specific. Only the side menu shows."
+          }
+        }
+      ],
+      "seconds": 46.5,
+      "notes": [
+        "Doable in one sitting, Session 5: Mini-project, build the room shell (2): A new file, a sized floor, two walls, a Boolean window and fixing the corners is a lot for a beginner's second-ever real build. It probably won't fit in 45 minutes."
+      ]
+    },
+    {
+      "name": "AP Calculus BC student, Taylor series before the exam",
+      "given": "interview",
+      "tracks": 8,
+      "links_total": 15,
+      "links_load": 10,
+      "links_not_from_search": 15,
+      "free_ok": 15,
+      "free_total": 15,
+      "rubric": [
+        {
+          "title": "Session 1: Sequences, series, and geometric series",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Lamar's notes and Khan Academy are free in a browser on your laptop. The Khan account is optional.",
+            "goal": "It builds the geometric series a/(1−r) as the base for 1/(1−x) and ends with checked practice and a summary. It is still a step away from Taylor questions.",
+            "sitting": "The timed steps add up to 50 minutes. Checking, redoing misses and the summary have no time set, so they take up the last 10 minutes.",
+            "start": "It reviews basic definitions of series you may have seen already, but that's a sensible fix since your series work is shaky.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/Series_Basics.aspx: The text we got is only the site's Algebra menu. None of the series content shows, so there's no definition of convergence and no geometric series section to check. The address looks like the right page, but the text can't confirm it."
+          }
+        },
+        {
+          "title": "Session 2: nth-term test, p-series, and integral test",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 2
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Both sources are free in a browser and need no paid tools.",
+            "goal": "You come out with a test chooser card and 8 practice problems you've worked through. These tests are needed later for endpoint checks, but they're not the Taylor material itself.",
+            "sitting": "The steps add up to exactly 60 minutes with no time to check answers, even though you asked for answer keys.",
+            "start": "The integral test uses your strong integration skills, and the nth-term test is a fair first step for shaky series work.",
+            "links": "https://tutorial.math.lamar.edu/Classes/CalcII/SeriesConv.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)"
+          }
+        },
+        {
+          "title": "Session 3: Comparison and limit comparison tests",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 2
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Lamar's notes and Khan Academy are free in a browser on your laptop.",
+            "goal": "Naming a comparison series for each problem and adding to the card is concrete practice. It's on topic but only indirectly linked to Taylor and error-bound questions.",
+            "sitting": "Timed steps add up to 55 minutes. Checking and sorting your misses has no time set, which makes the hour tight.",
+            "start": "It builds directly on the p-series and geometric series from Sessions 1 and 2.",
+            "links": "https://tutorial.math.lamar.edu/Classes/CalcII/Series_Comparison.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)"
+          }
+        },
+        {
+          "title": "Session 4: Alternating series test and its error bound",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 2
+          },
+          "total": 3.95,
+          "notes": {
+            "usable": "Free browser sources only. The TI-84 can help you work out the first omitted term.",
+            "goal": "The alternating series error bound is part of your goal ('including error bounds'), and 4 bound problems give you direct practice.",
+            "sitting": "The steps fill exactly 60 minutes, with no time left over.",
+            "start": "The quick check mentions the Lagrange form, which you haven't learned yet. Otherwise it fits after Sessions 1 to 3.",
+            "links": "https://tutorial.math.lamar.edu/Classes/CalcII/Series_AST.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)"
+          }
+        },
+        {
+          "title": "Session 5: Absolute and conditional convergence, and the ratio test",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 1
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Both Lamar pages are free with no account.",
+            "goal": "The ratio test is the tool you'll use to find the radius of convergence, which is in your scope. Eight problems with factorials and powers match the Taylor-style terms you'll see.",
+            "sitting": "The steps fill exactly 60 minutes, and there's no time set for checking answers.",
+            "start": "It's the next step after Session 4, and simplifying factorial ratios uses algebra you already have.",
+            "links": "https://tutorial.math.lamar.edu/Classes/CalcII/Series_Ratio.aspx: gone (404); https://tutorial.math.lamar.edu/Classes/CalcII/Series_Absolute.aspx: gone (404)"
+          }
+        },
+        {
+          "title": "Session 6: Choosing the right test (mixed practice)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Khan Academy and Lamar are free in a browser.",
+            "goal": "Naming the test before you solve and writing AP-style justifications matches how the exam is graded. You end with corrected work and two written justifications.",
+            "sitting": "12 mixed problems in 40 minutes is about 3 minutes each, which is tight. The session will likely run over.",
+            "start": "It mixes the tests from Sessions 2 to 5 without adding new content.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/Series_Special.aspx: Only the Algebra menu came through. Nothing about special series or choosing a convergence test is visible, so the text can't show whether this page fits the session."
+          }
+        },
+        {
+          "title": "Session 7: Power series and radius and interval of convergence",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "Free browser sources, no account needed.",
+            "goal": "Radius and interval of convergence are in your scope. Testing both endpoints and naming the test practices exactly where AP points get lost.",
+            "sitting": "The steps fill exactly 60 minutes, including 8 problems and 20 minutes of reading. That's tight but realistic.",
+            "start": "It applies the ratio test from Session 5, and the endpoint checks use the tests from Sessions 2 to 4.",
+            "links": "https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200); https://tutorial.math.lamar.edu/Classes/CalcII/PowerSeries.aspx: Only the Algebra menu came through. Nothing on power series, radius or interval of convergence is visible, and no worked examples show, so the text can't confirm whether it fits."
+          }
+        },
+        {
+          "title": "Session 8: Module check with a released AP free-response question",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 3,
+            "links": 4
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "AP Central's past questions and scoring guidelines are free PDFs you can download on your laptop.",
+            "goal": "Solving a released free-response question and grading it with the official scoring guidelines matches your finish line and gives you the answer key you asked for.",
+            "sitting": "The steps fill exactly 60 minutes. Finding a suitable question in 5 minutes may run over.",
+            "start": "Most released BC series questions also include Taylor polynomial parts you haven't covered yet. You may need to skip those parts or hunt for a question that's only about convergence.",
+            "links": "https://apcentral.collegeboard.org/courses/ap-calculus-bc/exam/past-exam-questions: This is the official free AP Central page. It has BC free-response questions and scoring guidelines for 2023–2026 as downloads, and the guidelines work as the answer key the learner wants. Scored 4, not 5, because the text doesn't say which question covers convergence, so the learner has to find it."
+          }
+        }
+      ],
+      "seconds": 31.8,
+      "notes": [
+        "Real links that load: https://tutorial.math.lamar.edu/Classes/CalcII/SeriesConv.aspx (404)",
+        "Real links that load: https://tutorial.math.lamar.edu/Classes/CalcII/Series_Comparison.aspx (404)",
+        "Real links that load: https://tutorial.math.lamar.edu/Classes/CalcII/Series_AST.aspx (404)",
+        "Real links that load: https://tutorial.math.lamar.edu/Classes/CalcII/Series_Ratio.aspx (404)",
+        "Real links that load: https://tutorial.math.lamar.edu/Classes/CalcII/Series_Absolute.aspx (404)",
+        "Link effectiveness, Session 2: nth-term test, p-series, and integral test (2): https://tutorial.math.lamar.edu/Classes/CalcII/SeriesConv.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)",
+        "Link effectiveness, Session 3: Comparison and limit comparison tests (2): https://tutorial.math.lamar.edu/Classes/CalcII/Series_Comparison.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)",
+        "Link effectiveness, Session 4: Alternating series test and its error bound (2): https://tutorial.math.lamar.edu/Classes/CalcII/Series_AST.aspx: gone (404); https://www.khanacademy.org/math/ap-calculus-bc/bc-series-new: can't tell (200)",
+        "Link effectiveness, Session 5: Absolute and conditional convergence, and the ratio test (1): https://tutorial.math.lamar.edu/Classes/CalcII/Series_Ratio.aspx: gone (404); https://tutorial.math.lamar.edu/Classes/CalcII/Series_Absolute.aspx: gone (404)"
+      ]
+    },
+    {
+      "name": "Office worker automating spreadsheets with Python",
+      "given": "interview",
+      "tracks": 8,
+      "links_total": 10,
+      "links_load": 4,
+      "links_not_from_search": 10,
+      "free_ok": 0,
+      "free_total": 0,
+      "rubric": [
+        {
+          "title": "Session 1: Install Python and run your first script",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 5
+          },
+          "total": 4.5,
+          "notes": {
+            "usable": "Python and VS Code are both free. You said you can install Python on your work laptop, so nothing else is needed. The tip to check with IT about VS Code early is a useful backup.",
+            "goal": "Clear steps that end with a working project folder holding copies of your real reports and a script that runs. It's setup only, so it doesn't touch the merge yet, but every later session needs it.",
+            "sitting": "Two installs, the VS Code extension, about 15 minutes of reading, making the folders and three runs of the script. That's a lot for 45 minutes, and a slow download or an install prompt on a work laptop could push you over.",
+            "start": "Starts from zero programming. It explains PATH, the terminal and reading your first error step by step.",
+            "links": "https://code.visualstudio.com/docs/python/python-tutorial: This is the official VS Code guide to setting up Python. It covers installing Python, opening a workspace folder, creating a .py file and running it, so it fits this session. It's free. Reading only the first sections is enough, and you can skip the virtual environment and debugger parts for now.; https://www.python.org/downloads/windows/: This is the official python.org page for Windows downloads, and it's free. Under Stable Releases there's a 'Windows installer (64-bit)' for current Python 3 versions, which matches the step. The page now also offers a 'Python install manager'. Either works, but the PATH checkbox in the step belongs to the standard installer."
+          }
+        },
+        {
+          "title": "Session 2: Variables, numbers and text",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 1
+          },
+          "total": 3.5,
+          "notes": {
+            "usable": "The chapter is free to read online. It also suggests saving your $30 book budget instead of spending it here.",
+            "goal": "You finish with basics.py and a note matching Excel ideas to Python (SUM becomes sum()), which helps later. But the examples are made up, not your report data. The knowledge line also promises reading input from the script, and none of the steps cover that.",
+            "sitting": "A full first chapter for someone who has never programmed, plus six exercises and the notes file. That's tight and will likely run past 45 minutes.",
+            "start": "Builds on what you know from Excel (SUM, AVERAGE, text compared with numbers) and tells you to skim the parts that match Excel formulas.",
+            "links": "https://automatetheboringstuff.com/3e/chapter1/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 3: Decisions and loops",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 3,
+            "links": 1
+          },
+          "total": 3.2,
+          "notes": {
+            "usable": "Free online, and it only needs the setup from Session 1.",
+            "goal": "Ends with a working script that marks each region on or below target, a pattern close to report work. It ties the loop to running the same steps on every weekly file.",
+            "sitting": "The plan says the Flow Control chapter takes about 20 minutes, which is hopeful for a beginner. With four exercises after it, this is likely to run over.",
+            "start": "It uses lists, and the step that pairs regions with a matching list of sales needs indexing or zip(). Lists only come in Session 4, so this step gets ahead of you.",
+            "links": "https://automatetheboringstuff.com/3e/chapter2/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 4: Lists",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 1
+          },
+          "total": 3.5,
+          "notes": {
+            "usable": "Free online, and only needs Python and your editor. It reminds you to check the table of contents if the chapter number differs.",
+            "goal": "Uses lists of report file names and filters them, which leads straight into finding files in Session 7. The result is still a practice list, not your real folder.",
+            "sitting": "The reading is focused on a few topics, and the five exercises are small. The list comprehension is marked optional, so you can drop it to stay within 45 minutes.",
+            "start": "Fits where you are now. It repeats some looping over lists from Session 3, which works as review.",
+            "links": "https://automatetheboringstuff.com/3e/chapter4/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 5: Dictionaries",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 1
+          },
+          "total": 3.7,
+          "notes": {
+            "usable": "Free online, and only needs Python and your editor.",
+            "goal": "Ends with a dictionary of totals by region that you build yourself, presented as a hand-made pivot table. That's the core of your summary sheet, and comparing it with an Excel pivot makes it practical.",
+            "sitting": "A reasonable amount of reading and five short exercises. The last one, building totals from pairs, may take a beginner some extra time.",
+            "start": "The pivot table link fits what you know well. But the (region, amount) pairs are tuples, which none of the earlier sessions introduce.",
+            "links": "https://automatetheboringstuff.com/3e/chapter5/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 6: Functions and reading errors",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 1
+          },
+          "total": 3.5,
+          "notes": {
+            "usable": "Free online, and only needs Python and your editor.",
+            "goal": "summarize() and your note of errors and fixes are things you'll reuse in the merge script. The examples are still made up, not about your files.",
+            "sitting": "Two small functions plus one deliberate error should fit in 45 minutes if the reading stays on def, parameters and return.",
+            "start": "Fits after Sessions 2 to 5. Returning a total and an average together quietly needs a tuple, which isn't taught. Breaking code on purpose repeats a little from Sessions 1 and 2.",
+            "links": "https://automatetheboringstuff.com/3e/chapter3/: gone (404)"
+          }
+        },
+        {
+          "title": "Session 7: Find your Excel files with pathlib",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 2.5
+          },
+          "total": 4.08,
+          "notes": {
+            "usable": "Free Python docs and a free online chapter. Nothing to install.",
+            "goal": "Lists your actual weekly .xlsx files, confirms that other files are ignored and counts them. This is the first real piece of your Monday script.",
+            "sitting": "The steps are short. The pathlib docs are dense, but the track limits you to 'Basic use' and the methods it names, which keeps this to about one sitting.",
+            "start": "Imports and calling methods on Path objects are new and only lightly explained. Pointing you to the gentler chapter as an alternative to the docs helps.",
+            "links": "https://automatetheboringstuff.com/3e/chapter9/: gone (404); https://docs.python.org/3/library/pathlib.html: These are the official pathlib docs. The 'Basic use' section shows Path, glob and exists(), which are exactly what the steps use. The page is dense, and its examples show Mac/Linux-style paths (PosixPath); on Windows you'll see WindowsPath instead. Reading only 'Basic use', as the plan says, works well."
+          }
+        },
+        {
+          "title": "Session 8: Mini-project, a report inventory script",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "Free, and it reuses material and notes you already have.",
+            "goal": "You make a script you can rerun on your real reports folder. It skips Excel temp files (~$) and handles a missing or empty folder, which leads directly to opening the files with pandas.",
+            "sitting": "Seven steps: two functions, a main section, file sizes, temp-file skipping, empty-folder checks, a test run and notes. That's a lot for one 45-minute lunch for someone new to coding, so expect it to run over.",
+            "start": "Brings together what Sessions 2 to 7 covered. A few things are new and not explained: file.stat(), what a 'main section' means, and what 'newest file by name' should mean.",
+            "links": "https://automatetheboringstuff.com/3e/: This is the free online table of contents for Automate the Boring Stuff, 3rd edition, which is useful for review. The chapter numbers in the plan are off for this edition: Chapter 9 is Regular Expressions, and Reading and Writing Files is Chapter 10. For this review, use Chapters 3 (Loops), 4 (Functions), 6 (Lists), 7 (Dictionaries) and 10. Chapter 14 (Excel Spreadsheets) will help later."
+          }
+        }
+      ],
+      "seconds": 39.2,
+      "notes": [
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter1/ (404)",
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter2/ (404)",
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter4/ (404)",
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter5/ (404)",
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter3/ (404)",
+        "Real links that load: https://automatetheboringstuff.com/3e/chapter9/ (404)",
+        "Link effectiveness, Session 2: Variables, numbers and text (1): https://automatetheboringstuff.com/3e/chapter1/: gone (404)",
+        "Link effectiveness, Session 3: Decisions and loops (1): https://automatetheboringstuff.com/3e/chapter2/: gone (404)",
+        "Link effectiveness, Session 4: Lists (1): https://automatetheboringstuff.com/3e/chapter4/: gone (404)",
+        "Link effectiveness, Session 5: Dictionaries (1): https://automatetheboringstuff.com/3e/chapter5/: gone (404)",
+        "Link effectiveness, Session 6: Functions and reading errors (1): https://automatetheboringstuff.com/3e/chapter3/: gone (404)",
+        "Link effectiveness, Session 7: Find your Excel files with pathlib (2.5): https://automatetheboringstuff.com/3e/chapter9/: gone (404); https://docs.python.org/3/library/pathlib.html: These are the official pathlib docs. The 'Basic use' section shows Path, glob and exists(), which are exactly what the steps use. The page is dense, and its examples show Mac/Linux-style paths (PosixPath); on Windows you'll see WindowsPath instead. Reading only 'Basic use', as the plan says, works well."
+      ]
+    },
+    {
+      "name": "Phone-only learner reading Japanese kana for a trip",
+      "given": "interview",
+      "tracks": 18,
+      "links_total": 32,
+      "links_load": 32,
+      "links_not_from_search": 32,
+      "free_ok": 32,
+      "free_total": 32,
+      "rubric": [
+        {
+          "title": "Session 1 (Wk1): Set up + vowels あいうえお",
+          "scores": {
+            "usable": 4,
+            "goal": 5,
+            "sitting": 3,
+            "start": 4,
+            "links": 4.5
+          },
+          "total": 4.17,
+          "notes": {
+            "usable": "AnkiDroid and Tofugu are free on an Android phone. Making cards yourself means typing kana, which needs a Japanese keyboard added or copy-pasting from Tofugu, and the track never says so.",
+            "goal": "Ends with a clear check (5/5 twice) on the first five characters, which starts the kana reading the menu goal needs.",
+            "sitting": "Installing an app, setting up a deck, reading the guide and quizzing to 5/5 twice is a lot for a first 15-minute bus ride. It will probably run over.",
+            "start": "A good start for someone who reads no Japanese. But 'make or download a deck' isn't explained to an Anki beginner, and a downloaded deck would already hold all 46 characters, not just 5.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Free Tofugu guide. The visible text teaches あいうえお with picture mnemonics and pronunciation, which is exactly this session. It reads fine in a phone browser.; https://ankidroid.org: The free AnkiDroid manual explains how to create a deck, add cards and get shared decks. It says the app is meant to pair with desktop Anki, but it also says it works on its own, so the phone is enough."
+          }
+        },
+        {
+          "title": "Session 2 (Wk1): か行 (ka ki ku ke ko)",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.45,
+          "notes": {
+            "usable": "Only free tools on the phone. RealKana is listed but not used, and the Anki review doesn't need anything new.",
+            "goal": "Ends with a self-quiz on all 10 characters with the romaji covered, which suits their love of quick self-tests.",
+            "sitting": "Review, reading, making 5 cards and a quiz fits 15 minutes, but only just.",
+            "start": "Builds on the vowels. The example confusion, き vs さ, uses さ, which they don't learn until Session 3.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Same Tofugu guide. It says it covers all hiragana row by row with exercises, but the text cuts off before the K-row, so that section isn't shown.; https://realkana.com: Free RealKana quiz: you pick the kana you want and type the romaji. That fits the self-quiz. It also mentions a membership, but the basic quiz looks free."
+          }
+        },
+        {
+          "title": "Session 3 (Wk1): さ行 (sa shi su se so)",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.72,
+          "notes": {
+            "usable": "Tofugu, RealKana and Anki are all free and work in a phone browser or app.",
+            "goal": "Ends with a scored RealKana quiz on 15 characters with a 90% target, so the result is clear and measurable.",
+            "sitting": "A 3-minute review plus a new row, card-making and a quiz fills the session. Redoing missed characters could push it a little over.",
+            "start": "Follows on directly from the vowel and K rows, and calls out the irregular 'shi'.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide covers all hiragana, but the S-row section, including 'shi', isn't in the text shown.; https://realkana.com: RealKana lets you choose only the vowel, K and S rows and quizzes you by typing the romaji. That matches this step exactly."
+          }
+        },
+        {
+          "title": "Session 4 (Wk1): Review checkpoint (vowels, K, S)",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 5
+          },
+          "total": 4.85,
+          "notes": {
+            "usable": "Just RealKana and Anki, both free with no account.",
+            "goal": "Makes the first 15 characters stick, with a 95% target and a list of misses.",
+            "sitting": "Quizzes on 15 characters go fast, but 'retake until 95%+' has no end point and could run past 15 minutes.",
+            "start": "Pure review of what they learned this week, and it suits their preference for little quizzes.",
+            "links": "https://realkana.com: RealKana quiz on a set of characters you choose, good for a 15-character checkpoint repeated until 95%."
+          }
+        },
+        {
+          "title": "Session 5 (Wk1): た行 (ta chi tsu te to)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.4,
+          "notes": {
+            "usable": "Free guide and AnkiDroid, nothing extra.",
+            "goal": "On track, but 'quiz yourself on T-row plus mixed older rows' doesn't say how, or what result counts as done.",
+            "sitting": "The same tight pattern: review, read, 5 cards, quiz. It should just fit.",
+            "start": "The next row in order, and it flags the irregular 'chi' and 'tsu'.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide covers every row, but the T-row section with chi and tsu isn't in the text shown.; https://ankidroid.org: AnkiDroid manual covers adding cards and studying a deck, which is all this session needs from it."
+          }
+        },
+        {
+          "title": "Session 6 (Wk1): な行 (na ni nu ne no)",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.72,
+          "notes": {
+            "usable": "Only free tools in the phone browser and Anki.",
+            "goal": "Ends with a RealKana quiz on all 25 characters and a note of look-alikes, so there's a real result.",
+            "sitting": "A 25-character mixed quiz on top of learning a new row is a little tight for 15 minutes.",
+            "start": "Next row in order. It mentions ぬ/ね/め but sensibly saves the comparison for later.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide. The N-row section isn't in the text shown, but the guide says it covers all hiragana.; https://realkana.com: RealKana quiz with the rows you pick, which fits the 25-character mixed quiz."
+          }
+        },
+        {
+          "title": "Session 7 (Wk2): Review checkpoint through N-row",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.45,
+          "notes": {
+            "usable": "RealKana and Anki only, both free.",
+            "goal": "Moves from single characters to real words (すし, かお), the first step toward reading a menu.",
+            "sitting": "Two quiz rounds, retakes to 95% and a word list fill the session and could run a few minutes over.",
+            "start": "Review that fits where they are. The word list has no romaji or meanings to check against, which a total beginner may need.",
+            "links": "https://realkana.com: RealKana is good for the two quiz rounds. The word-list reading step (あい, かお…) doesn't need the site."
+          }
+        },
+        {
+          "title": "Session 8 (Wk2): は行 (ha hi fu he ho)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.4,
+          "notes": {
+            "usable": "Free Tofugu guide and AnkiDroid.",
+            "goal": "On topic, but the quiz step is vague and there's no target score.",
+            "sitting": "The usual new-row routine. It fits, but tightly.",
+            "start": "Next row in order, and it flags the 'fu' sound.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide. The H-row section with 'fu' isn't in the text shown, but the guide says it covers all rows.; https://ankidroid.org: AnkiDroid manual covers adding cards and reviewing, which this session needs."
+          }
+        },
+        {
+          "title": "Session 9 (Wk2): ま行 (ma mi mu me mo)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 3,
+            "links": 4
+          },
+          "total": 4.1,
+          "notes": {
+            "usable": "Free guide, RealKana and Anki.",
+            "goal": "The look-alike contrast is useful for real signs, but there's no target, and the look-alike quiz isn't explained.",
+            "sitting": "Two separate quizzes plus a new row and new cards is tight for 15 minutes.",
+            "start": "It asks them to tell め apart from わ, but わ isn't taught until Session 11.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide. The M-row section isn't shown, but there is a look-alike note (う vs つ), so this style of contrast is likely.; https://realkana.com: RealKana lets you choose specific kana, so you can run a mixed or look-alike quiz."
+          }
+        },
+        {
+          "title": "Session 10 (Wk2): や行 and ら行 (ya yu yo, ra ri ru re ro)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.1,
+          "notes": {
+            "usable": "Free guide, RealKana and Anki.",
+            "goal": "On track, but neither quiz has a target or a clear end point.",
+            "sitting": "Eight new characters, typing 8 cards and a mixed quiz of about 38 characters will probably run past 15 minutes.",
+            "start": "Next rows in order, but almost twice the usual load of new characters for one sitting.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide. The Y-row and R-row sections aren't in the text shown, but the guide covers all hiragana.; https://realkana.com: RealKana quiz works for the 8 new characters and a mixed quiz of everything so far."
+          }
+        },
+        {
+          "title": "Session 11 (Wk2): わ を ん + full chart",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.72,
+          "notes": {
+            "usable": "Free guide, RealKana and Anki.",
+            "goal": "Finishes all 46 base hiragana and ends with a full quiz and a list of the 5 weakest characters.",
+            "sitting": "Only 3 new characters, but a quiz on all 46 takes several minutes. It's tight but doable.",
+            "start": "A natural last step for the base chart.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu guide. The final わをん section isn't in the text shown.; https://realkana.com: RealKana quiz on all the hiragana you choose, which fits the 46-character full-chart quiz."
+          }
+        },
+        {
+          "title": "Session 12 (Wk2): Full base-chart test",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.6,
+          "notes": {
+            "usable": "RealKana is free with no account. They can time themselves on the phone.",
+            "goal": "A timed test on all 46 with a recorded score to compare against later.",
+            "sitting": "Two quizzes on all 46 plus reviewing misses fills the 15 minutes.",
+            "start": "Tests exactly what they've just learned.",
+            "links": "https://realkana.com: RealKana works for a full 46-character quiz and it has high scores. The text doesn't confirm a timed mode."
+          }
+        },
+        {
+          "title": "Session 13 (Wk3): Dakuten が ざ だ (voiced sounds)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 2,
+            "start": 4,
+            "links": 3.5
+          },
+          "total": 3.83,
+          "notes": {
+            "usable": "Free guide, RealKana and Anki. Typing kana for cards needs a Japanese keyboard or copy-paste.",
+            "goal": "Voiced sounds are common on menus and signs, but the quiz has no target, and the rarely used ぢ/づ could be dropped.",
+            "sitting": "Typing 15 new cards on a phone takes a big chunk of the time before any review, reading or quizzing. This clearly runs over.",
+            "start": "Builds on the base chart in a sensible way, though a lot of new material in one go.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu says its chart and guide include 'variation' hiragana (dakuten), but the dakuten section itself isn't in the text shown.; https://realkana.com: RealKana has hiragana quizzes, but the text doesn't show whether voiced kana (が, ざ…) can be selected."
+          }
+        },
+        {
+          "title": "Session 14 (Wk3): ば ぱ (dakuten and handakuten)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 3.5
+          },
+          "total": 4.12,
+          "notes": {
+            "usable": "Free guide, RealKana and Anki.",
+            "goal": "On track, but there's no target for either quiz.",
+            "sitting": "Ten new cards to type plus two quizzes is likely to run a few minutes over.",
+            "start": "Follows straight on from the dakuten session and adds the small circle.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu says it covers 'variation' hiragana, which should include ば/ぱ, but that section isn't shown.; https://realkana.com: The text doesn't show whether RealKana can quiz ば/ぱ-type kana."
+          }
+        },
+        {
+          "title": "Session 15 (Wk3): Combo sounds きゃ しゅ ちょ etc.",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Free guide and RealKana.",
+            "goal": "Combo sounds are key for menu words like ちゃ, but there's no target, and these sounds never go into Anki the way earlier rows did.",
+            "sitting": "Nine combos, then four more rows of combos, plus quizzing, is a lot for 15 minutes.",
+            "start": "Builds on the i-row kana they know, but packs a new idea and many sounds into one sitting.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: The text shown doesn't confirm that the Tofugu guide has a combo-sound (youon) section.; https://realkana.com: The text doesn't show whether RealKana quizzes combo sounds like きゃ/しゅ."
+          }
+        },
+        {
+          "title": "Session 16 (Wk3): Small っ and long vowels",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 5,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "Only the free Tofugu guide.",
+            "goal": "The real words (きっぷ, とうきょう) tie directly to stations, but no romaji is given for 'covering the romaji', so they can't check their answers.",
+            "sitting": "No cards to make, just a short reading and a few words. It fits easily.",
+            "start": "Introduces small っ and long vowels at the right point, using words they can now read.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: The text shown doesn't confirm that the Tofugu guide covers small っ or long vowels."
+          }
+        },
+        {
+          "title": "Session 17 (Wk3): Read real words (menus and stations)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 5,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "Free tools only, and the words are written into the steps.",
+            "goal": "The closest step yet to reading a menu, but there's no answer key to 'check your guesses against romaji', and neither listed source has these words.",
+            "sitting": "A short word list and station names fit 15 minutes with room to spare.",
+            "start": "Uses all the hiragana they've learned. Putting the katakana word ラーメン in the list, even with 'skip', may confuse someone who can't read katakana yet.",
+            "links": "https://www.tofugu.com/japanese/learn-hiragana/: Tofugu teaches single characters. The shown text has no word-reading practice for menus or stations. The word lists are already in the session's steps.; https://realkana.com: RealKana lists 'Words' and 'Sentences' pages, but the text doesn't show whether there's free word-reading practice."
+          }
+        },
+        {
+          "title": "Session 18 (Wk3): Module checkpoint test",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 3.5
+          },
+          "total": 4.47,
+          "notes": {
+            "usable": "RealKana and AnkiDroid, both free.",
+            "goal": "Ends with a recorded score across all hiragana and a 'trouble' deck, and points ahead to katakana, which menus need.",
+            "sitting": "A quiz covering base, voiced and combo kana is long. Add reviews and building a new deck, and it's tight.",
+            "start": "A checkpoint on exactly what this module taught.",
+            "links": "https://realkana.com: RealKana is good for a hiragana checkpoint, but the text doesn't confirm that dakuten and combos can be included.; https://ankidroid.org: AnkiDroid manual shows how to create a new deck, so you can set up the 'trouble' deck."
+          }
+        }
+      ],
+      "seconds": 44.4,
+      "notes": [
+        "Doable in one sitting, Session 13 (Wk3): Dakuten が ざ だ (voiced sounds) (2): Typing 15 new cards on a phone takes a big chunk of the time before any review, reading or quizzing. This clearly runs over."
+      ]
+    },
+    {
+      "name": "Acoustic guitar beginner, free lessons",
+      "given": "interview",
+      "tracks": 12,
+      "links_total": 12,
+      "links_load": 6,
+      "links_not_from_search": 0,
+      "free_ok": 12,
+      "free_total": 12,
+      "rubric": [
+        {
+          "title": "Session 1: Hold the guitar, check tuning, name the strings",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Needs only the guitar, the phone and a free JustinGuitar page. The site may ask for a free account to track progress, but that's optional.",
+            "goal": "Good groundwork for chords: posture, string names, a clean fretted note. It ends with a note about what felt awkward, not with anything played toward a song.",
+            "sitting": "Five short steps fit in 20 minutes. First Steps has several videos, so the learner should watch only the posture and fretting parts to stay on time.",
+            "start": "Starts from where they are: owns a guitar and can tune. Tuning is only a quick check, and the rest is new.",
+            "links": "https://www.justinguitar.com/modules/beginner-1-first-steps: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 2: The A chord",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.4,
+          "notes": {
+            "usable": "A free YouTube playlist on the phone. Ads are the only drawback.",
+            "goal": "A is a key open chord, and forming it 5 times is something concrete. It's one building block, not yet a song.",
+            "sitting": "One chord, a short video segment and 5 resets fit well. Checking each string for buzz can take longer than expected.",
+            "start": "A good first chord after Session 1's fretting basics. Fixing only one buzz fits their wish for one thing at a time.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ125O4X-c9CokWD5a7aeYz40G: Only the playlist title is visible: 'JustinGuitar Grade 1 | Module 1 - A & D Chords + Your First Song'. It names the A chord, it's free on YouTube, and it's video-based, which suits learning by watching. The actual lesson content isn't shown."
+          }
+        },
+        {
+          "title": "Session 3: The D chord",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.4,
+          "notes": {
+            "usable": "Same free YouTube playlist. Nothing extra needed.",
+            "goal": "Adds the second chord of the first song, with a clear 5-rep finish. Still a part, not a song.",
+            "sitting": "An A warm-up, one new chord and 5 reps fit in 20 minutes.",
+            "start": "Builds directly on A. Strumming only the four thinnest strings is the right small new detail.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ125O4X-c9CokWD5a7aeYz40G: Same free Module 1 playlist, and its title names the D chord. The text doesn't show whether it covers strumming only the top four strings."
+          }
+        },
+        {
+          "title": "Session 4: Switch between A and D",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 5,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.6,
+          "notes": {
+            "usable": "Needs only the guitar and the free playlist.",
+            "goal": "Changing chords in time is exactly what their goal needs, and practising the change itself is the right focus.",
+            "sitting": "A short warm-up plus 10 minutes of changes leaves room to spare.",
+            "start": "It asks for a steady counted strum during the change, but steady-beat strumming isn't taught until Session 7. That's a small step skipped.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ125O4X-c9CokWD5a7aeYz40G: A Module 1 on A and D that ends with a first song very likely includes changing between the two chords. The text only shows the title, so a specific changing lesson can't be confirmed."
+          }
+        },
+        {
+          "title": "Session 5: The E chord",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Free JustinGuitar chord page with video. Nothing to sign up for.",
+            "goal": "E completes the A-D-E set used for the first song, and A-to-E changes are useful practice.",
+            "sitting": "A 3-minute warm-up, one chord and slow changes fit. The page covers eight chords, so finding the E section takes a moment.",
+            "start": "Calling E 'a close relative of the A shape' could mislead someone who learns by copying. E's shape is closer to Am, which isn't taught until Session 6.",
+            "links": "https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 6: Em and Am",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Same free chord page. Nothing extra needed.",
+            "goal": "Two more common open chords widen the choice of songs. Ends with clean reps, not with playing toward a song.",
+            "sitting": "Two new chords, a 3-chord warm-up, switching and 5 reps of each is a lot for 20 minutes. Likely to run over.",
+            "start": "Earlier sessions taught one chord each. Doubling up here is a bigger jump, though Em is an easy two-finger shape.",
+            "links": "https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 7: Down strums and a steady beat",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 5,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "It suggests a metronome app the learner may not have yet. That's a free download, and foot-tapping works instead. The source is the whole Grade 1 course page, with no specific lesson named.",
+            "goal": "A steady beat is central to changing in time. Ends with strumming A, D and E to a count.",
+            "sitting": "Simple steps with no new chord. Fits easily.",
+            "start": "Comes after Session 4 already asked for counted strumming, so it partly repeats. There's also no video to copy, though they learn best by watching.",
+            "links": "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 8: Down-up strumming",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 5,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "Free course on the phone. Nothing extra needed.",
+            "goal": "Down-up strumming is needed for songs. Ends with the motion on A, D and E, but nothing song-shaped yet.",
+            "sitting": "One motion, muted first, then on three known chords. Fits with room to spare.",
+            "start": "The natural next step after down strums, and muting first keeps it gentle.",
+            "links": "https://www.justinguitar.com/classes/beginner-guitar-course-grade-one: can't tell (403)"
+          }
+        },
+        {
+          "title": "Session 9: A first strum pattern with changes",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 3,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Free YouTube playlist. It doesn't say which video has the pattern, so they'll need to look for it.",
+            "goal": "Playing a strum pattern while changing chords bar by bar is the core skill for playing songs with friends.",
+            "sitting": "Finding and watching the video, 2 minutes muted, then changes in time with a new pattern is tight. Likely to run over.",
+            "start": "The D, D-U, U-D-U pattern has a skipped beat, which is a jump from plain down-ups. Pairing it with changes in the same session skips a step, such as one chord with the pattern first.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ126JHOY5rTkKCSAp2Ua907-v: The full 'JustinGuitar Grade 1 - Beginner Guitar Course' playlist is free and suits a beginner. Only the title is visible, so we can't tell whether it has the basic strum pattern lesson this session needs."
+          }
+        },
+        {
+          "title": "Session 10: Learn the first song, part 1",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 5,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.6,
+          "notes": {
+            "usable": "Free YouTube playlist. Nothing extra needed.",
+            "goal": "Starts the first of their three songs and ends with the verse looped 4 times.",
+            "sitting": "Verse only, one chord per bar, slowly. Fits well.",
+            "start": "The track says the song uses A, D and E, but Module 1 is titled 'A & D Chords', so its song may use only A and D. The learner may get confused if E never shows up.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ125O4X-c9CokWD5a7aeYz40G: The playlist title includes 'Your First Song', which fits learning the first song's chord order. But the title only names A and D, while this session says the song uses A, D and E. E may not be in this module."
+          }
+        },
+        {
+          "title": "Session 11: First song, part 2 and singing",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 4,
+            "links": 4
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "Free YouTube playlist. Nothing extra needed.",
+            "goal": "Finishes the song and adds the voice, which goes straight to playing and singing.",
+            "sitting": "Learning the rest of the song, a full run-through and humming over the strum in 20 minutes is tight. Likely to run over.",
+            "start": "Singing while strumming is new and hard. Humming or speaking the words is a gentle way in, but it arrives in the same session as new song sections.",
+            "links": "https://www.youtube.com/playlist?list=PLlwfspJqZ125O4X-c9CokWD5a7aeYz40G: The same 'Your First Song' module should cover finishing the song. The text doesn't show whether it helps with humming or singing over the strumming."
+          }
+        },
+        {
+          "title": "Session 12: Module check, play song one start to finish",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.2,
+          "notes": {
+            "usable": "Recording uses the phone they have. The free course page is the only source.",
+            "goal": "Ends with a recorded full run of song one and one thing to improve. That's real, measurable progress toward three songs.",
+            "sitting": "A warm-up on five chords, recording, reviewing, replaying and choosing two new songs is a lot. Picking songs alone can take a while.",
+            "start": "Reviews only what they've learned, and the one-good-thing, one-to-improve review matches the gentle feedback they asked for.",
+            "links": "https://www.justinguitar.com/beginner: can't tell (403)"
+          }
+        }
+      ],
+      "seconds": 40.2,
+      "notes": [
+        "Real links that load: https://www.justinguitar.com/modules/beginner-1-first-steps (403)",
+        "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
+        "Real links that load: https://www.justinguitar.com/guitar-lessons/the-8-essential-beginner-chord-grips-b1-701 (403)",
+        "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+        "Real links that load: https://www.justinguitar.com/classes/beginner-guitar-course-grade-one (403)",
+        "Real links that load: https://www.justinguitar.com/beginner (403)"
+      ]
+    },
+    {
+      "name": "Watercolor landscapes with a starter set",
+      "given": "interview",
+      "tracks": 6,
+      "links_total": 11,
+      "links_load": 11,
+      "links_not_from_search": 1,
+      "free_ok": 0,
+      "free_total": 0,
+      "rubric": [
+        {
+          "title": "Session 1: Set up and stop the mud",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.28,
+          "notes": {
+            "usable": "Uses their 12-color set, brushes and A5 paper, and both guides are free on the phone. The one extra is masking tape. It's cheap and fits their $15 budget, but they still have to buy it.",
+            "goal": "Ends in a labeled mixing chart made from their own colors, which goes straight at the muddy-color problem. It's groundwork, though, not part of the landscape itself.",
+            "sitting": "The timed steps add up to 38 of 40 minutes. Choosing colors, taking the photo and the second 5-minute guide aren't counted, so it's tight but probably fits.",
+            "start": "Starts exactly where they are, with their 'muddy blobs', and explains why mud happens and how to stop it before any painting.",
+            "links": "https://www.marymorenostudio.com/blog/how-to-mix-watercolors-without-making-mud: Free guide that matches the track: it explains why mixes go muddy, says to use 2 colors (3 at most), covers warm/cool pairing and overmixing, and suggests a swatch chart. Pan-set users get tips on finding pigment codes.; https://www.louisedemasi.com/tips/2023/5/11/9-tips-to-avoid-muddy-colours: Free and useful: no more than 3 pigments, colour temperature, making a swatch chart, two water containers and not fussing with wet layers. It pushes cotton paper and artist-grade paint, which is beyond this learner's budget, so skip those tips. The page title says 9 tips, not 8."
+          }
+        },
+        {
+          "title": "Session 2: Flat wash and water control",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.53,
+          "notes": {
+            "usable": "Needs only their paint, brush, paper, the tape from Session 1 and a book to prop the board. Both sources are free on the phone.",
+            "goal": "The blue flat wash builds sky skills, and it ends with rectangles marked even, streaky or blotchy. It's still practice, not a piece of the landscape.",
+            "sitting": "The timed steps take 35 minutes. Mixing the puddle, propping the board and marking the results add a few minutes. Marking can wait until the paint dries.",
+            "start": "A natural next step after the mixing chart. Changing one thing at a time (paint, water or speed) suits a beginner learning water control.",
+            "links": "https://watsonwatercolor.com/3-basic-watercolor-washes-for-beginners-how-to-do-a-smooth-wash-every-time/: Free and clearly teaches the flat wash: mix more paint than you need, keep a bead of paint at the bottom, don't go back in, wick up the bead at the end. But it says a 30-degree tilt and advises against taping, which conflicts with the plan's 10–15 degrees and tape. Demo videos are linked.; https://www.emilyteachesart.com/post/watercolor-washes-how-to-paint-flat-and-gradient-backgrounds-beginner-guide: Free, short beginner guide that fits the track: flat wash with a moving bead, slight tilt, taped paper, and a clear water-control section on streaks and blooms. Easy to read on a phone."
+          }
+        },
+        {
+          "title": "Session 3: Graded wash (dark to light sky gradient)",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.45,
+          "notes": {
+            "usable": "A 10 x 15 cm rectangle fits on their A5 sheets. It uses their two jars, the tape and free phone sources, with nothing new to buy.",
+            "goal": "Practices the dark-to-light sky gradient at postcard size and ends with a blue-to-peach sky. That's the sky wash from their goal.",
+            "sitting": "35 minutes of timed steps, but taping three postcard rectangles and mixing aren't counted. Letting the paint dry fully before peeling the tape takes extra time, so it will likely run 5–10 minutes over.",
+            "start": "Builds directly on the flat wash, and the step-by-step advice on avoiding hard lines suits their level.",
+            "links": "https://www.erikalancaster.com/art-blog/watercolor-washes-for-beginners-flat-graded-and-variegated-explained: Free guide with a video. It covers the graded wash on pre-wet paper and a tilted board: dilute as you go down and don't reload with paint. The text shown doesn't directly cover hard lines from edges drying, and the affiliate supply links can be ignored.; https://jennarainey.com/guide-to-watercolor-washes/: Free guide that fits well. It names hard lines as a wash problem caused by stopping mid-wash, uses graded washes for skies, and recommends a 10–15 degree tilt and two jars. The graded-wash steps are cut off in the text shown, and the cotton-paper and brush picks go beyond the budget."
+          }
+        },
+        {
+          "title": "Session 4: Wet-on-wet basics",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Free YouTube videos on their phone, plus their paints, paper and tape.",
+            "goal": "Wet-on-wet is one of the techniques they want to learn. It ends with two practice rectangles and a note on the best wetness, not a finished piece.",
+            "sitting": "The timed steps already fill all 40 minutes. Taping and wetting two rectangles come on top, and the longer video's length isn't known. Painting along with it also adds a third painting round, so it will likely run over.",
+            "start": "Starts with a short 5-minute demo, then painting along, which is how they said they learn best. Judging paper wetness is taught, not assumed.",
+            "links": "https://www.youtube.com/watch?v=x_R4w_AB_rs: Only YouTube's footer text loaded, so the video's content and length can't be checked.; https://www.youtube.com/watch?v=yU_IUaa-7W0: Only YouTube's footer text loaded, so the video's content and length can't be checked."
+          }
+        },
+        {
+          "title": "Session 5: Paint a wet-in-wet sky",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "Free YouTube on the phone, and a clean brush or tissue for lifting clouds. All of it is on hand.",
+            "goal": "Combines graded and wet-on-wet washes into real skies, and they keep the better of two. A sky they can use in the final postcard.",
+            "sitting": "35 minutes of timed steps. Taping, wetting and the video's unknown length leave little spare time, but painting along while the video plays keeps it close to 40.",
+            "start": "Brings together Sessions 3–4. Lifting clouds while the paint is wet is new but simple and shown in the demo.",
+            "links": "https://www.youtube.com/watch?v=suwNj98gNJE: Only YouTube's footer text loaded, so I can't confirm it shows the two beginner skies.; https://www.youtube.com/watch?v=Nv3hlD_a0qc: Only YouTube's footer text loaded, so I can't confirm it shows an overcast wet-in-wet sky."
+          }
+        },
+        {
+          "title": "Session 6: Review against a reference and a keeper sky",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 5,
+            "links": 2
+          },
+          "total": 3.95,
+          "notes": {
+            "usable": "The reference can be their own phone photo or come from a free site, and they can view it on the phone instead of printing it. Nothing to buy.",
+            "goal": "Compares their skies with a reference image, which is the feedback they asked for. It ends with a keeper sky that becomes the base for the Module 2 tree line.",
+            "sitting": "35 minutes of timed steps, but finding a reference photo, reading the 5-minute source and writing the notes aren't counted. A wet sky also won't dry enough to peel the tape in 5 minutes, so it likely runs about 10 minutes over.",
+            "start": "Gives a simple 3-point check (light to dark, edges, clean color) that fits their level and uses skies they've already painted.",
+            "links": "https://mybreathly.com/blogs/creative-calm/watercolor-techniques-for-beginners: Free overview of six basic techniques (washes, wet-on-wet, lifting for clouds). It doesn't teach the track's main skill: comparing your work with a reference image for value, edges and colour temperature. The page is also on a shop site with a lot of sale banners."
+          }
+        }
+      ],
+      "seconds": 40.5,
+      "notes": [
+        "Link effectiveness, Session 6: Review against a reference and a keeper sky (2): https://mybreathly.com/blogs/creative-calm/watercolor-techniques-for-beginners: Free overview of six basic techniques (washes, wet-on-wet, lifting for clouds). It doesn't teach the track's main skill: comparing your work with a reference image for value, edges and colour temperature. The page is also on a shop site with a lot of sale banners."
+      ]
+    },
+    {
+      "name": "Arduino electronics with a starter kit",
+      "given": "interview",
+      "tracks": 6,
+      "links_total": 11,
+      "links_load": 11,
+      "links_not_from_search": 11,
+      "free_ok": 11,
+      "free_total": 11,
+      "rubric": [
+        {
+          "title": "1. Set up the Uno and run Blink",
+          "scores": {
+            "usable": 4,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "The IDE is free, the Uno and USB cable come with the Elegoo kit, and the laptop is on your list. Two small assumptions: the COM-port tip expects Windows, and the 10-blink timing expects a phone stopwatch, which you didn't list. Your laptop's clock can stand in for the stopwatch.",
+            "goal": "You end with a sketch you uploaded and changed, plus a written note of your kit's fan parts (motor, blade, transistor or driver chip) for Module 3. That points straight at the fan build. It's groundwork, though, so nothing here is part of the final circuit yet.",
+            "sitting": "The 10-minute install, uploading Blink, the delay experiments, the semicolon error and a 5-minute read all fit. Sorting the whole kit (about 12 part types) is the step most likely to make it run long. It should still fit in an hour, with little time to spare.",
+            "start": "It starts from zero, which fits someone who has never built a circuit. The sketch-structure ideas will feel natural coming from Python, and it builds first and then reads, as you asked.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/Blink/: can't tell (200); https://www.arduino.cc/en/software: This is the official Arduino software page. It offers a free Windows download of Arduino IDE 2.3.11, which is the install step this track needs. Ignore the App Lab, PLC IDE and UNO Q tools on the page; they aren't for the Uno R3."
+          }
+        },
+        {
+          "title": "2. Breadboard, resistor and an external LED",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 5,
+            "links": 4.5
+          },
+          "total": 4.38,
+          "notes": {
+            "usable": "Resistors, LEDs, jumpers and the breadboard are all in the kit. Both SparkFun pages are free and need no account. The plan also covers the fact that you have no multimeter by using calculated current for now.",
+            "goal": "You end with a working LED circuit and a table of resistor, current and brightness. The 20 mA per-pin limit sets up driving the fan through a transistor later. It's a foundation step, not part of the final circuit itself.",
+            "sitting": "Wiring a breadboard for the first time, two resistor swaps and the calculations, plus about 25 minutes of reading (10 + 15), adds up to a tight hour. The Ohm's law page is long, so expect to run 10–15 minutes over or skim it.",
+            "start": "This is the right first circuit for someone who knows what voltage is but has never wired anything. You predict the current, then read to check it, then measure, which matches how you like to learn. The numbers are correct: about 13.6 mA with 220 Ω and about 3 mA with 1 kΩ.",
+            "links": "https://learn.sparkfun.com/tutorials/how-to-use-a-breadboard: Free SparkFun tutorial that promises to explain how breadboards work and how to build a basic circuit on one. The text given stops at the intro and history, so the section on power rails and rows isn't shown, but it should come next. You can skip the product listings and prices; the tutorial costs nothing.; https://learn.sparkfun.com/tutorials/voltage-current-resistance-and-ohms-law: Free SparkFun tutorial on voltage, current, resistance and Ohm's law, with a simple experiment. It's what you need to check your I = (5 - 2) / 220 prediction. You can skip the Inventor's Kit ad; your Elegoo kit is enough."
+          }
+        },
+        {
+          "title": "3. Button input and the Serial Monitor",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "The button and LED are in the kit. Both examples are built into the IDE you installed in session 1, so you need nothing new.",
+            "goal": "Serial printing and digital input are needed for reading a sensor and debugging the final build. It ends with real counts you can check: toggles with and without the debounce delay.",
+            "sitting": "That's a lot for an hour: DigitalReadSerial, a rewire for the floating test, an LED-follows-button sketch, then a toggle sketch. A first C++ toggle written from scratch can easily push this 10–15 minutes over.",
+            "start": "It builds well on session 2, and the Python comparison helps. Two small gaps: the floating test wiring ('button wired to 5V only') is unclear, and a toggle needs you to compare the current reading with the last one. A delay(50) alone won't make it work, and neither the steps nor the examples cover that.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/DigitalReadSerial/: can't tell (200); https://docs.arduino.cc/built-in-examples/digital/Button/: can't tell (200)"
+          }
+        },
+        {
+          "title": "4. Analog input: potentiometer and voltage divider",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 3,
+            "links": 4
+          },
+          "total": 4.1,
+          "notes": {
+            "usable": "The potentiometer is in the kit, and the analog pins stand in for the multimeter you don't have. Both sources are free and need no account.",
+            "goal": "Analog reads and voltage dividers are exactly how you'll read a thermistor for the temperature display. It ends with a predicted-vs-measured current comparison as a percentage, the kind of direct measurement you asked for.",
+            "sitting": "Pot wiring, one example, a small edit to print volts and a 15-minute read fit an hour. The A1 measurement is the only step likely to cause trouble and use up the spare time.",
+            "start": "The A1 check is set up wrong. With session 2's order (pin 9 > resistor > LED > GND), the point between the resistor and LED shows the LED's voltage, not the resistor's, so volts / 220 gives the wrong current. To make it work, put the LED first and the resistor next to GND, or subtract the A1 reading from pin 9's voltage (measured on another analog pin). A first-time builder isn't told this.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/AnalogReadSerial/: can't tell (200); https://learn.sparkfun.com/tutorials/voltage-dividers: Free SparkFun tutorial on voltage dividers. It gives the Vout equation and has a potentiometer section explaining why the wiper voltage follows the knob, which is exactly the 'read why it works' step. Ignore the product prices."
+          }
+        },
+        {
+          "title": "5. PWM: dimming an LED with the knob",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "It reuses the session 4 parts (pot, LED, resistor). The Fade example comes with the IDE, and the Arduino PWM page is free.",
+            "goal": "PWM and map() prepare you for fan speed control, and the warning against wiring the motor straight to a pin is useful. It ends with a knob-dimmed LED and a brightness table. The pin 9 to A1 check has a muddled explanation: the ADC doesn't average at all, it grabs single instant readings. That's why the numbers jump between low and high. Also, the jumper from pin 9 to A1 is never described.",
+            "sitting": "Most of the wiring is already in place. One example, one short sketch, two quick experiments and a 10-minute read fit an hour with a little to spare.",
+            "start": "It builds directly on session 4's analog reading and session 2's LED. Nothing new is assumed beyond map(), which is introduced here.",
+            "links": "https://docs.arduino.cc/built-in-examples/basics/Fade/: can't tell (200); https://docs.arduino.cc/learn/microcontrollers/analog-output/: can't tell (200)"
+          }
+        },
+        {
+          "title": "6. Module checkpoint: knob-controlled warning light with a threshold",
+          "scores": {
+            "usable": 4,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 4
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "All the parts are already on your breadboard, and the language reference is free. The photo step needs a camera or phone, which you didn't list. Your laptop webcam might do, or you could make a quick sketch on paper.",
+            "goal": "It has the same shape as your final project: read a value, compare it with a threshold (with hysteresis), switch an output. You end with a working sketch that Module 2 reuses by swapping in a real sensor. You also record flicker counts and threshold voltages.",
+            "sitting": "A threshold sketch, adding hysteresis, adding a button override, the 5-line summary and measurements fill most of an hour. The stretch step is marked optional, so it doesn't push the hour over.",
+            "start": "It pulls together sessions 3–5 without adding new hardware. The hysteresis idea is explained step by step even though the only source doesn't cover it. The threshold numbers (620/580) give you something concrete to test.",
+            "links": "https://docs.arduino.cc/language-reference/: Free official Arduino Language Reference index. map(), constrain(), analogRead() and digitalRead() are listed directly. if and const sit under the Structure and Variables tabs, whose contents the text doesn't show. Use it as a lookup page while you code."
+          }
+        }
+      ],
+      "seconds": 46.5,
+      "notes": []
+    },
+    {
+      "name": "Chess player climbing from 800 to 1200 on free sites",
+      "given": "interview",
+      "tracks": 10,
+      "links_total": 13,
+      "links_load": 0,
+      "links_not_from_search": 13,
+      "free_ok": 13,
+      "free_total": 13,
+      "rubric": [
+        {
+          "title": "S1: Baseline and piece safety",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.05,
+          "notes": {
+            "usable": "Lichess Learn, paper or a phone note, and a rapid game on their free account. Everything is on their list.",
+            "goal": "It goes straight at their main problem, hanging pieces. It ends with a played game and a recorded baseline rating and loss cause.",
+            "sitting": "A 10+0 game can take 20 minutes on top of the lessons and note. If they pick 15+10, the game alone can fill or pass the 30 minutes.",
+            "start": "It fits an 800 player who hangs pieces. 'Piece value' is under Advanced in Learn, not under Chess Pieces or Capturing, so they may hunt for it. Some of the lessons will repeat what they know, though the 'skip' line helps.",
+            "links": "https://lichess.org/learn: can't tell (403)"
+          }
+        },
+        {
+          "title": "S2: Mate in 1 and 2 under a blunder check",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 4,
+            "links": 3
+          },
+          "total": 4.0,
+          "notes": {
+            "usable": "Lichess Puzzle Themes are free and work with their account.",
+            "goal": "Mating patterns and checking candidate moves build their tactics. Naming each miss is useful, but nothing gets written down or carried forward.",
+            "sitting": "10 quick mate-in-1s plus 8 mate-in-2s at about a minute each fits. But 'no hints in the first 5 minutes' clashes with 'up to 1 minute each', and if they follow the 5-minute rule the session runs long.",
+            "start": "Mate in 2 is right for 800. Many mate-in-1 puzzles will be easy for them.",
+            "links": "https://lichess.org/training/themes: can't tell (403)"
+          }
+        },
+        {
+          "title": "S3: Forks",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.15,
+          "notes": {
+            "usable": "Lichess Practice and the Fork theme are free.",
+            "goal": "Forks are a core tactic at their level. The last step is confusingly worded: it says 'your own forks of the enemy', then asks about enemy knights forking you. Nothing is recorded at the end.",
+            "sitting": "The Practice fork lesson plus 12 puzzles is about 25 to 30 minutes, so it's a bit tight.",
+            "start": "Forks are the right next step after piece safety and mates. Note that the Practice lesson is called 'The Fork', not 'Knight Forks'.",
+            "links": "https://lichess.org/practice: can't tell (403); https://lichess.org/training/fork: can't tell (403)"
+          }
+        },
+        {
+          "title": "S4: Pins and skewers",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 3,
+            "start": 4,
+            "links": 3
+          },
+          "total": 3.85,
+          "notes": {
+            "usable": "Free Practice lessons and puzzle themes.",
+            "goal": "On topic, with a rule they can keep. 'Write down one pin you missed in your own games' is weak: by now they've played only one game, and nothing says how to find a missed pin.",
+            "sitting": "Two Practice lessons with several positions each, plus 16 puzzles, will likely run 35 minutes or more.",
+            "start": "Pins and skewers come after forks at the right point. The 'own games' step assumes game history and review skills they haven't built yet.",
+            "links": "https://lichess.org/practice: can't tell (403); https://lichess.org/training/themes: can't tell (403)"
+          }
+        },
+        {
+          "title": "S5: Play two games, then a blunt review",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "Computer analysis needs a free account, which they have.",
+            "goal": "It matches how they like to learn (play, then review) and the blunt feedback they asked for. It ends with labeled mistakes and a chosen focus.",
+            "sitting": "A 15+10 game is not 'about 15 min'. With up to 15 minutes per side plus increments, it often takes 25 to 40 minutes. A second game and a full review can't fit in 30 minutes.",
+            "start": "Labeling blunders with simple tags works for an 800 player.",
+            "links": "https://lichess.org/analysis: can't tell (403)"
+          }
+        },
+        {
+          "title": "S6: Hanging pieces and 'what does it threaten?'",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 4,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.35,
+          "notes": {
+            "usable": "The Hanging Piece and Defensive Move themes are free on Lichess.",
+            "goal": "It targets their biggest leak directly and uses their own blunder positions.",
+            "sitting": "20 puzzles plus replaying blunder positions is about 30 minutes, so it's tight. The last step points to a 'next game' that isn't part of this session.",
+            "start": "It's exactly where an 800 player who hangs pieces is.",
+            "links": "https://lichess.org/training/hangingPiece: can't tell (403)"
+          }
+        },
+        {
+          "title": "S7: Opening principles (no memorising)",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 2,
+            "start": 3,
+            "links": 3
+          },
+          "total": 3.55,
+          "notes": {
+            "usable": "Learn and the Opening Explorer are free. The Explorer is listed as a source but never used in the steps.",
+            "goal": "It respects 'no memorizing long openings' and ends with a written setup and a test game. The first step is vague.",
+            "sitting": "Learn items, writing the setup, a 15+10 game (often 25 to 40 minutes) and an analysis check won't fit in 30 minutes.",
+            "start": "Lichess Learn has no opening section. 'Basic Chess / Checkmate items you haven't done' points them to rule-level lessons they already know.",
+            "links": "https://lichess.org/learn: can't tell (403); https://lichess.org/analysis#explorer: can't tell (403)"
+          }
+        },
+        {
+          "title": "S8: Mixed puzzle set under time",
+          "scores": {
+            "usable": 5,
+            "goal": 4,
+            "sitting": 5,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.3,
+          "notes": {
+            "usable": "Free Lichess Puzzles on their account.",
+            "goal": "Unlabeled puzzles are like real games, and the score out of 15 gives them something measurable. It doesn't connect to their games.",
+            "sitting": "15 puzzles at up to 90 seconds each tops out around 22 minutes, leaving room to review misses.",
+            "start": "It mixes the themes from S2 to S6 that they just practiced.",
+            "links": "https://lichess.org/training: can't tell (403)"
+          }
+        },
+        {
+          "title": "S9: Games and review round 2",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 2,
+            "start": 5,
+            "links": 3
+          },
+          "total": 4.05,
+          "notes": {
+            "usable": "Free account analysis, which they have.",
+            "goal": "It compares blunder counts with S5 and ends with a blunt written verdict, as they asked.",
+            "sitting": "One 15+10 game can take up the whole 30 minutes, so the analysis and the written review push it well over.",
+            "start": "It builds directly on the S5 review method.",
+            "links": "https://lichess.org/analysis: can't tell (403)"
+          }
+        },
+        {
+          "title": "S10: Module 1 checkpoint",
+          "scores": {
+            "usable": 5,
+            "goal": 5,
+            "sitting": 1,
+            "start": 5,
+            "links": 3
+          },
+          "total": 3.9,
+          "notes": {
+            "usable": "The puzzle dashboard needs a logged-in free account, which they have.",
+            "goal": "It measures progress against the S1 baseline and picks the next focus, either endgames (which they want covered) or more tactics. That moves toward the 1200 goal.",
+            "sitting": "A 15+10 game plus a review, comparisons, a dashboard check and planning clearly needs two sittings.",
+            "start": "It uses their own data from S1, S5 and S9.",
+            "links": "https://lichess.org/training/dashboard/30: can't tell (403)"
+          }
+        }
+      ],
+      "seconds": 33.3,
+      "notes": [
+        "Real links that load: https://lichess.org/learn (403)",
+        "Real links that load: https://lichess.org/training/themes (403)",
+        "Real links that load: https://lichess.org/practice (403)",
+        "Real links that load: https://lichess.org/training/fork (403)",
+        "Real links that load: https://lichess.org/practice (403)",
+        "Real links that load: https://lichess.org/training/themes (403)",
+        "Real links that load: https://lichess.org/analysis (403)",
+        "Real links that load: https://lichess.org/training/hangingPiece (403)",
+        "Real links that load: https://lichess.org/learn (403)",
+        "Real links that load: https://lichess.org/analysis#explorer (403)",
+        "Real links that load: https://lichess.org/training (403)",
+        "Real links that load: https://lichess.org/analysis (403)",
+        "Real links that load: https://lichess.org/training/dashboard/30 (403)",
+        "Doable in one sitting, S5: Play two games, then a blunt review (1): A 15+10 game is not 'about 15 min'. With up to 15 minutes per side plus increments, it often takes 25 to 40 minutes. A second game and a full review can't fit in 30 minutes.",
+        "Doable in one sitting, S7: Opening principles (no memorising) (2): Learn items, writing the setup, a 15+10 game (often 25 to 40 minutes) and an analysis check won't fit in 30 minutes.",
+        "Doable in one sitting, S9: Games and review round 2 (2): One 15+10 game can take up the whole 30 minutes, so the analysis and the written review push it well over.",
+        "Doable in one sitting, S10: Module 1 checkpoint (1): A 15+10 game plus a review, comparisons, a dashboard check and planning clearly needs two sittings."
+      ]
+    }
+  ]
+}

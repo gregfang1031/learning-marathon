@@ -1,6 +1,6 @@
-# Profile evaluation: draft against final, 2026-11-29
+# Profile evaluation: draft against final, 2026-11-30
 
-Each of the eight profiles in `evals/profiles.py` went through the app's real pipeline on headless Claude Code: the outline, module 1 drafted by the writer (standard tier, web search, links kept only if the search returned them), the checker on the draft (strong tier, with the app's own page reader), as check while writing does (ADR-0011). Writing it again is the learner's call (ADR-0012), so the run plays a learner who always presses "Write again with these fixes" when the check lists any: the gaps and every finding not verified, sent unedited, and the writer revises the draft from them. One more check of the rewrite, which the app doesn't run, counts the problems left. Draft and final are scored by `evals/scoring.py`: the app's own code for links, cost and time, and an AI judge for usable and one sitting. When the draft wasn't rewritten, the final is the draft and keeps its scores. Seconds count from the outline to that version. Runner: `evals/run_profiles.py`; raw data: `evals/profiles-results.json`.
+Each of the eight profiles in `evals/profiles.py` went through the app's real pipeline on headless Claude Code: the outline, module 1 drafted by the writer (standard tier, web search, links kept only if the search returned them), the checker on the draft (strong tier, with the app's own page reader), as check while writing does (ADR-0011). Writing it again is the learner's call (ADR-0012), so the run plays a learner who always presses "Write again with these fixes" when the check lists any: the gaps and every finding not verified, sent unedited, and the writer revises the draft from them. One more check of the rewrite, which the app doesn't run, counts the problems left. Draft and final are scored by `evals/scoring.py`: the app's own code for links, cost and time, and the rubric fixed before this run (`evals/rubric.py`, decisions log 2026-11-29): an AI judge scores each track 1 to 5 for usable (25%), goal (20%), one sitting (15%) and starting point (15%), and a separate judge prompt scores link effectiveness (25%) from the text of each page the app's reader opened, apart from the app's checker that the final was revised from. Each criterion is shown on its own, then the weighted total. When the draft wasn't rewritten, the final is the draft and keeps its scores. Seconds count from the outline to that version. Runner: `evals/run_profiles.py`; raw data: `evals/profiles-results.json`.
 
 Total run time: 23 minutes, 2 profiles at a time. Profiles scored: 8 of 8.
 
@@ -8,28 +8,32 @@ Total run time: 23 minutes, 2 profiles at a time. Profiles scored: 8 of 8.
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 44 | 45 |
-| Links (dropped by grounding) | 54 (0) | 57 (1) |
-| Links load | 44/54 | 44/57 |
-| Free when asked | 44/44 | 49/49 |
-| Usable | 32/44 | 35/45 |
-| One sitting | 40/44 | 42/45 |
+| Tracks | 46 | 48 |
+| Links (dropped by grounding) | 61 (2) | 61 (0) |
+| Links load | 55/61 | 58/61 |
+| Free when asked | 49/49 | 50/50 |
+| Link effectiveness (1 to 5) | 3.34 | 3.58 |
+| Usable with what they have (1 to 5) | 4.87 | 4.83 |
+| Moves toward their goal (1 to 5) | 4.35 | 4.46 |
+| Doable in one sitting (1 to 5) | 4.26 | 4.42 |
+| Fits their starting point (1 to 5) | 4.52 | 4.62 |
+| Weighted total (1 to 5) | 4.25 | 4.38 |
 | Fits time | 8 of 8 | 8 of 8 |
 
-Checker: 7 problems, 22 unverified and 69 verified findings in the drafts; 2 drafts judged not learnable, 14 gaps; 8 of 8 rewritten. After the rewrites: 0 problems, 32 unverified and 70 verified (unrewritten drafts count their own check).
+Checker: 3 problems, 25 unverified and 79 verified findings in the drafts; 1 drafts judged not learnable, 10 gaps; 7 of 8 rewritten. After the rewrites: 3 problems, 18 unverified and 88 verified (unrewritten drafts count their own check).
 
 ## Checker
 
 | Profile | Problems in draft | Unverified | Verified | Learnable | Gaps | Rewritten | Problems left | Unverified left | Verified left |
 |---|---|---|---|---|---|---|---|---|---|
-| Blender from zero, free only | 1 | 1 | 5 | verified | 4 | yes | 0 | 1 | 6 |
-| AP Calculus BC student, Taylor series before the exam | 1 | 4 | 4 | verified | 0 | yes | 0 | 9 | 0 |
-| Office worker automating spreadsheets with Python | 0 | 2 | 7 | verified | 2 | yes | 0 | 0 | 8 |
-| Phone-only learner reading Japanese kana for a trip | 2 | 1 | 14 | verified | 1 | yes | 0 | 1 | 19 |
-| Acoustic guitar beginner, free lessons | 1 | 4 | 10 | verified | 0 | yes | 0 | 5 | 8 |
-| Watercolor landscapes with a starter set | 0 | 0 | 8 | problem | 4 | yes | 0 | 0 | 7 |
-| Arduino electronics with a starter kit | 2 | 3 | 6 | problem | 3 | yes | 0 | 6 | 8 |
-| Chess player climbing from 800 to 1200 on free sites | 0 | 7 | 15 | verified | 0 | yes | 0 | 10 | 14 |
+| Blender from zero, free only | 0 | 6 | 5 | verified | 0 | yes | 0 | 4 | 7 |
+| AP Calculus BC student, Taylor series before the exam | 1 | 6 | 5 | verified | 4 | yes | 2 | 0 | 10 |
+| Office worker automating spreadsheets with Python | 0 | 2 | 8 | verified | 0 | yes | 0 | 0 | 9 |
+| Phone-only learner reading Japanese kana for a trip | 0 | 3 | 19 | verified | 0 | yes | 1 | 0 | 21 |
+| Acoustic guitar beginner, free lessons | 1 | 0 | 16 | verified | 0 | yes | 0 | 4 | 14 |
+| Watercolor landscapes with a starter set | 0 | 0 | 11 | verified | 0 | no | not rechecked | |  |
+| Arduino electronics with a starter kit | 0 | 2 | 8 | verified | 2 | yes | 0 | 2 | 11 |
+| Chess player climbing from 800 to 1200 on free sites | 1 | 6 | 7 | problem | 4 | yes | 0 | 8 | 5 |
 
 ## Each profile
 
@@ -37,227 +41,212 @@ Checker: 7 problems, 22 unverified and 69 verified findings in the drafts; 2 dra
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 3 | 3 |
-| Links (dropped by grounding) | 4 (0) | 4 (0) |
-| Links load | 3/4 | 3/4 |
-| Free when asked | 4/4 | 4/4 |
-| Usable | 2/3 | 3/3 |
-| One sitting | 3/3 | 3/3 |
+| Tracks | 4 | 4 |
+| Links (dropped by grounding) | 7 (0) | 7 (0) |
+| Links load | 7/7 | 7/7 |
+| Free when asked | 7/7 | 7/7 |
+| Link effectiveness (1 to 5) | 2.75 | 4.12 |
+| Usable with what they have (1 to 5) | 4.75 | 4.00 |
+| Moves toward their goal (1 to 5) | 4.25 | 4.25 |
+| Doable in one sitting (1 to 5) | 4.25 | 4.25 |
+| Fits their starting point (1 to 5) | 4.25 | 4.25 |
+| Weighted total (1 to 5) | 4.00 | 4.16 |
 | Fits time | yes (1440 of 1800 minutes) | yes (1440 of 1800 minutes) |
-| Seconds to this version | 53 | 191 |
+| Seconds to this version | 74 | 241 |
 
-Seconds by phase: outline 24, draft 29, check 104, rewrite 35, recheck 80, score draft 19, score final 14.
+Seconds by phase: outline 27, draft 47, check 128, rewrite 39, recheck 113, score draft 46, score final 46.
 
 ### AP Calculus BC student, Taylor series before the exam
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 3 | 3 |
-| Links (dropped by grounding) | 6 (0) | 6 (0) |
-| Links load | 6/6 | 6/6 |
-| Free when asked | 6/6 | 6/6 |
-| Usable | 3/3 | 3/3 |
-| One sitting | 2/3 | 2/3 |
+| Tracks | 4 | 4 |
+| Links (dropped by grounding) | 8 (0) | 8 (0) |
+| Links load | 8/8 | 8/8 |
+| Free when asked | 8/8 | 8/8 |
+| Link effectiveness (1 to 5) | 3.25 | 2.88 |
+| Usable with what they have (1 to 5) | 5.00 | 5.00 |
+| Moves toward their goal (1 to 5) | 4.00 | 4.00 |
+| Doable in one sitting (1 to 5) | 3.25 | 2.50 |
+| Fits their starting point (1 to 5) | 4.25 | 4.25 |
+| Weighted total (1 to 5) | 3.99 | 3.78 |
 | Fits time | yes (1200 of 1500 minutes) | yes (1200 of 1500 minutes) |
-| Seconds to this version | 57 | 166 |
+| Seconds to this version | 54 | 198 |
 
-Seconds by phase: outline 20, draft 37, check 72, rewrite 37, recheck 53, score draft 15, score final 14.
+Seconds by phase: outline 19, draft 34, check 70, rewrite 74, recheck 120, score draft 43, score final 47.
 
 ### Office worker automating spreadsheets with Python
 
 | | Draft | Final |
 |---|---|---|
 | Tracks | 4 | 4 |
-| Links (dropped by grounding) | 5 (0) | 4 (1) |
-| Links load | 3/5 | 4/4 |
+| Links (dropped by grounding) | 6 (0) | 5 (0) |
+| Links load | 4/6 | 5/5 |
 | Free when asked | n/a | n/a |
-| Usable | 4/4 | 4/4 |
-| One sitting | 4/4 | 4/4 |
+| Link effectiveness (1 to 5) | 3.88 | 4.50 |
+| Usable with what they have (1 to 5) | 4.75 | 4.50 |
+| Moves toward their goal (1 to 5) | 4.50 | 4.50 |
+| Doable in one sitting (1 to 5) | 4.50 | 4.75 |
+| Fits their starting point (1 to 5) | 4.50 | 4.50 |
+| Weighted total (1 to 5) | 4.41 | 4.54 |
 | Fits time | yes (1710 of 2160 minutes) | yes (1710 of 2160 minutes) |
-| Seconds to this version | 55 | 152 |
+| Seconds to this version | 54 | 128 |
 
-Seconds by phase: outline 24, draft 31, check 73, rewrite 24, recheck 46, score draft 17, score final 12.
+Seconds by phase: outline 21, draft 33, check 49, rewrite 24, recheck 61, score draft 41, score final 39.
 
 ### Phone-only learner reading Japanese kana for a trip
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 7 | 7 |
-| Links (dropped by grounding) | 10 (0) | 13 (0) |
-| Links load | 10/10 | 13/13 |
-| Free when asked | 10/10 | 13/13 |
-| Usable | 7/7 | 7/7 |
-| One sitting | 7/7 | 7/7 |
+| Tracks | 8 | 8 |
+| Links (dropped by grounding) | 14 (0) | 14 (0) |
+| Links load | 14/14 | 14/14 |
+| Free when asked | 14/14 | 14/14 |
+| Link effectiveness (1 to 5) | 3.62 | 3.56 |
+| Usable with what they have (1 to 5) | 4.88 | 5.00 |
+| Moves toward their goal (1 to 5) | 4.25 | 5.00 |
+| Doable in one sitting (1 to 5) | 4.00 | 4.38 |
+| Fits their starting point (1 to 5) | 5.00 | 4.88 |
+| Weighted total (1 to 5) | 4.33 | 4.53 |
 | Fits time | yes (792 of 990 minutes) | yes (792 of 990 minutes) |
-| Seconds to this version | 50 | 179 |
+| Seconds to this version | 59 | 182 |
 
-Seconds by phase: outline 23, draft 28, check 85, rewrite 44, recheck 138, score draft 24, score final 23.
+Seconds by phase: outline 24, draft 35, check 87, rewrite 36, recheck 91, score draft 47, score final 48.
 
 ### Acoustic guitar beginner, free lessons
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 6 | 6 |
-| Links (dropped by grounding) | 9 (0) | 7 (0) |
-| Links load | 9/9 | 3/7 |
-| Free when asked | 9/9 | 7/7 |
-| Usable | 5/6 | 6/6 |
-| One sitting | 6/6 | 6/6 |
-| Fits time | yes (1248 of 1560 minutes) | yes (1248 of 1560 minutes) |
-| Seconds to this version | 62 | 183 |
+| Tracks | 8 | 8 |
+| Links (dropped by grounding) | 9 (0) | 10 (0) |
+| Links load | 9/9 | 10/10 |
+| Free when asked | 9/9 | 10/10 |
+| Link effectiveness (1 to 5) | 3.38 | 3.38 |
+| Usable with what they have (1 to 5) | 5.00 | 5.00 |
+| Moves toward their goal (1 to 5) | 4.00 | 3.88 |
+| Doable in one sitting (1 to 5) | 5.00 | 5.00 |
+| Fits their starting point (1 to 5) | 4.25 | 4.38 |
+| Weighted total (1 to 5) | 4.28 | 4.28 |
+| Fits time | yes (1240 of 1560 minutes) | yes (1240 of 1560 minutes) |
+| Seconds to this version | 66 | 171 |
 
-Seconds by phase: outline 23, draft 40, check 80, rewrite 40, recheck 92, score draft 22, score final 18.
+Seconds by phase: outline 21, draft 45, check 77, rewrite 28, recheck 92, score draft 49, score final 45.
 
 ### Watercolor landscapes with a starter set
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 3 | 3 |
-| Links (dropped by grounding) | 5 (0) | 4 (0) |
-| Links load | 5/5 | 4/4 |
+| Tracks | 5 | 5 |
+| Links (dropped by grounding) | 6 (0) | 6 (0) |
+| Links load | 6/6 | 6/6 |
 | Free when asked | n/a | n/a |
-| Usable | 3/3 | 3/3 |
-| One sitting | 2/3 | 2/3 |
+| Link effectiveness (1 to 5) | 3.70 | 3.70 |
+| Usable with what they have (1 to 5) | 4.60 | 4.60 |
+| Moves toward their goal (1 to 5) | 4.20 | 4.20 |
+| Doable in one sitting (1 to 5) | 4.80 | 4.80 |
+| Fits their starting point (1 to 5) | 4.60 | 4.60 |
+| Weighted total (1 to 5) | 4.33 | 4.33 |
 | Fits time | yes (960 of 1200 minutes) | yes (960 of 1200 minutes) |
-| Seconds to this version | 54 | 119 |
+| Seconds to this version | 53 | 125 |
 
-Seconds by phase: outline 22, draft 33, check 39, rewrite 25, recheck 58, score draft 29, score final 24.
+Seconds by phase: outline 20, draft 32, check 72, score draft 49.
 
 ### Arduino electronics with a starter kit
 
 | | Draft | Final |
 |---|---|---|
 | Tracks | 5 | 6 |
-| Links (dropped by grounding) | 6 (0) | 8 (0) |
-| Links load | 5/6 | 8/8 |
-| Free when asked | 6/6 | 8/8 |
-| Usable | 5/5 | 6/6 |
-| One sitting | 5/5 | 6/6 |
+| Links (dropped by grounding) | 5 (0) | 7 (0) |
+| Links load | 5/5 | 7/7 |
+| Free when asked | 5/5 | 7/7 |
+| Link effectiveness (1 to 5) | 3.00 | 3.33 |
+| Usable with what they have (1 to 5) | 4.80 | 5.00 |
+| Moves toward their goal (1 to 5) | 4.60 | 4.50 |
+| Doable in one sitting (1 to 5) | 4.80 | 5.00 |
+| Fits their starting point (1 to 5) | 4.40 | 4.67 |
+| Weighted total (1 to 5) | 4.25 | 4.43 |
 | Fits time | yes (1728 of 2160 minutes) | yes (1728 of 2160 minutes) |
-| Seconds to this version | 57 | 234 |
+| Seconds to this version | 58 | 206 |
 
-Seconds by phase: outline 26, draft 31, check 138, rewrite 39, recheck 118, score draft 18, score final 20.
+Seconds by phase: outline 26, draft 31, check 109, rewrite 38, recheck 122, score draft 27, score final 41.
 
 ### Chess player climbing from 800 to 1200 on free sites
 
 | | Draft | Final |
 |---|---|---|
-| Tracks | 13 | 13 |
-| Links (dropped by grounding) | 9 (0) | 11 (0) |
-| Links load | 3/9 | 3/11 |
-| Free when asked | 9/9 | 11/11 |
-| Usable | 3/13 | 3/13 |
-| One sitting | 11/13 | 12/13 |
-| Fits time | yes (2331 of 2914 minutes) | yes (2331 of 2914 minutes) |
-| Seconds to this version | 70 | 268 |
+| Tracks | 8 | 9 |
+| Links (dropped by grounding) | 6 (2) | 4 (0) |
+| Links load | 2/6 | 1/4 |
+| Free when asked | 6/6 | 4/4 |
+| Link effectiveness (1 to 5) | 3.00 | 3.50 |
+| Usable with what they have (1 to 5) | 5.00 | 5.00 |
+| Moves toward their goal (1 to 5) | 4.88 | 4.89 |
+| Doable in one sitting (1 to 5) | 3.50 | 4.11 |
+| Fits their starting point (1 to 5) | 4.62 | 5.00 |
+| Weighted total (1 to 5) | 4.27 | 4.64 |
+| Fits time | yes (2340 of 2914 minutes) | yes (2340 of 2914 minutes) |
+| Seconds to this version | 56 | 194 |
 
-Seconds by phase: outline 18, draft 52, check 156, rewrite 42, recheck 154, score draft 34, score final 26.
+Seconds by phase: outline 25, draft 30, check 97, rewrite 41, recheck 81, score draft 46, score final 46.
 
 ## Notes on each failure
 
 ### Blender from zero, free only
 
-- Draft, Usable with what they have: Install Blender and move around the viewport: Blender is free and runs on the Windows laptop, and the mouse covers orbit, pan and zoom. The problem is the Blender Studio lesson, whose needs line says it may ask for a Blender Studio account. The learner didn't mention having one. A free copy of the same lesson that needs no login would fix this. Also, many laptop keyboards have no Home key, so Fn+Left may be needed.
-- Draft, Real links that load: https://www.blender.org/download/ (403)
-- Final, Real links that load: https://www.blender.org/download/ (403)
-- Checker, draft problem: Build your own five-object scene: This link's own title and address say it is the Windows install guide, so it won't teach you to add, arrange or save objects, which is what this track is about; the page also blocked me when I tried to open it.
-- Checker, draft gap: The orbit and pan steps need a mouse whose scroll wheel clicks as a middle button; if yours doesn't, turn on Emulate 3 Button Mouse in Edit > Preferences > Input.
-- Checker, draft gap: Framing the selected object uses the numpad period key, and many laptops have no numpad; use View > Frame Selected instead, or turn on Emulate Numpad in Preferences.
-- Checker, draft gap: On some laptops the Home key only works while you hold Fn; if Home does nothing, use View > Frame All.
-- Checker, draft gap: The Blender Studio lesson may ask you to make a free Blender Studio account, which you didn't say you have.
+- Draft, Link effectiveness, Install Blender and tour the screen (2.5): https://docs.blender.org/manual/en/latest/getting_started/installing/windows.html: This is the official Blender Manual address for installing on Windows, and it's free with no account. But the text shown is only the side menu and a donation banner. None of the installer or zip instructions appear, so I can't confirm it explains the difference.; https://www.youtube.com/playlist?list=PLjEaoINr3zgEPv5y--4MKpciLaoQYZB1Z: The page title says 'Blender 4.0 Beginner Donut Tutorial (Old)', but the plan lists it as '(Newest)'. Its menus may not match the current Blender, which the manual pages show as 5.3. No video or chapter names are shown, so I can't check that the Intro, Download and Interface chapters exist.
+- Draft, Link effectiveness, Add, select, move, rotate and scale (2.5): https://www.youtube.com/watch?v=2hKs8L3qZ5w: Only YouTube's footer came through. There's no video title or description, so I can't confirm it teaches move, rotate and scale or the axis-lock keys.; https://docs.blender.org/manual/en/2.80/modeling/meshes/editing/basics/move_rotate_scale.html: This is the old 2.80 manual page for Edit Mode, about moving vertices, edges and faces. The track tells the learner to stay in Object Mode, so this page points the other way and could cause the exact mistake the track warns about. It names G, R and S but leaves axis locking and typed numbers to another page.
+- Draft, Link effectiveness, Build a rough room and render it (2): https://www.youtube.com/playlist?list=PLjEaoINr3zgEPv5y--4MKpciLaoQYZB1Z: The same playlist as page 2, labelled 'Old' rather than 'Newest'. It's a donut project, not a room blockout. No video or chapter is shown that covers shape layout, camera setup, F12 rendering or saving the render, and the track gives no chapter to follow.
+- Recheck, gap left: Once Emulate Numpad is on, "Numpad 0" means the 0 key on the number row along the top of your keyboard, and no track says this; if it confuses you, use View > Cameras > Active Camera instead.
 
 ### AP Calculus BC student, Taylor series before the exam
 
-- Draft, Doable in one sitting: Alternating series and mixed practice: It's planned at 65 minutes, over your one-hour sitting. It also stacks a video, a reading, open-ended practice and 15 problems. Do the 15 mixed problems in a separate sitting.
-- Final, Doable in one sitting: Alternating series and mixed practice: It's planned at 65 minutes, which is 5 minutes over your one-hour sitting. Most of the time goes to working all 15 mixed problems after the reading and the 2–3 practice problems. Splitting the mixed set across two sittings, or trying only two practice problems, would make it fit.
-- Checker, draft problem: nth-term test and p-series: This Paul's Notes page loads and is free, but it's only a chapter contents list with short summaries, not a lesson, so to learn the actual tests you'd have to click through to its 'Convergence/Divergence of Series' (divergence test) and 'Integral Test' (p-series) sections.
+- Final, Doable in one sitting, Ratio test and alternating series test (2): Two worked examples, 7 keyed problems and then 8 more Lamar problems, each checked and corrected, is well over an hour. Expect about 75 minutes or more.
+- Final, Doable in one sitting, Mixed set: 15 series, name the test (2): The 15 justified problems, checking them, writing a line for each miss and making 2 new series per miss type will likely go past an hour. The redo step is set for the next day, so the track itself plans a second sitting.
+- Final, Link effectiveness, Mixed set: 15 series, name the test (2.5): https://tutorial.math.lamar.edu/classes/calcii/seriesstrategy.aspx: Only the Algebra menu came through. The address fits the Strategy for Series page, which the checklist step needs, but its content isn't visible.; https://tutorial.math.lamar.edu/Problems/CalcII/EstimatingSeries.aspx: Only the Algebra menu came through. The address points to Estimating the Value of a Series practice problems, which is about estimating sums, not choosing the right test. That makes it a weak match for this track even if it loads properly.
+- Checker, draft problem: p-series, harmonic series, comparison tests: This free Lamar page has 10 comparison problems with solutions, but it has no worked examples and none of the four series in step 4, so you can't check those four against it, and the 'two worked examples' are on a separate Notes page.
+- Checker, draft gap: Step 3 of Track 1 asks you to check three series in Khan's practice feedback, but those exact series aren't in Khan's sets, so you'll have no key for them.
+- Checker, draft gap: Step 4 of Track 2 asks you to check four series against the Lamar solutions, but none of those four is on the Lamar problem page.
+- Checker, draft gap: Step 4 of Track 3 gives you four series to test but no answer key at all.
+- Checker, draft gap: The Lamar worked examples Track 2 asks you to copy are on Lamar's separate Notes page, which you'll have to find from the problems page yourself.
+- Recheck, problem left: Partial sums, geometric series, nth-term test: This free page loads and defines convergence as the limit of the partial sums, but its partial sums appear only as symbols, with no worked example in numbers, so there is nothing to 'follow' in Step 1; just use the 1/2 + 1/4 + ... example the track gives you.
+- Recheck, problem left: Mixed set: 15 series, name the test: This page doesn't fit the track: each problem tells you which test to use and asks you to estimate the series' value, one even uses the integral test you haven't learned, and no step in the track uses it, so you can skip it.
 
 ### Office worker automating spreadsheets with Python
 
-- Draft, Real links that load: https://realpython.com/python-variables/ (403)
 - Draft, Real links that load: https://realpython.com/python-traceback/ (403)
-- Checker, draft gap: If you use Notepad or IDLE instead of VS Code, you'll need to move PowerShell into your project folder with `cd` before `python hello.py` will work, and no track shows you how.
-- Checker, draft gap: If you save from Notepad, you need to pick 'All files' so your script isn't saved as `hello.py.txt`, and no track mentions this.
+- Draft, Real links that load: https://realpython.com/python-virtual-environments-a-primer/ (403)
+- Recheck, gap left: If you have to use Notepad instead of VS Code, no track shows you how to move into your monday-report folder in PowerShell with cd before running your script.
+- Recheck, gap left: If you use Notepad, no track says to set 'Save as type' to 'All files' so your script saves as list_reports.py and not list_reports.py.txt.
 
 ### Phone-only learner reading Japanese kana for a trip
 
-- Checker, draft problem: Set up your flashcard app: The deck page wouldn't open for me, and users report that this official Tofugu deck can import without the basic hiragana cards, so you may not get あ–と cards at all; a GitHub project was built just to fix that gap.
-- Checker, draft problem: Final mixed self-test: The vowels plus the K, S and T rows are 20 characters (5 each), not 15 as this track says, so make sure your final test covers all 20.
-- Checker, draft gap: The module expects Anki to show you each row on the day you study it, but no track shows you how to check the deck's card order or pick out just one row's cards.
-- Recheck, gap left: Searching a row in the Card Browser only lists those cards; AnkiDroid shows new cards in the deck's own order, and no track shows you how to study just one row (a filtered deck, as in Track 7, would do it).
-- Recheck, gap left: If the first deck is missing its basic cards and you download the backup deck, AnkiWeb may ask you to sign up for a free account, which you didn't mention having.
-- Recheck, gap left: An Anki search for a character matches it anywhere in any field, so your 20-character filtered deck could pick up extra cards (such as katakana or example words) if the deck has them.
+- Recheck, problem left: The S row and し: The S row readings, including し = shi, are right, but さ and き mainly differ because き has an extra horizontal line, not in how the strokes connect (both can be written joined or separate).
 
 ### Acoustic guitar beginner, free lessons
 
-- Draft, Usable with what they have: One finger per fret: The only source may ask you to sign up, and you haven't mentioned having or wanting an account for it. That breaks the free lessons with what you have rule.
-- Final, Real links that load: https://www.justinguitar.com/guitar-lessons/how-to-hold-your-guitar-b1-102 (403)
-- Final, Real links that load: https://www.justinguitar.com/guitar-lessons/how-to-tune-a-guitar-for-beginners-b1-101 (403)
-- Final, Real links that load: https://www.justinguitar.com/guitar-lessons/how-to-hold-a-guitar-pick-b1-106 (403)
-- Final, Real links that load: https://www.justinguitar.com/guitar-lessons/basic-finger-workout-bc-135 (403)
-- Checker, draft problem: One finger per fret: This free 12-lesson series covers holding, string names, tuning and first chords, but the page shows no one-finger-at-a-time exercise for you to copy in step 2, so you'll need to rely on the written steps 3 to 5.
-- Recheck, gap left: The tracks call strings by number ("2nd string", "6th string") but never explain that the thinnest string is the 1st and the thickest (low E) is the 6th.
-
-### Watercolor landscapes with a starter set
-
-- Draft, Doable in one sitting: One clean flat patch and your check: Doesn't reliably fit 40 minutes. There's no limit on how many swatch rows are left over from the last track, so finishing them could take most of the sitting. On top of that, a wet postcard-size flat wash has to dry fully before the check, which takes a good chunk of time. Catch-up rows, reading, painting the wash, drying and checking can easily run past 40 minutes before any second patch.
-- Final, Doable in one sitting: One clean flat patch and your check: Finishing the leftover swatch rows has no limit. If the last sitting covered only part of the 12-row chart, that alone could take much of the 40 minutes. You still have to read, mix, paint the flat wash and let a postcard-size patch dry fully before the check, so this is likely to run over.
-- Checker, draft gap: You'll need masking or painter's tape, or clips, to hold the paper flat, and you didn't say you have either; the module doesn't suggest buying tape with your $15.
-- Checker, draft gap: Drawing and labeling the swatch grid needs a pencil and ideally a ruler, which you didn't list.
-- Checker, draft gap: Twelve rows of 2 cm boxes won't fit on A5 paper (21 cm long), so make the boxes about 1.5 cm or split the chart over two sheets.
-- Checker, draft gap: Track 3 has you check your flat patch against the swatch page's pictures, but those show fading swatches, not flat washes; Watson's flat-wash page is a closer reference.
-- Recheck, gap left: You'll need a pencil, two jars or cups, and a paper towel, which you didn't list, though most homes have them.
-- Recheck, gap left: You'll need a board, tray or firm book to tape your paper to, and a ruler or a card with a straight edge for the swatch grid.
-- Recheck, gap left: You'll use about four or five A5 sheets plus some scrap paper over the three sittings, so make sure your pad has enough.
+- Checker, draft problem: Em and Am side by side: This free JustinGuitar video teaches '3 Easy Songs on Guitar using Em and Am', which means changing chords, but this sitting says not to change yet, so for step 5 rewatch the Em or Am video instead.
 
 ### Arduino electronics with a starter kit
 
-- Draft, Real links that load: https://support.arduino.cc/hc/en-us/articles/4733418441116-Upload-a-sketch-in-Arduino-IDE (403)
-- Checker, draft problem: Set up the IDE and blink the onboard LED: The setup()/loop() explanation is right, but the timing check in step 4 is wrong: Blink turns the LED on and then off, so with both delays at 250 ms each blink takes 0.5 s and 10 blinks take about 5 s, not 2.5 s (the original Blink is also on for 1 s and off for 1 s, a 2 s cycle, not one blink per second).
-- Checker, draft problem: Final check and write-up: The write-up steps are sound, but the stretch in step 5 uses a 470 Ω resistor, and the Elegoo Super Starter Kit's parts list has no 470 Ω (it has 330 Ω and 1 kΩ, which you could use instead).
-- Checker, draft gap: Track 5's stretch step needs a 470 Ω resistor, and your Elegoo kit's parts list shows none, so use the 330 Ω or 1 kΩ resistor instead.
-- Checker, draft gap: Track 1, step 4: with delay(250) twice, 10 blinks should take about 5 s, not 2.5 s.
-- Checker, draft gap: The tracks give 4-band colour codes (red-red-brown), but no track shows how to read your kit's resistors if they have a different number of bands.
+- Checker, draft gap: If no COM port appears even with a good cable, your Elegoo board may need the free CH340 USB driver (CH341SER) from Elegoo's site, and no track covers installing it.
+- Checker, draft gap: No track explains which breadboard holes are connected (the short rows of five and the long side rails), and Track 3 assumes you know this.
+- Recheck, gap left: The no-port fixes in Track 1 use Windows Device Manager; if your laptop is a Mac or runs Linux, you'll need that system's own way of checking the port and installing drivers.
 
 ### Chess player climbing from 800 to 1200 on free sites
 
-- Draft, Usable with what they have: Baseline rating and mistake log: You need a Lichess account to have a profile, a rapid rating and your own finished games to analyse. You didn't say you have one. The account is free, so signing up would fix this.
-- Draft, Usable with what they have: Game 1 with the blunder check: Starting a rated game on Lichess needs an account, which you didn't say you have.
-- Draft, Usable with what they have: Review game 1 bluntly: You need to be logged into a Lichess account to request computer analysis on your own rated game, and you didn't mention having one.
-- Draft, Usable with what they have: Game 2: Playing a rated 10+0 game needs a Lichess account, which you didn't mention.
-- Draft, Usable with what they have: Game 3: Playing a rated 10+0 game needs a Lichess account, which you didn't mention.
-- Draft, Usable with what they have: Review games 2 and 3: You need a Lichess account to request computer analysis on your rated games, and you didn't mention having one. The puzzles alone don't need an account.
-- Draft, Usable with what they have: Game 4: Playing a rated 10+0 game needs a Lichess account, which you didn't mention.
-- Draft, Usable with what they have: Game 5: Playing a rated 10+0 game needs a Lichess account, which you didn't mention.
-- Draft, Usable with what they have: Game 6: Playing a rated game and tracking your rating need a Lichess account, which you didn't mention.
-- Draft, Usable with what they have: Review games 4 to 6 and finish the log: You need a Lichess account to request computer analysis on your rated games, and you didn't mention having one.
-- Draft, Real links that load: https://lichess.org/@/tolius/blog/blunder-mistake-or-inaccuracy-how-does-lichess-decide/lGMJZrYw (403)
-- Draft, Real links that load: https://nextlevelchess.com/blunder-che/ (403)
 - Draft, Real links that load: https://lichess.org/training/hangingPiece (403)
-- Draft, Real links that load: https://nextlevelchess.com/blunder-che/ (403)
+- Draft, Real links that load: https://chess-grandmaster.com/how-to-avoid-blunders-a-checklist-for-every-move/ (410)
 - Draft, Real links that load: https://lichess.org/training/hangingPiece (403)
-- Draft, Real links that load: https://lichess.org/@/tolius/blog/blunder-mistake-or-inaccuracy-how-does-lichess-decide/lGMJZrYw (403)
-- Draft, Doable in one sitting: Baseline rating and mistake log: If your rating shows a '?', the step says to play rapid games until it settles. That can take many 10-minute games, far more than one 30-minute sitting.
-- Draft, Doable in one sitting: Review games 4 to 6 and finish the log: This asks you to analyse three games, log every blunder and mistake, total them across six games and compare. That is likely more than 30 minutes. Earlier sessions covered only one or two games.
-- Final, Usable with what they have: Baseline rating and mistake log: You need a Lichess account with a rapid rating and past rapid games to open your profile and your last finished game. You didn't mention having one. The account is free, so signing up would fix this.
-- Final, Usable with what they have: Game 1 with the blunder check: Playing a rated 10+0 game on Lichess requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Review game 1 bluntly: Reviewing your own game on Lichess requires an account, which you didn't mention. The source itself says this.
-- Final, Usable with what they have: Game 2: A rated Lichess game requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Game 3: A rated Lichess game requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Review games 2 and 3: Opening and analyzing your own Lichess games requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Game 4: A rated Lichess game requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Game 5: A rated Lichess game requires an account, and you didn't mention having one.
-- Final, Usable with what they have: Game 6: A rated Lichess game and a rating to record both require an account, and you didn't mention having one.
-- Final, Usable with what they have: Review games 4 to 6 and finish the log: Analyzing your own Lichess games and comparing ratings requires an account, and you didn't mention having one.
-- Final, Real links that load: https://lichess.org/@/tolius/blog/blunder-mistake-or-inaccuracy-how-does-lichess-decide/lGMJZrYw (403)
-- Final, Real links that load: https://nextlevelchess.com/blunder-che/ (403)
+- Draft, Real links that load: https://lichess.org/@/lichess/blog/learn-from-your-mistakes/WFvLpiQA (403)
+- Draft, Link effectiveness, Build your 4-question checklist (1): https://chess-grandmaster.com/how-to-avoid-blunders-a-checklist-for-every-move/: gone (410)
+- Draft, Doable in one sitting, Game 1 and 2: play slowly (2): It's planned at 40 minutes, a third over your 30-minute sitting. Two 10+0 games can take up to 20 minutes each before you even tally, and the 'or longer' time controls make it worse.
+- Draft, Doable in one sitting, Review losses 2 and 3 (2): It's planned at 40 minutes against your 30-minute sitting. A full guess-check-label review of two games plus building the combined list is a clear overrun.
+- Draft, Doable in one sitting, Games 3 to 5 and final check (1): Three 10+0 games can take up to 60 minutes before tallies and deliverables. Even the 40 listed minutes is over your 30. This clearly needs two sittings or more.
+- Final, Real links that load: https://lichess.org/paste (403)
 - Final, Real links that load: https://lichess.org/training/hangingPiece (403)
-- Final, Real links that load: https://lichess.org/training/themes (403)
-- Final, Real links that load: https://nextlevelchess.com/blunder-che/ (403)
 - Final, Real links that load: https://lichess.org/@/lichess/blog/learn-from-your-mistakes/WFvLpiQA (403)
-- Final, Real links that load: https://lichess.org/@/lichess/blog/learn-from-your-mistakes/WFvLpiQA (403)
-- Final, Real links that load: https://lichess.org/@/tolius/blog/blunder-mistake-or-inaccuracy-how-does-lichess-decide/lGMJZrYw (403)
-- Final, Doable in one sitting: Review games 4 to 6 and finish the log: This won't fit in 25 minutes. Analyzing three games, logging every blunder and mistake, then adding up totals and comparing ratings is far more work than the single-game review that took 30 minutes.
-- Recheck, gap left: Track 1 has you analyse your last finished rapid game on Lichess, so if you don't have one yet, skip that step and start your log with game 1.
-- Recheck, gap left: Track 4 asks you to set up a position, but no track shows Lichess's board editor; you can reach a similar position by playing moves on the analysis board instead.
-- Recheck, gap left: Some blunders won't fit the three log types (for example a missed checkmate), and no track says how to label them.
+- Checker, draft problem: Build your 4-question checklist: This link's page doesn't exist.
+- Checker, draft gap: Track 8 asks for 3 slow 10+0 games in 40 minutes, but they can take up to 60 minutes, so you'll need to play them in two sittings or give that track more time.
+- Checker, draft gap: Tracks 5, 7 and 8 are 40 minutes each, longer than the 30-minute sessions you said you like.
+- Checker, draft gap: Track 1 expects your recent rapid losses to be on Lichess; if your 800 games were on another site, you'd need to import them, and no track shows you how.
+- Checker, draft gap: Track 3's checklist article no longer exists, so use the four questions written in the track as your base.

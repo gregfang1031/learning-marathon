@@ -7,8 +7,8 @@ For each profile: the outline, module 1 as the writer drafts it, and the checker
 draft, as the plan page does it. The app leaves writing it again to the learner, so this plays
 a learner who always presses "Write again with these fixes" when the check lists any: module 1
 is written again from the draft and the check's list. One more check of the rewrite, which the
-app doesn't run, counts what is left. Draft and final are scored with `scoring.py`, two
-profiles at a time.
+app doesn't run, counts what is left. Draft and final are scored with `scoring.py` and the
+rubric in `rubric.py`, two profiles at a time.
 It needs headless Claude Code signed in and writes `evals/profiles-results.json` and
 `evals/profiles-results.md`.
 """
@@ -27,7 +27,18 @@ from typing import Any
 
 from learners import Learner
 from profiles import PROFILES
-from scoring import fits_time, free_where_asked, judge_request, judged, links_load
+from rubric import (
+    CRITERIA,
+    PageOpener,
+    TrackScores,
+    as_record,
+    averages,
+    cell,
+    low_notes,
+    remembered,
+    score_module,
+)
+from scoring import fits_time, free_where_asked, links_load
 
 from learning_marathon.ai.claude_code import ClaudeCodeChannel
 from learning_marathon.ai.web_tools import WebTools
@@ -36,7 +47,6 @@ from learning_marathon.core.check import (
     check_module,
     fixes_for,
 )
-from learning_marathon.core.guardrails import ask_ai
 from learning_marathon.core.plan import (
     GroundedModule,
     ModuleOutline,
@@ -114,25 +124,24 @@ def problem_notes(module: SavedModule, result: ModuleCheckResult) -> list[str]:
 
 def score_phase(
     channel: ClaudeCodeChannel,
-    open_code: Callable[[str], str],
+    open_page: PageOpener,
     learner: Learner,
     outline: PlanOutline,
     module: GroundedModule,
     seconds: float,
 ) -> Record:
-    """One version of module 1 scored as `run_eval.py` scores it, under E2's names."""
-    usable, sitting = judged(
-        ask_ai(channel, judge_request(learner.has, learner.session, module))
-    )
+    """One version of module 1 scored as the baseline is, under its names: the code
+    scores, then the rubric (`rubric.py`)."""
     free = free_where_asked(module, learner.free_only)
-    links = links_load(module, open_code)
+    links = links_load(module, lambda url: open_page(url).code)
     fits = fits_time(outline, learner.basics)
+    tracks = score_module(channel, learner, module, open_page)
     notes = [
         f"{score.name}: {note}"
-        for score in (free, usable, fits, links, sitting)
+        for score in (free, fits, links)
         for note in score.notes
         if score.passed < score.total
-    ]
+    ] + low_notes(tracks)
     return {
         "name": learner.name,
         "tracks": len(module.tracks),
@@ -143,10 +152,7 @@ def score_phase(
         "dropped_by_grounding": module.dropped_sources,
         "free_ok": free.passed,
         "free_total": free.total,
-        "usable_ok": usable.passed,
-        "usable_total": usable.total,
-        "sitting_ok": sitting.passed,
-        "sitting_total": sitting.total,
+        "rubric": [as_record(t) for t in tracks],
         "fits_time": bool(fits.passed),
         "fits_note": fits.notes[0],
         "seconds": round(seconds, 1),
@@ -161,15 +167,16 @@ def run_profile(learner: Learner) -> Record:
     web = WebTools("")
     took: dict[str, float] = {}
 
+    # For scoring: each link opened once, for links load and link effectiveness, and for
+    # the draft and the final alike, so each side opens its links as often as the baseline.
+    score_page = remembered(web.open_page)
+
     def timed[T](phase: str, step: Callable[[], T]) -> T:
         print(f"[{learner.name}] {phase}…", flush=True)
         started = time.monotonic()
         result = step()
         took[phase] = round(time.monotonic() - started, 1)
         return result
-
-    def open_code(url: str) -> str:
-        return web.open_page(url).code
 
     basics, interview = learner.basics, learner.interview
     try:
@@ -222,14 +229,14 @@ def run_profile(learner: Learner) -> Record:
         draft_scores = timed(
             "score draft",
             lambda: score_phase(
-                channel, open_code, learner, outline, draft, draft_seconds
+                channel, score_page, learner, outline, draft, draft_seconds
             ),
         )
         if count:
             final_scores = timed(
                 "score final",
                 lambda: score_phase(
-                    channel, open_code, learner, outline, final, final_seconds
+                    channel, score_page, learner, outline, final, final_seconds
                 ),
             )
         else:
@@ -303,10 +310,6 @@ PHASE_SUMS = (
     "dropped_by_grounding",
     "free_ok",
     "free_total",
-    "usable_ok",
-    "usable_total",
-    "sitting_ok",
-    "sitting_total",
     "fits_time",
     "seconds",
 )
@@ -329,6 +332,10 @@ def totals(records: list[Record]) -> Record:
         sums[phase] = {
             key: round(sum(r[phase][key] for r in done), 1) for key in PHASE_SUMS
         }
+        # The rubric averaged over every track of the phase, as the baseline does.
+        sums[phase]["rubric"] = averages(
+            [track for r in done for track in scored(r[phase])]
+        )
     sums["checker"] = {
         key: sum(r["checker"][key] for r in done) for key in CHECKER_SUMS
     }
@@ -339,13 +346,28 @@ def totals(records: list[Record]) -> Record:
     return sums
 
 
+def scored(phase: Record) -> list[TrackScores]:
+    return [
+        TrackScores(t["title"], dict(t["scores"]), dict(t["notes"]))
+        for t in phase["rubric"]
+    ]
+
+
+def means(phase: Record) -> dict[str, float | None]:
+    return (
+        phase["rubric"]
+        if isinstance(phase["rubric"], dict)
+        else averages(scored(phase))
+    )
+
+
 def ratio(ok: int, total: int) -> str:
     return f"{ok}/{total}" if total else "n/a"
 
 
 def phase_rows(draft: Record, final: Record) -> list[str]:
-    def row(label: str, cell: Callable[[Record], str]) -> str:
-        return f"| {label} | {cell(draft)} | {cell(final)} |"
+    def row(label: str, value: Callable[[Record], str]) -> str:
+        return f"| {label} | {value(draft)} | {value(final)} |"
 
     return [
         "| | Draft | Final |",
@@ -357,8 +379,11 @@ def phase_rows(draft: Record, final: Record) -> list[str]:
         ),
         row("Links load", lambda p: ratio(p["links_load"], p["links_total"])),
         row("Free when asked", lambda p: ratio(p["free_ok"], p["free_total"])),
-        row("Usable", lambda p: ratio(p["usable_ok"], p["usable_total"])),
-        row("One sitting", lambda p: ratio(p["sitting_ok"], p["sitting_total"])),
+        *(
+            row(f"{name} (1 to 5)", lambda p, key=key: cell(means(p)[key]))
+            for key, name in CRITERIA.items()
+        ),
+        row("Weighted total (1 to 5)", lambda p: cell(means(p)["total"])),
         row(
             "Fits time",
             lambda p: (
@@ -387,7 +412,12 @@ def report(records: list[Record], sums: Record, day: str, seconds: float) -> str
             "check of the rewrite, which the app doesn't run, counts the problems left. "
             "Draft and "
             "final are scored by `evals/scoring.py`: the app's own code for links, cost and "
-            "time, and an AI judge for usable and one sitting. When the draft wasn't "
+            "time, and the rubric fixed before this run (`evals/rubric.py`, decisions log "
+            "2026-11-29): an AI judge scores each track 1 to 5 for usable (25%), goal (20%), "
+            "one sitting (15%) and starting point (15%), and a separate judge prompt scores "
+            "link effectiveness (25%) from the text of each page the app's reader opened, "
+            "apart from the app's checker that the final was revised from. Each criterion "
+            "is shown on its own, then the weighted total. When the draft wasn't "
             "rewritten, the final is the draft and keeps its scores. Seconds count from the "
             "outline to that version. Runner: `evals/run_profiles.py`; raw data: "
             "`evals/profiles-results.json`."
