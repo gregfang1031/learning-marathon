@@ -41,7 +41,6 @@ from learning_marathon.core.check import (
     check_module,
     check_track,
     fixes_for,
-    round_findings,
 )
 from learning_marathon.core.guardrails import normalize_link
 from learning_marathon.core.plan import (
@@ -151,16 +150,18 @@ class PlanPage(QWidget):
         )
         self.regenerating = False
         self.regenerate_advice = ""  # what Write again with these fixes fills in
+        # How many findings that list had; 0 when the learner opened Write this module
+        # again with their own words (ADR-0012).
+        self.regenerate_findings = 0
         # Check mode shows a Check button on each track and on the module. A check runs
         # for one marathon's module (and one track, or None for the whole module).
         self.checking_mode = False
         self.check_run: tuple[int, int, int | None] | None = None
         self.check_error: tuple[int, int, str] | None = None
         self.check_worker: AiWorker | None = None
-        # Check while writing (ADR-0011): the module whose first write is being checked
-        # for the learner, by marathon and index, with how many problems it is being
-        # written again from (0 while the check runs). Ticking waits for it.
-        self.auto: tuple[int, int, int] | None = None
+        # Check while writing (ADR-0011, ADR-0012): the module whose first write is being
+        # checked for the learner, by marathon and index.
+        self.auto: tuple[int, int] | None = None
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
         self.module_index = 0
@@ -351,17 +352,13 @@ class PlanPage(QWidget):
             # Every link was left out, but not because the searches came back empty.
             self.detail.addWidget(make_label("error", UNREADABLE_NOTICE))
 
-        if self.auto is not None and rounding:
-            count = self.auto[2]
+        if rounding:
             self.detail.addWidget(
                 make_label(
                     "cheer",
-                    "Checking… The stronger checker is checking this draft for you. If "
-                    "it finds problems, the module is written again with the fixes. "
-                    "Ticking opens once that's done."
-                    if not count
-                    else f"Writing it again with the check's {count} "
-                    f"fix{'' if count == 1 else 'es'}… Ticking opens once that's done.",
+                    "Checking… A separate, stronger checker is checking this new module "
+                    "for you. What it finds shows here, and you decide whether to write "
+                    "the module again with its fixes.",
                 )
             )
             self.detail.addWidget(activity_hint(self.tasks.activity))
@@ -370,13 +367,11 @@ class PlanPage(QWidget):
             and module.check is None
             and all(track.check is None for track in module.tracks)
         ):
-            count = module.revised_from_check
             self.detail.addWidget(
                 make_label(
                     "hint",
-                    f"Checked once, then written again with the check's {count} "
-                    f"fix{'' if count == 1 else 'es'}; not checked again. Check it to see "
-                    "how this version holds up.",
+                    "Written again with the check's fixes; not checked again. Check it "
+                    "to see how this version holds up.",
                 )
             )
         if module.tracks and writing is None and not self.regenerating and not rounding:
@@ -391,7 +386,9 @@ class PlanPage(QWidget):
         elif self.regenerating:
             self.detail.addWidget(
                 RegenerateBox(
-                    on_write=lambda advice: self.start_write(index, advice),
+                    on_write=lambda advice: self.start_write(
+                        index, advice, from_check=self.regenerate_findings
+                    ),
                     on_cancel=self.cancel_regenerate,
                     advice=self.regenerate_advice,
                 )
@@ -415,11 +412,10 @@ class PlanPage(QWidget):
                         if self.checking_mode and writing is None and not rounding
                         else None
                     ),
-                    locked=rounding,
                 )
             )
         if module.check is not None:
-            fixes = "" if checking_here or rounding else fixes_for(module)
+            fixes = "" if checking_here else fixes_for(module)
             view = ModuleCheckView(module.check, fixes, self.write_with_fixes)
             self.detail.addWidget(Section("Learnability check", view, opened=True))
         if module.tracks:
@@ -444,12 +440,17 @@ class PlanPage(QWidget):
     def open_regenerate(self) -> None:
         self.regenerating = True
         self.regenerate_advice = ""
+        self.regenerate_findings = 0
         self.show_module(self.module_index)
 
     def write_with_fixes(self, fixes: str) -> None:
-        """Open Write again with what the checks found, for the learner to edit or send."""
+        """Open Write again with what the checks found, for the learner to edit or send.
+        Sent, it is saved as the check's list, not as the learner's own words."""
         self.regenerating = True
         self.regenerate_advice = fixes
+        self.regenerate_findings = max(
+            1, sum(line.startswith("- ") for line in fixes.splitlines())
+        )
         self.checking_mode = False
         self.show_module(self.module_index)
 
@@ -577,8 +578,8 @@ class PlanPage(QWidget):
             self.tasks.finish(marathon_id)
             self.check_run = None
             self.check_worker = None
-            if self.auto is not None and self.auto[:2] == (marathon_id, index):
-                self.auto = None  # the draft stays, with Check there for it
+            # The draft stays, with Check there for it.
+            self.end_auto(marathon_id, index)
             self.check_error = (
                 marathon_id,
                 index,
@@ -626,10 +627,8 @@ class PlanPage(QWidget):
             plan = None
         if plan is not None and marathon_id == self.marathon_id:
             self.plan = plan
-        if track_index is None and plan is not None:
-            self.auto_checked(marathon_id, index, result)
-        elif track_index is None:
-            self.end_auto(marathon_id, index)
+        if track_index is None:
+            self.end_auto(marathon_id, index)  # checked; the learner takes it from here
         if marathon_id != self.marathon_id:
             return  # saved; this page now shows another marathon
         if plan is not None:
@@ -670,15 +669,15 @@ class PlanPage(QWidget):
         row.addStretch()
 
     def start_write(
-        self,
-        index: int,
-        advice: str | None = None,
-        from_check: int = 0,
-        show: bool = True,
+        self, index: int, advice: str | None = None, from_check: int = 0
     ) -> None:
         """Write a module in full, from the outline, the learner's answers and all their
-        feedback. With advice, the learner asked for it to be written again."""
+        feedback. With advice, the learner asked for it to be written again, and the writer
+        sees the module as it is; `from_check` is how many findings that advice listed when
+        it was the check's list of fixes (ADR-0012)."""
         plan, _ = self.require_plan()
+        if advice is not None and not advice.strip():
+            from_check = 0  # the check's list was emptied: nothing of it is sent
         if self.writer is not None and self.writing_marathon == self.marathon_id:
             return  # this marathon is already writing one
         if self.tasks.busy:
@@ -698,7 +697,9 @@ class PlanPage(QWidget):
                 add_feedback(
                     self.connection,
                     self.marathon_id,
-                    SavedFeedback(index + 1, "regenerate", note=advice),
+                    SavedFeedback(
+                        index + 1, "regenerate", note=advice, from_check=from_check > 0
+                    ),
                 )
             feedback = get_feedback(self.connection, self.marathon_id)
             avoided = avoided_sites(self.connection, self.marathon_id)
@@ -710,6 +711,7 @@ class PlanPage(QWidget):
             self.show_error("Couldn't read the interview this plan came from.")
             return
         basics, outline = self.basics, outline_from_plan(plan)
+        current = plan.modules[index].tracks if advice is not None else []
 
         module = outline.modules[index]
         activity = Activity(
@@ -736,6 +738,7 @@ class PlanPage(QWidget):
                 feedback,
                 avoided,
                 personal,
+                current,
             )
 
         self.regenerating = False
@@ -754,7 +757,7 @@ class PlanPage(QWidget):
             activity=activity,
             log=self.tasks.activity,
         )
-        self.show_if(show, index)
+        self.show_module(index)
         self.writer.start()
 
     def claim_ai(self, marathon_id: int, label: str) -> str | None:
@@ -799,8 +802,6 @@ class PlanPage(QWidget):
         self.writing_index = None
         self.writing_marathon = None
         self.writer = None
-        if self.auto is not None and self.auto[:2] == (marathon_id, index):
-            self.auto = None  # written again with the check's fixes: done
         if marathon_id != self.marathon_id:
             return True  # saved; this page now shows another marathon
         if plan is not None:
@@ -815,9 +816,9 @@ class PlanPage(QWidget):
             self.auto_check(marathon_id, index)
         return True
 
-    # Check while writing (ADR-0011): a module's first write presses "Check the whole
-    # module" for the learner and, if the check finds problems or gaps, "Write again with
-    # these fixes". Both are the buttons' own steps, so the pipeline is the same.
+    # Check while writing (ADR-0011, ADR-0012): a module's first write presses "Check the
+    # whole module" for the learner, the button's own step. Writing it again with the
+    # fixes stays the learner's call.
 
     def show_if(self, show: bool, index: int) -> None:
         """Draw this module: when the learner asked for it, or when it is already the one
@@ -826,11 +827,11 @@ class PlanPage(QWidget):
             self.show_module(index)
 
     def end_auto(self, marathon_id: int | None, index: int | None) -> None:
-        if self.auto is not None and self.auto[:2] == (marathon_id, index):
+        if self.auto == (marathon_id, index):
             self.auto = None
 
     def auto_here(self, index: int) -> bool:
-        return self.auto is not None and self.auto[:2] == (self.marathon_id, index)
+        return self.auto == (self.marathon_id, index)
 
     def auto_check(self, marathon_id: int, index: int) -> None:
         """Check a module just written for the first time, if the setting is on and its
@@ -845,34 +846,11 @@ class PlanPage(QWidget):
         module = self.plan.modules[index]
         if not module.tracks or module.check is not None or module.revised_from_check:
             return  # already checked, or written again from a check
-        self.auto = (marathon_id, index, 0)
+        self.auto = (marathon_id, index)
         self.start_check(index, None, show=False)
         if self.check_run is None:
             self.auto = None  # it couldn't start; the check row says why
             self.show_if(False, index)
-
-    def auto_checked(self, marathon_id: int, index: int, result: object) -> None:
-        """The automatic check is in: if it found problems or gaps, write the module again
-        with them, as "Write again with these fixes" does."""
-        if self.auto is None or self.auto[:2] != (marathon_id, index):
-            return
-        self.auto = None
-        if (
-            not isinstance(result, ModuleCheckResult)
-            or marathon_id != self.marathon_id
-            or self.plan is None
-        ):
-            return
-        fixes, count = round_findings(self.plan.modules[index], result)
-        if not count:
-            return  # nothing wrong: the draft keeps its badges
-        self.auto = (marathon_id, index, count)
-        self.start_write(index, advice=fixes, from_check=count, show=False)
-        if not (
-            self.writer is not None
-            and (self.writing_marathon, self.writing_index) == (marathon_id, index)
-        ):
-            self.auto = None  # it couldn't start; the page says why
 
     def tasks_changed(self) -> None:
         # A task elsewhere starting or finishing changes whether Write this module works.
@@ -908,8 +886,6 @@ class PlanPage(QWidget):
 
     def set_state(self, track_index: int, state: TrackState) -> bool:
         """Save a tick or a skip, then show the progress it makes. False if it didn't save."""
-        if self.auto_here(self.module_index):
-            return False  # the draft is about to change
         try:
             set_track_state(
                 self.connection,
@@ -1048,9 +1024,7 @@ class TrackField(QFrame):
         opened: bool,
         on_state: Callable[[TrackState], bool] = lambda state: True,
         on_check: Callable[[], None] | None = None,
-        locked: bool = False,
     ) -> None:
-        """`locked`: ticking and skipping are off, while the track may still change."""
         super().__init__()
         self.on_state = on_state
         self.check_button: QPushButton | None = None
@@ -1068,7 +1042,6 @@ class TrackField(QFrame):
         self.skip_button = QPushButton()
         self.skip_button.setProperty("role", "secondary")
         self.skip_button.clicked.connect(self.skip_clicked)
-        self.locked = locked
         # The title gets the whole line beside the tick and Skip; its facts go on the
         # line below, so a narrow window never squeezes the title into a column.
         heading = QHBoxLayout()
@@ -1137,8 +1110,7 @@ class TrackField(QFrame):
         self.tick.blockSignals(True)
         self.tick.setChecked(state == "done")
         self.tick.blockSignals(False)
-        self.tick.setEnabled(state != "skipped" and not self.locked)
-        self.skip_button.setEnabled(not self.locked)
+        self.tick.setEnabled(state != "skipped")
         self.skip_button.setText("Unskip" if state == "skipped" else "Skip")
         self.setProperty("state", state)
         restyle(self)

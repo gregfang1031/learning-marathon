@@ -233,11 +233,22 @@ MIGRATIONS: list[str] = [
     ALTER TABLE chat_sessions ADD COLUMN use_profile INTEGER NOT NULL DEFAULT 1
         CHECK (use_profile IN (0, 1));
     """,
-    # 13: how many findings of the check while writing a module was written again from;
-    # 0 when it wasn't (ADR-0011).
+    # 13: how many findings of a check's list a module was written again from, and not
+    # checked since; 0 when it wasn't (ADR-0011, ADR-0012).
     """
     ALTER TABLE plan_modules ADD COLUMN revised_from_check INTEGER NOT NULL DEFAULT 0
         CHECK (revised_from_check >= 0);
+    """,
+    # 14: whether advice for writing a module again was the check's list of fixes, sent by
+    # the learner, rather than their own words (ADR-0012). Lists saved before this, by the
+    # automatic rewrite or by Write again with these fixes, are known by how they start.
+    """
+    ALTER TABLE module_feedback ADD COLUMN from_check INTEGER NOT NULL DEFAULT 0
+        CHECK (from_check IN (0, 1));
+    UPDATE module_feedback SET from_check = 1
+        WHERE kind = 'regenerate'
+        AND (note LIKE 'The check found these problems;%'
+            OR note LIKE 'The check found these issues;%');
     """,
 ]
 

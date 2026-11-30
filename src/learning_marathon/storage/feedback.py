@@ -5,7 +5,8 @@ from dataclasses import dataclass
 from typing import Literal
 
 # review: the module form; regenerate: advice for writing it again; chat: a note the
-# learner saved from a chat reply, in words they edited.
+# learner saved from a chat reply, in words they edited. A regenerate row with from_check
+# is the check's list of fixes, which the learner sent (and may have edited).
 FeedbackKind = Literal["review", "regenerate", "chat"]
 Difficulty = Literal["too_easy", "about_right", "too_hard"]
 TimeTaken = Literal["less", "about", "more"]
@@ -20,6 +21,7 @@ class SavedFeedback:
     time_taken: TimeTaken | None = None
     fit: Fit | None = None
     note: str = ""
+    from_check: bool = False
 
 
 def add_feedback(
@@ -35,8 +37,8 @@ def insert_feedback(
     """Add the row inside a transaction the caller holds."""
     connection.execute(
         "INSERT INTO module_feedback"
-        " (marathon_id, module_position, kind, difficulty, time_taken, fit, note)"
-        " VALUES (?, ?, ?, ?, ?, ?, ?)",
+        " (marathon_id, module_position, kind, difficulty, time_taken, fit, note,"
+        " from_check) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
         (
             marathon_id,
             feedback.module_position,
@@ -45,6 +47,7 @@ def insert_feedback(
             feedback.time_taken,
             feedback.fit,
             feedback.note.strip(),
+            int(feedback.from_check),
         ),
     )
 
@@ -54,9 +57,9 @@ def get_feedback(
 ) -> list[SavedFeedback]:
     """All of a marathon's feedback, oldest first."""
     return [
-        SavedFeedback(*row)
+        SavedFeedback(*row[:6], from_check=bool(row[6]))
         for row in connection.execute(
-            "SELECT module_position, kind, difficulty, time_taken, fit, note"
+            "SELECT module_position, kind, difficulty, time_taken, fit, note, from_check"
             " FROM module_feedback WHERE marathon_id = ? ORDER BY id",
             (marathon_id,),
         )

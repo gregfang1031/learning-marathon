@@ -166,19 +166,17 @@ class SettingsPanel(QWidget):
         limit_row.addStretch()
         inside.addLayout(limit_row)
 
-        self.check_while_writing = QCheckBox(
-            "Check each new module, then write it again from what the check finds"
-        )
+        self.check_while_writing = QCheckBox("Check each new module once it's written")
         self.check_while_writing.toggled.connect(save_check_while_writing)
         inside.addSpacing(theme.SPACE_S)
         inside.addWidget(make_label("label", "WRITING MODULES"))
         inside.addWidget(
             make_label(
                 "hint",
-                "When a module is first written, a separate, stronger checker reads it "
-                "once, and the writer fixes what it finds. A module then takes about two "
-                "to three times as long, and uses more of your quota, or money on an API "
-                "key.",
+                "When a module is first written, a separate, stronger checker checks it "
+                "once and shows what it finds; you decide whether to write it again with "
+                "the fixes. Each check takes a minute or two, and uses more of your "
+                "quota, or money on an API key.",
             )
         )
         inside.addWidget(self.check_while_writing)

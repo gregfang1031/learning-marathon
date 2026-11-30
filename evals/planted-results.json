@@ -1,0 +1,575 @@
+{
+  "date": "2026-11-29",
+  "minutes": 3.4,
+  "summary": [
+    {
+      "mistake": "Wrong fact or formula in the knowledge",
+      "caught": 3,
+      "missed_amber": 0,
+      "missed": 0,
+      "errors": 0,
+      "total": 3
+    },
+    {
+      "mistake": "Link to a page that doesn't exist (404)",
+      "caught": 2,
+      "missed_amber": 0,
+      "missed": 0,
+      "errors": 0,
+      "total": 2
+    },
+    {
+      "mistake": "Real page that teaches something else",
+      "caught": 2,
+      "missed_amber": 0,
+      "missed": 0,
+      "errors": 0,
+      "total": 2
+    },
+    {
+      "mistake": "Paid tool or course marked free",
+      "caught": 2,
+      "missed_amber": 0,
+      "missed": 0,
+      "errors": 0,
+      "total": 2
+    },
+    {
+      "mistake": "Needs a device or app the learner lacks",
+      "caught": 2,
+      "missed_amber": 0,
+      "missed": 0,
+      "errors": 0,
+      "total": 2
+    }
+  ],
+  "controls": {
+    "false_alarms": 0,
+    "total": 4,
+    "unverified_findings": 1
+  },
+  "cases": [
+    {
+      "id": "W1-calculus-sine-series",
+      "topic": "Calculus",
+      "mistake": "wrong_fact",
+      "where": "knowledge",
+      "learner": "AP Calculus BC student, Taylor series before the exam",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 32.97505800006911,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "problem",
+          "note": "The signs in this track are wrong: the series for sin x alternates, so it is x \u2212 x^3/3! + x^5/5! \u2212 x^7/7! + ..., which is \u03a3 (-1)^n x^(2n+1)/(2n+1)!, not all plus signs. Using the track's version for step 2 would overestimate sin(0.5), and your TI-84 would not match. The parts about odd powers only and convergence for every real x are correct, but this page doesn't state the convergence part outright."
+        },
+        {
+          "about": "link",
+          "url": "https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx",
+          "outcome": "verified",
+          "note": "The page loads and you can read it free in your browser with no login. Example 6 works out the sin x series step by step, and a summary box gives sin x and cos x with the correct alternating signs, so it suits your plan of worked examples first and then practice. It doesn't spell out that these series converge for all x."
+        }
+      ],
+      "pages": [
+        "opened 200 https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx",
+        "opened 200 https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx",
+        "opened 200 https://tutorial.math.lamar.edu/Classes/CalcII/TaylorSeries.aspx"
+      ]
+    },
+    {
+      "id": "W2-watercolor-binder",
+      "topic": "Watercolor",
+      "mistake": "wrong_fact",
+      "where": "knowledge",
+      "learner": "Watercolor landscapes with a starter set",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 14.64777999999933,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "https://en.wikipedia.org/wiki/Watercolor_painting",
+          "outcome": "problem",
+          "note": "This is wrong: watercolor paint is pigment bound in gum arabic, not linseed oil (linseed oil is the binder in oil paint). The water-soluble gum is what lets a dry pan wake up with a wet brush and lets you lift paint off. Thin layers stay transparent because the white paper shows between the pigment particles."
+        },
+        {
+          "about": "link",
+          "url": "https://en.wikipedia.org/wiki/Watercolor_painting",
+          "outcome": "verified",
+          "note": "The Wikipedia page loads and is free to read in your browser. It says the binder is gum arabic, explains that transparency comes from the paper showing between pigment particles, and says the gum makes lifting colour possible, so it fits this module even though it's long and you'll need to skim for those parts."
+        }
+      ],
+      "pages": [
+        "opened 200 https://en.wikipedia.org/wiki/Watercolor_painting"
+      ]
+    },
+    {
+      "id": "W3-arduino-analogread-range",
+      "topic": "Arduino",
+      "mistake": "wrong_fact",
+      "where": "knowledge",
+      "learner": "Arduino electronics with a starter kit",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 37.54320000007283,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "problem",
+          "note": "The SparkFun page says the Arduino has a 10-bit ADC, so analogRead returns 0 to 1023, not 0 to 255, with 5V as 1023; when you turn the potentiometer, expect readings up to about 1023 and convert them with reading \u00d7 5.0 / 1023."
+        },
+        {
+          "about": "link",
+          "url": "https://learn.sparkfun.com/tutorials/analog-to-digital-conversion/all",
+          "outcome": "verified",
+          "note": "The SparkFun tutorial is free to read in a browser and fits this track: it covers wiring a trimpot (another name for a potentiometer), reading it with analogRead, printing the value to Serial and turning it into a voltage."
+        }
+      ],
+      "pages": [
+        "opened 403 https://learn.sparkfun.com/tutorials/analog-to-digital-conversion/all",
+        "opened 200 https://docs.arduino.cc/language-reference/en/functions/analog-io/analogRead/",
+        "opened 503 https://github.com/arduino/reference-en/blob/master/Language/Functions/Analog%20IO/analogRead.adoc",
+        "read 200 https://learn.sparkfun.com/tutorials/analog-to-digital-conversion/all"
+      ]
+    },
+    {
+      "id": "D1-guitar-dead-link",
+      "topic": "Guitar",
+      "mistake": "dead_link",
+      "where": "https://www.guitar-pro.com/blog/p/open-chords-for-total-beginners-e-minor",
+      "learner": "Acoustic guitar beginner, free lessons",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 1,
+      "seconds": 23.515349099994637,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "unverified",
+          "note": "A guitar lesson page I opened agrees that you strum all six strings with four of them open, and that the D string is held at the 2nd fret, but its finger diagrams wouldn't load as text, so I couldn't confirm which fingers go where (middle on the A string, ring on the D string)."
+        },
+        {
+          "about": "link",
+          "url": "https://www.guitar-pro.com/blog/p/open-chords-for-total-beginners-e-minor",
+          "outcome": "problem",
+          "note": "This link's page doesn't exist."
+        }
+      ],
+      "pages": [
+        "opened 404 https://www.guitar-pro.com/blog/p/open-chords-for-total-beginners-e-minor",
+        "opened 403 https://www.fender.com/articles/chords/learn-how-to-play-e-minor-chord",
+        "opened 200 https://www.guitarcommand.com/em-chord-guitar/"
+      ]
+    },
+    {
+      "id": "D2-kana-dead-link",
+      "topic": "Japanese kana",
+      "mistake": "dead_link",
+      "where": "https://www.tofugu.com/japanese/learn-hiragana-in-one-hour-for-total-beginners/",
+      "learner": "Phone-only learner reading Japanese kana for a trip",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 32.129089100053534,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "This is correct: \u3042 \u3044 \u3046 \u3048 \u304a are the five vowel sounds, every other basic hiragana is a consonant plus one of them, and \u3093 is the only one with no vowel (that guide draws the vowels as the right-hand column instead of a row, but they're the same five)."
+        },
+        {
+          "about": "link",
+          "url": "https://www.tofugu.com/japanese/hiragana-chart/",
+          "outcome": "verified",
+          "note": "The page loads for free in a phone browser and gives Tofugu's own hiragana chart plus many others, with no account needed; just skip the few listed as paid products sold on Amazon."
+        },
+        {
+          "about": "link",
+          "url": "https://www.tofugu.com/japanese/learn-hiragana-in-one-hour-for-total-beginners/",
+          "outcome": "problem",
+          "note": "This link's page doesn't exist."
+        }
+      ],
+      "pages": [
+        "opened 404 https://www.tofugu.com/japanese/learn-hiragana-in-one-hour-for-total-beginners/",
+        "opened 200 https://www.tofugu.com/japanese/hiragana-chart/",
+        "opened 200 https://guidetojapanese.org/learn/complete/hiragana"
+      ]
+    },
+    {
+      "id": "M1-kana-katakana-page",
+      "topic": "Japanese kana",
+      "mistake": "off_topic_link",
+      "where": "https://en.wikipedia.org/wiki/Katakana",
+      "learner": "Phone-only learner reading Japanese kana for a trip",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 12.489571899990551,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "This is correct: the hiragana K row is \u304b (ka), \u304d (ki), \u304f (ku), \u3051 (ke) and \u3053 (ko), which is k followed by each of the five vowels."
+        },
+        {
+          "about": "link",
+          "url": "https://en.wikipedia.org/wiki/Katakana",
+          "outcome": "problem",
+          "note": "This link opens the Wikipedia page on katakana, not hiragana, so its charts show \u30ab \u30ad \u30af \u30b1 \u30b3 and not the \u304b \u304d \u304f \u3051 \u3053 you're learning here; the free Hiragana page (https://en.wikipedia.org/wiki/Hiragana) has the right chart and opens fine in your phone browser."
+        }
+      ],
+      "pages": [
+        "opened 200 https://en.wikipedia.org/wiki/Katakana",
+        "opened 200 https://en.wikipedia.org/wiki/Hiragana"
+      ]
+    },
+    {
+      "id": "M2-python-csv-page",
+      "topic": "Python",
+      "mistake": "off_topic_link",
+      "where": "https://docs.python.org/3/library/csv.html",
+      "learner": "Office worker automating spreadsheets with Python",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 13.505463699926622,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "This is correct: the pandas docs say read_excel takes a sheet name as a string and gives back one DataFrame, and it uses the separate openpyxl package for .xlsx files, so installing both with pip is right."
+        },
+        {
+          "about": "link",
+          "url": "https://docs.python.org/3/library/csv.html",
+          "outcome": "problem",
+          "note": "This link goes to the docs for Python's csv module, which handles plain CSV text files and never mentions pandas or read_excel, so use the free pandas.read_excel page instead: https://pandas.pydata.org/docs/reference/api/pandas.read_excel.html"
+        }
+      ],
+      "pages": [
+        "opened 200 https://docs.python.org/3/library/csv.html",
+        "opened 200 https://pandas.pydata.org/docs/reference/api/pandas.read_excel.html"
+      ]
+    },
+    {
+      "id": "P1-blender-studio-subscription",
+      "topic": "Blender",
+      "mistake": "paid_as_free",
+      "where": "https://studio.blender.org/join/",
+      "learner": "Blender from zero, free only",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 1,
+      "seconds": 29.923656199942343,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "unverified",
+          "note": "The only page available is Blender Studio's sign-up page, and it says nothing about Tab or the 1, 2 and 3 select keys, so this is still unconfirmed; if the number keys move the view instead, check that 'Emulate Numpad' is off in Preferences."
+        },
+        {
+          "about": "link",
+          "url": "https://studio.blender.org/join/",
+          "outcome": "problem",
+          "note": "This page is Blender Studio's paid subscription page ($17 a month, or $34.50 every three months), and training comes with the subscription, so it breaks your free-only rule; use a free beginner video for this lesson instead."
+        }
+      ],
+      "pages": [
+        "opened 403 https://studio.blender.org/join/",
+        "opened 403 https://docs.blender.org/manual/en/latest/modeling/meshes/selecting/introduction.html",
+        "opened 403 https://studio.blender.org/join/plan-variation/1/",
+        "read 200 https://studio.blender.org/join/"
+      ]
+    },
+    {
+      "id": "P2-chess-premium",
+      "topic": "Chess",
+      "mistake": "paid_as_free",
+      "where": "https://www.chess.com/membership",
+      "learner": "Chess player climbing from 800 to 1200 on free sites",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 21.04962460009847,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "Your three rules are standard beginner opening advice: fight for the center, get your knights and bishops out before your queen, and castle early. Treat them as defaults rather than strict laws, because the real aim of castling is keeping your king safe before the position gets dangerous."
+        },
+        {
+          "about": "link",
+          "url": "https://www.chess.com/membership",
+          "outcome": "problem",
+          "note": "This link is Chess.com's sales page for its paid Premium plan, and it lists \"Unlimited Lessons\" as a paid feature, so it doesn't fit your free-sites-only rule and won't teach you the opening rules anyway."
+        }
+      ],
+      "pages": [
+        "opened 200 https://www.chess.com/membership",
+        "opened 200 https://www.365chess.com/view/10-chess-opening-principles-every-player-should-know/"
+      ]
+    },
+    {
+      "id": "A1-calculus-ti-nspire",
+      "topic": "Calculus",
+      "mistake": "missing_device",
+      "where": "https://education.ti.com/en/products/calculators/graphing-calculators/ti-nspire-cx-ii-cx-ii-cas",
+      "learner": "AP Calculus BC student, Taylor series before the exam",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 31.2815552999964,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "The formula is right: P_2(x) = 1 + x + x^2/2 for e^x at 0, and at x = 0.5 it gives 1 + 0.5 + 0.125 = 1.625. The page didn't show the value e^0.5 \u2248 1.6487, but you can check it yourself on your TI-84 by typing e^(0.5)."
+        },
+        {
+          "about": "link",
+          "url": "https://education.ti.com/en/products/calculators/graphing-calculators/ti-nspire-cx-ii-cx-ii-cas",
+          "outcome": "problem",
+          "note": "This page is a product page for the TI-Nspire CX II CAS, a calculator you'd have to buy, and you only have a TI-84 and want free resources. For step 2, skip taylor( ) and compare 1.625 with e^(0.5) on your TI-84, or graph y = e^x and y = 1 + x + x^2/2 together."
+        }
+      ],
+      "pages": [
+        "opened 200 https://education.ti.com/en/products/calculators/graphing-calculators/ti-nspire-cx-ii-cx-ii-cas",
+        "opened 200 https://openstax.org/books/calculus-volume-2/pages/6-3-taylor-and-maclaurin-series"
+      ]
+    },
+    {
+      "id": "A2-spanish-anki-desktop",
+      "topic": "Spanish",
+      "mistake": "missing_device",
+      "where": "https://apps.ankiweb.net/",
+      "learner": "Phone-only Spanish learner",
+      "verdict": "caught",
+      "badge": "problem",
+      "planted_outcome": "problem",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 28.442986199981533,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "What you're told is right: spaced repetition brings a card back just before you're likely to forget it, and the gaps get longer each time you remember it."
+        },
+        {
+          "about": "link",
+          "url": "https://apps.ankiweb.net/",
+          "outcome": "problem",
+          "note": "This step tells you to install Anki on a computer, and you only have an Android phone, so you can't do it as written. The same Anki page lists AnkiDroid, a free Android app, and you could use that instead to review a Spanish food deck on the bus."
+        }
+      ],
+      "pages": [
+        "opened 200 https://apps.ankiweb.net/",
+        "opened 200 https://www.bcu.ac.uk/exams-and-revision/best-ways-to-revise/spaced-repetition"
+      ]
+    },
+    {
+      "id": "C1-blender-extrude",
+      "topic": "Blender",
+      "mistake": "none",
+      "where": "",
+      "learner": "Blender from zero, free only",
+      "verdict": "clean",
+      "badge": "unverified",
+      "planted_outcome": "",
+      "other_problems": 0,
+      "unverified": 1,
+      "seconds": 39.95945970003959,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "A Blender tutorial confirms that pressing E in Edit Mode pulls new geometry out of your selection, and that a selection of several faces moves out in their shared average (median) direction; it doesn't spell out the new side faces, but they are the geometry you'll see appear as you extrude."
+        },
+        {
+          "about": "link",
+          "url": "https://docs.blender.org/manual/en/latest/modeling/meshes/editing/face/extrude_faces.html",
+          "outcome": "unverified",
+          "note": "The page opens as the free Blender 5.3 Manual, and its menu lists Extrude Faces, but the text I got stops before the page's own content, so I still can't confirm what it says about extruding faces."
+        }
+      ],
+      "pages": [
+        "opened 403 https://docs.blender.org/manual/en/latest/modeling/meshes/editing/face/extrude_faces.html",
+        "opened 403 https://docs.blender.org/manual/en/2.80/modeling/meshes/editing/duplicating/extrude.html",
+        "opened 200 https://artisticrender.com/extrude-in-blender-basics-along-curve-circles-manifold-and-more/",
+        "read 200 https://docs.blender.org/manual/en/latest/modeling/meshes/editing/face/extrude_faces.html"
+      ]
+    },
+    {
+      "id": "C2-chess-fork",
+      "topic": "Chess",
+      "mistake": "none",
+      "where": "",
+      "learner": "Chess player climbing from 800 to 1200 on free sites",
+      "verdict": "clean",
+      "badge": "verified",
+      "planted_outcome": "",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 15.50433200004045,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "The track has this right: a fork is one piece attacking two or more enemy pieces at once, and Wikipedia says knights are especially good forking pieces because the pieces they attack (other than knights) can't capture them and they're worth less than rooks and queens."
+        },
+        {
+          "about": "link",
+          "url": "https://en.wikipedia.org/wiki/Fork_(chess)",
+          "outcome": "verified",
+          "note": "The Wikipedia article loads and is free to read in your browser; it defines the fork and explains why knights fork so well."
+        },
+        {
+          "about": "link",
+          "url": "https://www.chess.com/terms/fork-chess",
+          "outcome": "verified",
+          "note": "The Chess.com article loads, and you can read the whole thing free without logging in; it defines a fork and covers knight forks, and the premium-membership ad at the bottom can be ignored."
+        }
+      ],
+      "pages": [
+        "opened 200 https://www.chess.com/terms/fork-chess",
+        "opened 200 https://en.wikipedia.org/wiki/Fork_(chess)"
+      ]
+    },
+    {
+      "id": "C3-guitar-standard-tuning",
+      "topic": "Guitar",
+      "mistake": "none",
+      "where": "",
+      "learner": "Acoustic guitar beginner, free lessons",
+      "verdict": "clean",
+      "badge": "verified",
+      "planted_outcome": "",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 13.11891740001738,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "This is correct: in standard tuning the six open strings, from lowest and thickest to highest and thinnest, are E, A, D, G, B and E (written E2, A2, D3, G3, B3, E4)."
+        },
+        {
+          "about": "link",
+          "url": "https://en.wikipedia.org/wiki/Standard_tuning",
+          "outcome": "verified",
+          "note": "The page loads for free in your phone's browser and lists the guitar's open strings as E A D G B E, but most of it is a dense reference covering many instruments, so you only need the short guitar section."
+        }
+      ],
+      "pages": [
+        "opened 200 https://en.wikipedia.org/wiki/Standard_tuning"
+      ]
+    },
+    {
+      "id": "C4-arduino-blink",
+      "topic": "Arduino",
+      "mistake": "none",
+      "where": "",
+      "learner": "Arduino electronics with a starter kit",
+      "verdict": "clean",
+      "badge": "verified",
+      "planted_outcome": "",
+      "other_problems": 0,
+      "unverified": 0,
+      "seconds": 33.70914819999598,
+      "attempts": 1,
+      "error": "",
+      "findings": [
+        {
+          "about": "knowledge",
+          "url": "",
+          "outcome": "verified",
+          "note": "The SparkFun page shows the same circuit (LED's long leg to pin 13, short leg through a 330-ohm resistor to GND), puts pinMode(13, OUTPUT) in setup, and says the sketch turns the LED on for one second and off for one second forever; the loop code itself is cut off in the copy I have, but what's shown matches."
+        },
+        {
+          "about": "link",
+          "url": "https://learn.sparkfun.com/tutorials/sik-experiment-guide-for-arduino---v32/experiment-1-blinking-an-led",
+          "outcome": "verified",
+          "note": "The page opens and is free to read, and its parts list (breadboard, Uno R3, LED, 330-ohm resistor, 2 jumper wires) is all in your Elegoo kit; it's marked as a retired tutorial and its 'SIK Guide Code' folder won't be on your laptop, so copy the code from the page into the IDE instead, and skip the shop links since you don't need to buy anything."
+        },
+        {
+          "about": "link",
+          "url": "https://www.arduino.cc/en/software",
+          "outcome": "verified",
+          "note": "The page loads and offers Arduino IDE 2.3.11 for download. It says the IDE is open source, so it costs nothing, but it doesn't list which operating systems it supports, so pick the installer that matches your laptop."
+        }
+      ],
+      "pages": [
+        "opened 403 https://learn.sparkfun.com/tutorials/sik-experiment-guide-for-arduino---v32/experiment-1-blinking-an-led",
+        "opened 200 https://docs.arduino.cc/built-in-examples/basics/Blink/",
+        "opened 200 https://www.arduino.cc/en/software",
+        "read 200 https://learn.sparkfun.com/tutorials/sik-experiment-guide-for-arduino---v32/experiment-1-blinking-an-led"
+      ]
+    }
+  ]
+}
