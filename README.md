@@ -3,14 +3,14 @@
 [![Checks](https://github.com/gregfang1031/learning-marathon/actions/workflows/checks.yml/badge.svg)](https://github.com/gregfang1031/learning-marathon/actions/workflows/checks.yml)
 
 Learning Marathon is a Windows desktop app that turns something you want to learn or make into a
-paced plan. You give it a goal, a finish date and the hours you have each week. It interviews you
+paced plan. You give it a goal, a finish date and an estimated weekly commitment. It interviews you
 about where you're starting from and what you have, writes a plan of modules with real sources,
 checks the plan against the web, and keeps track of your progress.
 
 Learning is a marathon, big or small, and this app is meant to be your pacer, navigator and motivator.
 
-**Status:** early, v0.1. The plan, checks and progress work; feedback and pacing are planned (see
-[Roadmap](#roadmap)).
+**Status:** early, v0.1. The interview, plan, checks, chat, feedback and progress tracking work; a
+pacing dashboard is planned (see [Roadmap](#roadmap)).
 
 ![A module of a plan, with its tracks and their check badges](docs/images/plan.png)
 
