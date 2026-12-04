@@ -312,6 +312,24 @@ def test_a_step_that_finishes_while_settings_are_open_waits_for_plan(
     assert window.pages.currentWidget() is window.review_page
 
 
+@pytest.mark.parametrize("tab", ["activity", "settings"])
+def test_a_step_that_finishes_under_a_global_tab_is_where_its_tab_goes_back_to(
+    qtbot: QtBot, connection: sqlite3.Connection, tab: str
+) -> None:
+    planned = add_chess(connection)
+    save_plan_for(connection, planned)
+    window = open_home(qtbot, connection, ScriptedChannel([]))
+    card(window, planned).clicked.emit(planned)
+    button = getattr(window.top_bar, f"{tab}_button")
+    button.click()
+
+    window.show_page(window.review_page, planned)  # as when a step finishes
+
+    assert window.pages.currentWidget() is not window.review_page  # not pulled away
+    button.click()  # back to where you were, which has moved on
+    assert window.pages.currentWidget() is window.review_page
+
+
 def test_home_has_only_the_global_tabs_and_the_home_button_returns_to_it(
     qtbot: QtBot, connection: sqlite3.Connection
 ) -> None:

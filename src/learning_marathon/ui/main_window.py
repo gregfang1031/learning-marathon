@@ -354,8 +354,17 @@ class MainWindow(QMainWindow):
         """Move a marathon on to `page` when a step finishes. Only the marathon in view
         moves, and on Home or in Settings it waits there, so the learner isn't pulled
         away; Plan or the card opens it."""
+        left = self.last_page.get(marathon_id)
         self.last_page[marathon_id] = page
         self.holder[page] = marathon_id
+        if (
+            left is not None
+            and marathon_id == self.marathon_id
+            and self.before_global is left
+        ):
+            # A Global screen is open over this marathon's old screen: going back from it
+            # lands on the new one, not on a screen that has moved on.
+            self.before_global = page
         if marathon_id == self.marathon_id and self.pages.currentWidget() not in (
             self.marathon_settings_page,
             *self.global_pages,
