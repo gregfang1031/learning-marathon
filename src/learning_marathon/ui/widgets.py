@@ -57,6 +57,9 @@ def clear_layout(layout: QLayout) -> None:
             break
         if (widget := item.widget()) is not None:
             # Detach it now, so it's gone from the card at once, then let Qt delete it.
+            # It is hidden first: a widget with no parent is a window of its own, and one
+            # still marked visible would flash on screen as a window until it is deleted.
+            widget.hide()
             widget.setParent(None)
             widget.deleteLater()
         elif (inner := item.layout()) is not None:

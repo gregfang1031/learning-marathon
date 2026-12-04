@@ -42,6 +42,9 @@ OTHER_BILLING_VARIABLES = (
     "CLAUDE_CODE_USE_VERTEX",
     "CLAUDE_CODE_USE_FOUNDRY",
 )
+# A window app has no terminal, so Windows would open a new console window for each run of
+# Claude Code; this flag runs it with none.
+NO_CONSOLE_WINDOW = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 WEB_SEARCH_TOOL = "WebSearch"
 WEB_FETCH_TOOL = "WebFetch"
 
@@ -75,6 +78,7 @@ class ClaudeCodeChannel:
                 errors="replace",
                 timeout=SIGN_IN_CHECK_SECONDS,
                 env=child_environment(),
+                creationflags=NO_CONSOLE_WINDOW,
             )
         except (OSError, subprocess.TimeoutExpired) as error:
             raise AiError(
@@ -142,6 +146,7 @@ class ClaudeCodeChannel:
                     errors="replace",
                     cwd=folder,
                     env=child_environment(),
+                    creationflags=NO_CONSOLE_WINDOW,
                 )
             except FileNotFoundError as error:
                 raise ChannelUnavailableError(
