@@ -299,7 +299,10 @@ class PlanPage(QWidget):
         self.module_index = index
         module = plan.modules[index]
         if self.writer is not None:
-            self.writer.setParent(None)  # kept, not deleted, while it writes
+            # Kept, not deleted, while it writes; hidden first so that, without a parent,
+            # it doesn't flash on screen as a window of its own (see `clear_layout`).
+            self.writer.hide()
+            self.writer.setParent(None)
         writing = (
             self.writing_index if self.writing_marathon == self.marathon_id else None
         )
@@ -383,6 +386,7 @@ class PlanPage(QWidget):
 
         if writing == index and self.writer is not None:
             self.detail.addWidget(self.writer)
+            self.writer.show()
         elif self.regenerating:
             self.detail.addWidget(
                 RegenerateBox(
