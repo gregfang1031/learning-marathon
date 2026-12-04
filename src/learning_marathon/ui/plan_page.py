@@ -10,12 +10,14 @@ import html
 import sqlite3
 from collections.abc import Callable, Generator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from PySide6.QtCore import QSize, Qt
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtCore import QSize, Qt, QTimer
+from PySide6.QtGui import QResizeEvent, QTextCursor
 from PySide6.QtWidgets import (
+    QApplication,
     QButtonGroup,
     QCheckBox,
     QFrame,
@@ -125,6 +127,24 @@ KIND_ICONS = {
 }
 
 
+@dataclass(frozen=True)
+class FeedbackDraft:
+    """A feedback form picked and typed in but not saved, kept through a redraw."""
+
+    choices: dict[str, int]  # each question's chosen button, -1 for none
+    note: str
+
+
+@dataclass(frozen=True)
+class Place:
+    """Where the learner is in a module: kept when the same module is drawn again."""
+
+    scroll: int
+    opened: dict[str, dict[str, bool]]  # each track's dropdowns, by track and name
+    feedback: FeedbackDraft | None
+    feedback_open: bool
+
+
 class PlanPage(QWidget):
     def __init__(
         self,
@@ -172,6 +192,12 @@ class PlanPage(QWidget):
         self.plan: SavedPlan | None = None
         self.schedule: Schedule | None = None
         self.module_index = 0
+        # The module on screen, by marathon and index, and the parts of it a redraw of
+        # the same module keeps: a check finishing, say, leaves the learner where they were.
+        self.shown: tuple[int, int] | None = None
+        self.track_fields: list[TrackField] = []
+        self.feedback_form: FeedbackForm | None = None
+        self.feedback_section: Section | None = None
 
         self.title = make_label("title")
         self.stats = QHBoxLayout()
@@ -205,6 +231,7 @@ class PlanPage(QWidget):
         self.detail.setSpacing(theme.SPACE_L)
         detail_card = make_card()
         card_layout(detail_card).addLayout(self.detail)
+        self.detail_card = detail_card
 
         cards = QWidget()
         row = QHBoxLayout(cards)
@@ -280,6 +307,7 @@ class PlanPage(QWidget):
         )
         self.too_long.setVisible(not paced.fits)
         self.error.setVisible(False)
+        self.shown = None  # opened afresh: its module starts at the top
 
         # Filled, and the current module chosen, without signals, so it is drawn once, below.
         start = current_module(plan) or 0
@@ -297,10 +325,18 @@ class PlanPage(QWidget):
         if plan.modules:
             self.show_module(start)
 
-    def show_module(self, index: int) -> None:
+    def show_module(self, index: int, *, to_top: bool = False) -> None:
+        """Draw a module. Drawn again while it is on screen, it keeps the learner's place:
+        how far down they were, the feedback they were typing and the dropdowns they
+        opened. Another module, or `to_top`, starts at the top."""
         plan, plan_schedule = self.require_plan()
         if not 0 <= index < len(plan.modules):
             return  # the list was cleared
+        kept = (
+            self.place()
+            if not to_top and self.shown == (self.marathon_id, index)
+            else None
+        )
         if index != self.module_index:
             self.regenerating = False
         self.module_index = index
@@ -313,9 +349,26 @@ class PlanPage(QWidget):
         writing = (
             self.writing_index if self.writing_marathon == self.marathon_id else None
         )
+        typing = (
+            kept is not None
+            and self.feedback_form is not None
+            and self.feedback_form.note.hasFocus()
+        )
+        focused = QApplication.focusWidget()
+        if focused is not None and self.detail_card.isAncestorOf(focused):
+            # Let go of it first: a focused widget taken away hands focus to the next one,
+            # and the scroll area would jump to show that one.
+            focused.clearFocus()
+        if kept is not None:
+            # Held at its height while the new widgets are laid out, so the page never
+            # shrinks for a moment and loses how far down it was.
+            self.detail_card.setMinimumHeight(self.detail_card.height())
         clear_layout(self.detail)
         self.write_row = None
         self.ai_buttons = []
+        self.track_fields = []
+        self.feedback_form = None
+        self.feedback_section = None
 
         heading = QVBoxLayout()
         heading.setSpacing(theme.SPACE_S)
@@ -426,6 +479,9 @@ class PlanPage(QWidget):
             )
             if field.check_button is not None:
                 self.ai_buttons.append(field.check_button)
+            if kept is not None and track.title in kept.opened:
+                field.open_as(kept.opened[track.title])
+            self.track_fields.append(field)
             self.detail.addWidget(field)
         if module.check is not None:
             fixes = "" if checking_here else fixes_for(module)
@@ -435,9 +491,44 @@ class PlanPage(QWidget):
             form = FeedbackForm(
                 lambda answers, note: self.save_feedback(index, answers, note)
             )
-            self.detail.addWidget(Section("Feedback", form, opened=False))
+            section = Section(
+                "Feedback", form, opened=kept is not None and kept.feedback_open
+            )
+            if kept is not None and kept.feedback is not None:
+                form.restore(kept.feedback)
+            if typing:
+                form.note.setFocus()
+            self.feedback_form = form
+            self.feedback_section = section
+            self.detail.addWidget(section)
+        self.shown = (self.marathon_id, index)
         self.lock_ai_buttons()
-        self.scroll_area.verticalScrollBar().setValue(0)
+        if kept is None:
+            self.scroll_area.verticalScrollBar().setValue(0)
+        else:
+            self.keep_scroll(kept.scroll)
+
+    def place(self) -> Place:
+        """Where the learner is in the module on screen, to keep through a redraw."""
+        return Place(
+            self.scroll_area.verticalScrollBar().value(),
+            {field.title: field.open_sections() for field in self.track_fields},
+            self.feedback_form.draft() if self.feedback_form is not None else None,
+            self.feedback_section is not None
+            and self.feedback_section.header.isChecked(),
+        )
+
+    def keep_scroll(self, value: int) -> None:
+        """Scroll the redrawn module back to `value`, now and again once it has its new
+        height, which Qt lays out a moment later; then let the card take that height."""
+        self.scroll_area.verticalScrollBar().setValue(value)
+        shown = self.shown
+        QTimer.singleShot(0, self, lambda: self.settle(value, shown))
+
+    def settle(self, value: int, shown: tuple[int, int] | None) -> None:
+        if self.shown == shown:  # not if another module was chosen meanwhile
+            self.scroll_area.verticalScrollBar().setValue(value)
+        self.detail_card.setMinimumHeight(0)
 
     def lock_ai_buttons(self) -> None:
         """Grey out the shown module's AI buttons while any AI task runs, saying in the
@@ -466,7 +557,7 @@ class PlanPage(QWidget):
         self.regenerating = True
         self.regenerate_advice = ""
         self.regenerate_findings = 0
-        self.show_module(self.module_index)
+        self.show_module(self.module_index, to_top=True)
 
     def write_with_fixes(self, fixes: str) -> None:
         """Open Write again with what the checks found, for the learner to edit or send.
@@ -477,7 +568,7 @@ class PlanPage(QWidget):
             1, sum(line.startswith("- ") for line in fixes.splitlines())
         )
         self.checking_mode = False
-        self.show_module(self.module_index)
+        self.show_module(self.module_index, to_top=True)
 
     def toggle_checking(self, on: bool) -> None:
         self.checking_mode = on
@@ -1064,6 +1155,7 @@ class TrackField(QFrame):
     ) -> None:
         super().__init__()
         self.on_state = on_state
+        self.title = track.title
         self.check_button: QPushButton | None = None
         self.state: TrackState = track.state
         self.setProperty("role", "track")
@@ -1128,6 +1220,20 @@ class TrackField(QFrame):
         for section in self.sections:
             column.addWidget(section)
         self.show_state(track.state)
+
+    def open_sections(self) -> dict[str, bool]:
+        """Which dropdowns are open, by name. Not Check: new findings open it themselves."""
+        return {
+            s.header.text(): s.header.isChecked()
+            for s in self.sections
+            if s.header.text() != "Check"
+        }
+
+    def open_as(self, opened: dict[str, bool]) -> None:
+        """Open or close the dropdowns as they were; one new since keeps its own state."""
+        for section in self.sections:
+            if section.header.text() in opened:
+                section.header.setChecked(opened[section.header.text()])
 
     def ticked(self, checked: bool) -> None:
         self.change_to("done" if checked else "open")
@@ -1481,6 +1587,21 @@ class FeedbackForm(QWidget):
 
     def show_result(self, text: str) -> None:
         self.result.setText(text)
+
+    def draft(self) -> FeedbackDraft:
+        """What has been picked and typed so far, not saved yet."""
+        return FeedbackDraft(
+            {name: group.checkedId() for name, group in self.groups.items()},
+            self.note.toPlainText(),
+        )
+
+    def restore(self, draft: FeedbackDraft) -> None:
+        for name, checked in draft.choices.items():
+            button = self.groups[name].button(checked)
+            if button is not None:
+                button.setChecked(True)
+        self.note.setPlainText(draft.note)
+        self.note.moveCursor(QTextCursor.MoveOperation.End)
 
 
 class RegenerateBox(QFrame):

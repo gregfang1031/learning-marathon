@@ -845,3 +845,55 @@ def test_a_module_being_checked_cant_be_written_again(
     qtbot.waitUntil(lambda: page.check_run is None)
     assert len(channel.requests) == 1  # only the check ran
     assert not any("is still running" in text for text in texts(page))
+
+
+def test_a_check_finishing_keeps_your_place_feedback_and_open_dropdowns(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    marathon_id, plan = saved_plan(connection)
+    save_interview(connection, marathon_id, SavedInterview("A watercolor lake", [], []))
+    channel = HeldChannel([module_check_reply()])
+    page = make_page(qtbot, connection, plan, marathon_id, channel)
+    page.resize(900, 500)
+    page.check_toggle.click()
+    page.findChildren(TrackField)[1].sections[1].header.click()  # Graded wash: Steps
+    assert page.feedback_section is not None and page.feedback_form is not None
+    page.feedback_section.header.click()
+    page.feedback_form.groups["difficulty"].buttons()[0].click()
+    page.feedback_form.note.setPlainText("Half-written thought")
+    bar = page.scroll_area.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 200)
+    bar.setValue(200)
+
+    button(page, "Check the whole module").click()
+    channel.release()
+    qtbot.waitUntil(lambda: page.check_run is None and "Gaps found" in texts(page))
+    qtbot.wait(10)  # the redrawn module gets its height
+
+    assert bar.value() == 200
+    assert page.findChildren(TrackField)[1].sections[1].body.isVisible()
+    form = page.feedback_form
+    assert form is not None and page.feedback_section is not None
+    assert page.feedback_section.body.isVisible()
+    assert form.note.toPlainText() == "Half-written thought"
+    assert form.groups["difficulty"].checkedId() == 0
+    assert get_feedback(connection, marathon_id) == []  # kept on screen, not saved
+
+
+def test_another_module_and_write_again_start_at_the_top(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page = make_page(qtbot, connection)
+    page.resize(900, 500)
+    bar = page.scroll_area.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 200)
+    bar.setValue(200)
+    page.module_list.setCurrentRow(1)
+    assert bar.value() == 0
+
+    page.module_list.setCurrentRow(0)
+    qtbot.waitUntil(lambda: bar.maximum() > 200)
+    bar.setValue(200)
+    page.open_regenerate()
+    qtbot.wait(10)
+    assert bar.value() == 0
