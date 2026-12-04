@@ -129,11 +129,12 @@ modules out across your weeks. Module 1 is then written in full; each later modu
 it can use your ratings and feedback.
 
 **3. A module, written and checked.** Writing a module means breaking it into tracks, each one
-study sitting: a few sentences of knowledge (the key idea, why it matters, a common mistake),
-two to six steps ending in something you make or try, a time estimate, and one or two links
-from the writer's own web searches, each saying what it costs and needs. As soon as a new module
-is drafted, a separate, stronger checker agent checks it once while the draft shows as
-"Checking…". It opens the pages behind each track and judges whether the facts are true, whether
+study sitting: what to know (the key idea, why it matters, a common mistake), up to a few
+paragraphs; steps detailed enough to follow without a link, each saying what right looks like
+and how to fix it, ending in something you make or try; a time estimate; and one or
+two links from the writer's own web searches, which it can open to read, each saying what it
+costs and needs. As soon as a new module is drafted, a separate, stronger checker agent
+checks it once while the draft shows as "Checking…". It opens the pages behind each track and judges whether the facts are true, whether
 each link teaches what the track says and is usable with what you have, and whether you can learn
 the module from where you start. When a site refuses the checker's page reader, the app fetches
 the page itself, respecting robots.txt, and a page recheck agent judges again from it. Each track
@@ -155,7 +156,7 @@ exact shape:
 | Agent | What it does |
 |---|---|
 | Interviewer | Asks one to four questions a round and decides when it knows enough |
-| Writer | Writes the outline, then each module when you reach it, searching the web for its sources |
+| Writer | Writes the outline, then each module when you reach it, searching the web for its sources and reading them |
 | Checker | A stronger model that opens the pages behind a module and judges its facts, links and learnability |
 | Page recheck | When a site refused the checker's reader, judges again from the page the app fetched |
 | Chat | Answers beside the plan, from your plan, progress, feedback and notes |

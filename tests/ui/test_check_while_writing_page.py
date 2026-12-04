@@ -146,8 +146,7 @@ def test_a_first_write_is_checked_and_the_rewrite_waits_for_the_learner(
         lambda: page.auto is None and len(channel.requests) == 2, timeout=5000
     )
     write, check = channel.requests
-    assert not write.open_pages
-    assert check.open_pages  # the stronger checker opens pages
+    assert write.open_pages and check.open_pages  # both read the pages
     assert check.tier.value == "strong" and write.tier.value == "standard"
     qtbot.wait(100)
     assert len(channel.requests) == 2  # no rewrite unless the learner asks
@@ -191,7 +190,8 @@ class HoldsChecks(ScriptedChannel):
         request: AiRequest[ReplyT],
         on_progress: ProgressCallback = ignore_progress,
     ) -> ReplyT:
-        if request.open_pages and not self.released.wait(timeout=10):
+        is_check = request.tier.value == "strong"
+        if is_check and not self.released.wait(timeout=10):
             raise AiError("Never released.")
         return super().run(request, on_progress)
 

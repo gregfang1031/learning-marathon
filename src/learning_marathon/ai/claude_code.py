@@ -239,7 +239,7 @@ def build_command[ReplyT: BaseModel](
 ) -> list[str]:
     schema = json.dumps(request.reply_type.model_json_schema())
     if request.web_search:
-        # Web search, and for checks page opening too. Each tool must be allowed as well as
+        # Web search, and page opening when asked for. Each tool must be allowed as well as
         # offered, or Claude Code asks for permission, which nobody can give in a headless
         # run, and the tool is refused.
         names = (
