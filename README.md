@@ -129,14 +129,33 @@ files you attach to a chat in an `attachments` folder beside it. A file is sent 
 channel once, with the message it is attached to. API keys are kept in
 Windows Credential Manager, never in that file or in the app's settings.
 
+## Install
+
+1. Download `LearningMarathon-Setup-<version>.exe` from the
+   [latest release](https://github.com/gregfang1031/learning-marathon/releases/latest).
+2. Double-click it. The installer isn't signed yet, so Windows may show "Windows protected your
+   PC": click **More info**, then **Run anyway**.
+3. Click through the steps; tick "Create a desktop shortcut" if you want one. No administrator
+   password is needed. The app opens at the end, and after that from the Start menu.
+
+Python and uv are not needed. The Claude Code channel needs
+[Claude Code](https://code.claude.com/docs) installed and signed in on its own; the Anthropic API
+and OpenAI-compatible channels need only a key or a server address, entered in the app.
+
+To uninstall, use **Settings > Apps > Installed apps** in Windows. Your marathons stay in
+`AppData\Local\Learning Marathon` and your keys in Credential Manager, so a later install picks
+them up; delete that folder to remove them too.
+
 ## Requirements
 
 - Windows 10 or 11. The app is developed and tested on Windows.
-- [uv](https://docs.astral.sh/uv/), which installs the right Python version and the app's
-  dependencies.
 - One of the AI channels above.
+- To run from the code: [uv](https://docs.astral.sh/uv/), which installs the right Python version
+  and the app's dependencies.
 
 ## Getting started
+
+To run the app from the code instead of the installer:
 
 ```powershell
 git clone https://github.com/gregfang1031/learning-marathon.git
@@ -148,6 +167,17 @@ uv run learning-marathon
 `uv sync` installs everything listed in `uv.lock` into a local `.venv` folder, and `uv run`
 starts the app inside it. The first time it opens, the app asks you to pick an AI channel and
 test it.
+
+To build the installer, install [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+(`winget install JRSoftware.InnoSetup`) and run:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
+
+It bundles the app with PyInstaller, checks that no file path from the build machine went into
+the bundle, and writes `dist\LearningMarathon-Setup-<version>.exe`, with the version taken from
+`pyproject.toml`.
 
 ## Development
 
