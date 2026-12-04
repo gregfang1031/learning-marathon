@@ -662,3 +662,65 @@ def test_a_photo_whose_copy_is_gone_says_so(
     )
     open_chat(panel, session)
     qtbot.waitUntil(lambda: "photo: lake.png (copy missing)" in " ".join(texts(panel)))
+
+
+def test_the_activity_line_never_says_zero_or_one_exchanges(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    tasks = AiTasks()
+    channel = ScriptedChannel([reply("First answer."), reply("Second answer.")])
+    panel, _ = make_panel(qtbot, connection, channel, tasks)
+    send(qtbot, panel, "First question")
+    send(qtbot, panel, "Second question")
+
+    first, second = (call.activity.based_on for call in tasks.activity.calls)
+    assert "exchange" not in first  # a new chat has nothing before it
+    assert second.endswith("; the chat's last exchange")
+
+
+def test_reading_an_older_reply_keeps_your_place_and_a_new_reply_goes_to_the_end(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    panel, marathon_id = make_panel(qtbot, connection, ScriptedChannel([]))
+    chat = chat_with(connection, marathon_id, "Long chat")
+    for number in range(12):
+        add_exchange(
+            connection,
+            chat,
+            ChatMessage("learner", f"Question {number}"),
+            ChatMessage("ai", f"Answer {number}\n\nwith a second paragraph"),
+            "Long chat",
+        )
+    panel.resize(360, 400)
+    open_chat(panel, chat)
+    bar = panel.message_scroll.verticalScrollBar()
+    qtbot.waitUntil(lambda: bar.maximum() > 300 and bar.value() == bar.maximum())
+
+    bar.setValue(100)  # scrolled up to read an older reply
+    panel.redraw()  # as when a reply's note is saved as feedback
+    qtbot.wait(10)
+    assert bar.value() == 100
+
+    panel.redraw(to_end=True)  # as when a reply lands in this chat
+    qtbot.waitUntil(lambda: bar.value() == bar.maximum())
+
+
+def test_a_reopened_chat_is_about_what_its_last_question_was_about(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    channel = ScriptedChannel([reply()])
+    panel, marathon_id = make_panel(qtbot, connection, channel)
+    choose_about(panel, "Graded wash")
+    send(qtbot, panel, "Why does my fade stripe?")
+
+    # The app opened again: a fresh panel starts on the whole marathon, then follows the chat.
+    again = ChatPanel(connection, channel, AiTasks(), attachments())  # type: ignore[arg-type]
+    qtbot.addWidget(again)
+    again.show_marathon(marathon_id)
+    assert again.current_about() == About(1, 2, "Graded wash")
+
+    again.new_chat()  # a new chat keeps whatever is chosen
+    assert again.current_about() == About(1, 2, "Graded wash")
+    chat = chat_with(connection, marathon_id, "About the whole thing")
+    open_chat(again, chat)
+    assert again.current_about() == About()

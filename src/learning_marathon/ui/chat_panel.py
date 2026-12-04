@@ -23,6 +23,7 @@ from PySide6.QtGui import (
     QTextDocument,
 )
 from PySide6.QtWidgets import (
+    QApplication,
     QCheckBox,
     QComboBox,
     QFileDialog,
@@ -131,6 +132,27 @@ def about_label(about: About) -> str:
 
 def exchanges_of(messages: list[ChatMessage]) -> int:
     return len(messages) // 2
+
+
+def exchanges_words(count: int, word: str) -> str:
+    """Like "last 3 exchanges", or "last exchange" when there is one."""
+    return f"{word} exchange" if count == 1 else f"{word} {count} exchanges"
+
+
+def history_words(summary: bool, recent: int) -> str:
+    """What of the chat so far a reply is sent with, for AI activity: nothing for a new
+    chat, never "its last 0 exchanges"."""
+    if summary and recent:
+        return f"; the chat's summary and its {exchanges_words(recent, 'last')}"
+    if summary:
+        return "; the chat's summary"
+    if recent:
+        return f"; the chat's {exchanges_words(recent, 'last')}"
+    return ""
+
+
+# How close to the bottom counts as at the newest message, in pixels.
+AT_END_SLACK = 8
 
 
 def render_markdown(text: str) -> str:
@@ -458,6 +480,13 @@ class ChatPanel(QFrame):
         self.message_scroll.setWidgetResizable(True)
         self.message_scroll.setFrameShape(QFrame.Shape.NoFrame)
         self.message_scroll.setWidget(holder)
+        self.message_holder = holder
+        # Kept at the newest message while new bubbles are laid out, until the learner
+        # scrolls up to read; then a redraw keeps their place instead.
+        self.stick_to_end = True
+        bar = self.message_scroll.verticalScrollBar()
+        bar.rangeChanged.connect(self.range_changed)
+        bar.valueChanged.connect(self.scrolled)
 
         self.memory_heading = make_label(
             "label", "WHAT THE AI IS SENT WITH YOUR NEXT MESSAGE"
@@ -525,7 +554,8 @@ class ChatPanel(QFrame):
     def show_marathon(self, marathon_id: int) -> None:
         """Show this marathon's chats, opening the one used last. Called whenever its plan
         is shown again, so the About list follows the plan (a module written, say)."""
-        if marathon_id != self.marathon_id:
+        opened = marathon_id != self.marathon_id
+        if opened:
             self.marathon_id = marathon_id
             sessions = list_sessions(self.connection, marathon_id)
             self.session_id = sessions[0].id if sessions else None
@@ -535,7 +565,26 @@ class ChatPanel(QFrame):
             self.confirm.hide()
             self.finish_rename(save=False)
         self.fill_about()
-        self.redraw()
+        if opened:
+            self.follow_chat_about()
+        self.redraw(to_end=opened)
+
+    def follow_chat_about(self) -> None:
+        """Set About to what the open chat's last question was about, if that part is
+        still in the plan, so a reopened chat carries on where it was."""
+        if self.session_id is None:
+            return
+        asked = [
+            message.about
+            for message in get_messages(self.connection, self.session_id)
+            if message.role == "learner"
+        ]
+        if not asked:
+            return
+        for row in range(self.about_model.rowCount()):
+            if self.about_at(row) == asked[-1]:
+                self.about.setCurrentIndex(row)
+                return
 
     def fill_about(self) -> None:
         chosen = self.current_about()
@@ -569,8 +618,23 @@ class ChatPanel(QFrame):
     def current_about(self) -> About:
         return self.about_at(max(self.about.currentIndex(), 0))
 
-    def redraw(self) -> None:
-        """Draw the session list, the open session's messages, and what can be done."""
+    def redraw(self, *, to_end: bool = False) -> None:
+        """Draw the session list, the open session's messages, and what can be done.
+        It goes to the newest message when `to_end`, or when the learner was already
+        there; otherwise it keeps their place, so reading an older reply isn't cut off."""
+        bar = self.message_scroll.verticalScrollBar()
+        to_end = to_end or self.stick_to_end
+        place = bar.value()
+        holder = self.message_holder
+        focused = QApplication.focusWidget()
+        if focused is not None and holder.isAncestorOf(focused):
+            # Let go of it first: a focused widget taken away hands focus to the next one,
+            # and the scroll area would jump to show that one.
+            focused.clearFocus()
+        if not to_end:
+            # Held at its height while the new bubbles are laid out, so it never shrinks
+            # for a moment and loses the place.
+            holder.setMinimumHeight(holder.height())
         sessions = list_sessions(self.connection, self.marathon_id)
         if self.session_id is not None and all(
             s.id != self.session_id for s in sessions
@@ -633,12 +697,24 @@ class ChatPanel(QFrame):
         self.show_send_state()
         if self.memory_button.isChecked():
             self.fill_memory()
-        # Scrolled to the newest message once the layout has its new height.
-        QTimer.singleShot(0, self.scroll_to_end)
+        if to_end:
+            self.stick_to_end = True
+            bar.setValue(bar.maximum())  # and again as the new bubbles get their height
+        else:
+            bar.setValue(place)
+            QTimer.singleShot(0, self, lambda: self.settle(place))
 
-    def scroll_to_end(self) -> None:
-        bar = self.message_scroll.verticalScrollBar()
-        bar.setValue(bar.maximum())
+    def range_changed(self, _low: int, high: int) -> None:
+        if self.stick_to_end:
+            self.message_scroll.verticalScrollBar().setValue(high)
+
+    def scrolled(self, value: int) -> None:
+        maximum = self.message_scroll.verticalScrollBar().maximum()
+        self.stick_to_end = value >= maximum - AT_END_SLACK
+
+    def settle(self, place: int) -> None:
+        self.message_scroll.verticalScrollBar().setValue(place)
+        self.message_holder.setMinimumHeight(0)
 
     def pending_here(self) -> bool:
         """The reply being written belongs to the chat on screen."""
@@ -666,7 +742,8 @@ class ChatPanel(QFrame):
         self.saved_note.hide()
         self.confirm.hide()
         self.finish_rename(save=False)
-        self.redraw()
+        self.follow_chat_about()
+        self.redraw(to_end=True)
 
     def new_chat(self) -> None:
         self.session_id = None
@@ -675,7 +752,7 @@ class ChatPanel(QFrame):
         self.saved_note.hide()
         self.confirm.hide()
         self.finish_rename(save=False)
-        self.redraw()
+        self.redraw(to_end=True)
         self.input.setFocus()
 
     # Renaming and deleting.
@@ -723,7 +800,8 @@ class ChatPanel(QFrame):
         sessions = list_sessions(self.connection, self.marathon_id)
         self.session_id = sessions[0].id if sessions else None
         self.new_chat_uses_profile = True
-        self.redraw()
+        self.follow_chat_about()
+        self.redraw(to_end=True)
         if left:
             self.say(
                 f"Chat deleted, but {len(left)} attached file copies couldn't be removed "
@@ -773,7 +851,7 @@ class ChatPanel(QFrame):
         recent = exchanges_of(history)
         self.memory_view.setPlainText(
             f"{memory_text}\n\n"
-            f"Then this chat's latest {recent} exchanges, word for word, "
+            f"Then this chat's {exchanges_words(recent, 'latest')}, word for word, "
             "and your new message."
             if recent
             else f"{memory_text}\n\nThen your new message."
@@ -832,6 +910,11 @@ class ChatPanel(QFrame):
         about = self.current_about()
         try:
             memory_text, history = self.memory_for(self.session_id, about)
+            session = (
+                get_session(self.connection, self.session_id)
+                if self.session_id
+                else None
+            )
         except sqlite3.Error as error:
             self.say(f"Couldn't read what the reply needs: {error}")
             return
@@ -852,8 +935,9 @@ class ChatPanel(QFrame):
         self.input.clear()
         self.attached = []
         self.show_files()
-        self.redraw()
+        self.redraw(to_end=True)
         recent = exchanges_of(history)
+        summary = session is not None and bool(session.summary.strip())
         self.tasks.chat_started()
         self.reply_worker = run_in_background(
             lambda on_progress: answer(
@@ -865,13 +949,14 @@ class ChatPanel(QFrame):
             activity=Activity(
                 "Chat reply",
                 f"About {about_words(about)}; your plan, progress and feedback"
-                f"{'; your profile' if pending.use_profile else ''}; the chat's summary "
-                f"and its last {recent} exchanges",
+                f"{'; your profile' if pending.use_profile else ''}"
+                f"{history_words(summary, recent)}",
             ),
             log=self.tasks.activity,
         )
 
     def replied(self, pending: Pending, reply: object) -> None:
+        here = self.pending_here()
         self.tasks.chat_finished()
         self.waiting = None
         self.reply_worker = None
@@ -926,7 +1011,7 @@ class ChatPanel(QFrame):
             remove_stored(self.folder, stored)  # nothing points to these copies
         if saved is not None:
             self.fold_if_due(saved)
-        self.redraw()
+        self.redraw(to_end=here)
 
     def pick_files(self) -> None:
         names, _ = QFileDialog.getOpenFileNames(
