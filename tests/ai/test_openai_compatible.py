@@ -17,7 +17,10 @@ from learning_marathon.ai.channel import (
     BadReplyError,
     ChannelUnavailableError,
 )
-from learning_marathon.ai.openai_compatible import OpenAiCompatibleChannel
+from learning_marathon.ai.openai_compatible import (
+    TEST_TIMEOUT_SECONDS,
+    OpenAiCompatibleChannel,
+)
 from learning_marathon.ai.progress import Progress
 from learning_marathon.ai.web_tools import OpenedPage, SearchResult, WebTools
 
@@ -335,3 +338,28 @@ def test_a_photo_goes_as_a_data_address_and_a_pdf_is_refused() -> None:
     assert OpenAiCompatibleChannel("", "", lambda: None, lambda: None).reads == {
         "photo"
     }
+
+
+def test_the_test_gives_up_fast_on_an_address_that_never_answers() -> None:
+    tries: list[object] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        tries.append(request.extensions["timeout"]["read"])
+        raise httpx2.ConnectTimeout("no answer", request=request)
+
+    def client(base_url: str, key: str) -> openai.OpenAI:
+        # Built like the app's own client, which waits long and tries again for a run.
+        return openai.OpenAI(
+            base_url=base_url,
+            api_key=key,
+            http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),
+            timeout=600,
+            max_retries=2,
+        )
+
+    channel = OpenAiCompatibleChannel(
+        SERVER, "llama3.3", lambda: None, lambda: None, client
+    )
+    with pytest.raises(ChannelUnavailableError):
+        channel.test()
+    assert tries == [TEST_TIMEOUT_SECONDS]  # one short try, no retries

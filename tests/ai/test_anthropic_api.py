@@ -10,7 +10,7 @@ import httpx2
 import pytest
 from pydantic import BaseModel
 
-from learning_marathon.ai.anthropic_api import AnthropicChannel
+from learning_marathon.ai.anthropic_api import TEST_TIMEOUT_SECONDS, AnthropicChannel
 from learning_marathon.ai.channel import (
     AiError,
     AiRequest,
@@ -397,3 +397,24 @@ def test_photos_and_pdfs_go_with_the_task_as_content_blocks() -> None:
     assert content[0] == {"type": "text", "text": "What is here?"}
     assert [block["type"] for block in content[1:]] == ["image", "document"]
     assert content[1]["source"]["media_type"] == "image/jpeg"
+
+
+def test_the_test_gives_up_fast_when_anthropic_doesnt_answer() -> None:
+    tries: list[object] = []
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        tries.append(request.extensions["timeout"]["read"])
+        raise httpx2.ConnectTimeout("no answer", request=request)
+
+    def client(api_key: str) -> anthropic.Anthropic:
+        # Built like the app's own client, which waits long and tries again for a run.
+        return anthropic.Anthropic(
+            api_key=api_key,
+            http_client=httpx2.Client(transport=httpx2.MockTransport(handle)),
+            timeout=600,
+            max_retries=2,
+        )
+
+    with pytest.raises(AiError):
+        AnthropicChannel(lambda: "sk-test", client_factory=client).test()
+    assert tries == [TEST_TIMEOUT_SECONDS]  # one short try, no retries
