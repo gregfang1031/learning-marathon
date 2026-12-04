@@ -1,5 +1,6 @@
 from examples import BASICS, ask
 from fakes import ScriptedChannel
+from PySide6.QtCore import Qt
 from pytestqt.qtbot import QtBot
 
 from learning_marathon.ai.channel import AiError, BadReplyError
@@ -129,3 +130,33 @@ def test_only_topic_questions_can_be_skipped(qtbot: QtBot) -> None:
     assert page.question.text() == "About why?"
     assert not page.skip_button.isVisible()
     assert not page.almost_there.isVisible()
+
+
+def test_enter_answers_and_shift_enter_starts_a_new_line(qtbot: QtBot) -> None:
+    page, channel = make_page(qtbot, [ask("why", "scope")])
+    page.start(Interview(BASICS, limit=5), 1)
+    qtbot.waitUntil(lambda: page.question.text() == "About why?")
+
+    qtbot.keyClicks(page.answer_box, "For a trip")
+    qtbot.keyClick(
+        page.answer_box, Qt.Key.Key_Return, Qt.KeyboardModifier.ShiftModifier
+    )
+    qtbot.keyClicks(page.answer_box, "in May")
+    assert page.answer_box.toPlainText() == "For a trip\nin May"
+    qtbot.keyClick(page.answer_box, Qt.Key.Key_Return)
+
+    assert page.question.text() == "About scope?"
+    assert page.answer_box.toPlainText() == ""
+    assert len(channel.requests) == 1
+
+
+def test_a_new_interview_starts_with_an_empty_answer_box(qtbot: QtBot) -> None:
+    page, _ = make_page(qtbot, [ask("why", "scope"), ask("constraints")])
+    page.start(Interview(BASICS, limit=5), 1)
+    qtbot.waitUntil(lambda: page.question.text() == "About why?")
+    page.answer_box.setPlainText("Half an answer for the first one")
+
+    page.start(Interview(BASICS, limit=5), 2)  # another marathon's interview
+
+    qtbot.waitUntil(lambda: page.question.text() == "About constraints?")
+    assert page.answer_box.toPlainText() == ""
