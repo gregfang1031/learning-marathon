@@ -29,6 +29,9 @@ from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_pro
 DEFAULT_MODELS = {Tier.STANDARD: "claude-sonnet-5-5", Tier.STRONG: "claude-opus-5-5"}
 MAX_TOKENS = 32_000
 TIMEOUT_SECONDS = 600
+# The channel test only asks for a list, so it gives up fast, with no retries: an address
+# that never answers says so in seconds instead of keeping "Testing…" up for minutes.
+TEST_TIMEOUT_SECONDS = 20
 # A turn that uses many server tools can pause; it is sent back to carry on, this many times.
 MAX_PAUSES = 5
 WEB_SEARCH_TOOL = {"type": "web_search_20260209", "name": "web_search"}
@@ -158,7 +161,7 @@ class AnthropicChannel:
 
     def test(self) -> str:
         """Check the key and both models without asking the AI anything (no charge)."""
-        client = self.client()
+        client = self.client().with_options(timeout=TEST_TIMEOUT_SECONDS, max_retries=0)
         for model in dict.fromkeys(self.models.values()):
             with described_errors(model):
                 client.models.retrieve(model)

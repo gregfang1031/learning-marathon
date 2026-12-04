@@ -32,6 +32,9 @@ from learning_marathon.ai.progress import Progress, ProgressCallback, ignore_pro
 from learning_marathon.ai.web_tools import WebTools
 
 TIMEOUT_SECONDS = 600
+# The channel test only asks for a list, so it gives up fast, with no retries: an address
+# that never answers says so in seconds instead of keeping "Testing…" up for minutes.
+TEST_TIMEOUT_SECONDS = 20
 # Each round is one answer from the model that asks for tools; then it must reply.
 MAX_TOOL_ROUNDS = 20
 # Local servers need no key, but the library wants one.
@@ -270,7 +273,7 @@ class OpenAiCompatibleChannel:
 
     def test(self) -> str:
         """Check the server answers and has the model, and that the Tavily key works."""
-        client = self.client()
+        client = self.client().with_options(timeout=TEST_TIMEOUT_SECONDS, max_retries=0)
         with self.described_errors():
             names = {model.id for model in client.models.list()}
         said = (
