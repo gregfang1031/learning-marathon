@@ -125,10 +125,14 @@ covers, what it builds on and what the learner can make or do at its end.
 
 For each track, in order, write:
 - title: a few words.
-- knowledge: what the learner needs to know for this sitting, in two to five plain sentences:
-  the key idea, why it matters, and a common mistake to avoid when there is one.
-- steps: what to do in this sitting, as two to six short steps in order. The last step makes or
-  tries something, so the learner knows when to tick the track off.
+- knowledge: what the learner needs to know for this sitting: the key idea, why it matters, and
+  a common mistake to avoid when there is one. Write as much as that takes, up to a few
+  paragraphs, until you are confident it covers what the sitting needs.
+- steps: what to do in this sitting, in order. Make each step detailed enough to follow without
+  opening a link: what to do and how, what it looks like when it's right, and what to do if it
+  isn't. Write each step in up to a few sentences, and stop once you are confident its
+  instructions are complete and enough to follow. The last step makes or tries something, so
+  the learner knows when to tick the track off.
 - minutes: how long the sitting takes.
 - sources: one or two resources that teach exactly this track. For each give its title, its
   link, its kind (video, article, course, book, tool or exercise), why: one sentence on why
@@ -152,6 +156,23 @@ How to write the tracks:
   need an app, a device, an account or special materials they didn't say they have, such as a
   tuner app for someone who named only a guitar.
 - Stay within this module's focus in the outline.
+
+Getting it right:
+- You may write from what you know as well as from pages you open. What you write from memory
+  must be current and must agree with the sources you link.
+- Anything that changes over time, such as an app's menus and shortcuts, versions, prices, rules
+  or recommendations, should come from a page in this task when one shows it. Name the version
+  when it matters, as in "In Blender 4.2, ...", and keep to one version across the module.
+- If a page teaches something differently from what you remember, follow the page, or give both
+  ways and say which the source uses. Never contradict a source you link without saying why.
+- Don't present a guess as fact. If you're unsure of a detail, say so plainly or leave it out.
+- Explain in your own words. Quote at most a short phrase from a page, and never copy a
+  tutorial's text.
+- For a source you didn't open or couldn't read, such as a video, a PDF or a page that came back
+  empty, describe it only from what its search result shows, such as its title, description and
+  chapters, and never say it shows something you didn't see.
+- Before you finish, read the module through: no track may contradict itself, and no step may
+  stop working because of a setting or choice made in an earlier track.
 - The task may include the learner's feedback on earlier modules, and on this one if they asked
   for it to be written again. Use it, but keep this module's focus and outcome from the
   outline: feedback changes how the module teaches, not what it reaches.
@@ -176,7 +197,8 @@ How to write the tracks:
 
 Sources:
 - Find every source with web search in this task, and copy its link exactly as the search
-  result gave it. Don't open the pages. Never give a link from memory.
+  result gave it. Never give a link from memory, or one you only reached by opening a page.
+- You may open a page a search found, to see what it teaches and write the track from it.
 - Use at most {MAX_SEARCHES_PER_MODULE} searches.
 - Prefer sources from established teachers, publishers, or the official documentation of a tool.
 - Never cite a source from a site in <avoided_sites>, or from any of its subdomains.
@@ -187,28 +209,6 @@ Sources:
 - Judge cost and needs from the search result. When it doesn't say, put what is unsure in
   needs, such as "Free, may need an account".
 
-The examples below show the level of detail wanted in knowledge and steps, from topics unlike
-most learners'. They are not content or a structure to copy.
-<examples>
-<example>
-Too vague: knowledge "Verbs change their endings." steps "Watch a video about verb endings.",
-"Practice them."
-Better: knowledge "In the present tense, a Spanish verb drops its -ar, -er or -ir and adds an
-ending for who is doing it: hablo, hablas, habla. The -er and -ir endings match except for
-nosotros and vosotros, so learn them as one set with two differences." steps "Without looking,
-write the -ar endings from the last track, then check them.", "Watch the first ten minutes of the
-source on -er and -ir verbs.", "Write eight sentences about your week using verbs of all three
-kinds, and underline each ending."
-</example>
-<example>
-Too vague: knowledge "Dribbling is important." steps "Practice dribbling."
-Better: knowledge "Control the ball with your fingertips, not your palm, and push it down rather
-than slapping it. Keeping it below your waist with your eyes up makes it harder to steal."
-steps "Dribble 20 times with each hand while standing still.", "Walk the length of the court and
-back, keeping the ball below your waist.", "Film one run and compare your hand position with the
-drill video; note one thing to fix next time."
-</example>
-</examples>
 """
 
 
@@ -401,6 +401,7 @@ def module_request(
         ModuleDetail,
         Tier.STANDARD,
         web_search=True,
+        open_pages=True,  # to read what its sources teach (ADR-0013)
     )
 
 

@@ -130,6 +130,7 @@ def test_the_module_request_searches_the_web_and_sees_the_outline() -> None:
 
     assert request.instructions == with_ground_rules(MODULE_INSTRUCTIONS)
     assert request.web_search
+    assert request.open_pages  # to read what its sources teach (ADR-0013)
     assert "<plan_outline>" in request.task
     assert "Module 1: Supplies and washes (150 minutes)" in request.task
     assert request.task.endswith("Write module 2 of the outline in full (300 minutes).")

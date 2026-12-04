@@ -54,7 +54,7 @@ class AiRequest[ReplyT: BaseModel]:
     reply_type: type[ReplyT]
     tier: Tier = Tier.STANDARD
     web_search: bool = False  # allow web search, and nothing else
-    # Also let the AI open pages it names; only checks do (ADR-0006).
+    # Also let the AI open pages it names: checks (ADR-0006) and module writes (ADR-0013).
     open_pages: bool = False
     # Photos and PDFs sent with the task; only chat messages carry them.
     attachments: tuple[Attachment, ...] = ()

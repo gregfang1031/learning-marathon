@@ -1,6 +1,6 @@
 [project]
 name = "learning-marathon"
-version = "0.1.0"
+version = "0.1.2"
 description = "A desktop app that turns something you want to learn or do into a paced plan."
 readme = "README.md"
 license = "MIT"
