@@ -40,6 +40,9 @@ from learning_marathon.ui.tab_bars import TopBar
 from learning_marathon.ui.tasks import AiTasks
 
 APP_NAME = "Learning Marathon"
+# How long a "one at a time" note stays in the status bar, if the task it waits for
+# hasn't finished first.
+WAIT_NOTE_MS = 10_000
 
 
 class MainWindow(QMainWindow):
@@ -56,6 +59,8 @@ class MainWindow(QMainWindow):
         self.interview: Interview | None = None
         self.tasks = AiTasks()
         self.tasks.changed.connect(self.tasks_changed)
+        # The last "one at a time" note put in the status bar, so it can be cleared.
+        self.wait_shown = ""
         # The screen each marathon is on, and the marathon each shared screen now holds.
         # A screen taken over by another marathon can't be resumed from where it was.
         self.last_page: dict[int | None, QWidget] = {}
@@ -146,7 +151,7 @@ class MainWindow(QMainWindow):
 
     def start_interview(self, basics: MarathonBasics) -> None:
         if self.tasks.busy_for_another(None):
-            self.statusBar().showMessage(self.tasks.wait_note())
+            self.show_wait()
             return
         try:
             marathon_id = add_marathon(self.connection, basics)
@@ -255,6 +260,14 @@ class MainWindow(QMainWindow):
         # A task finishing can move a marathon to its next step, so the cards catch up.
         if self.pages.currentWidget() is self.home_page:
             self.go_home()
+        if not self.tasks.busy and self.statusBar().currentMessage() == self.wait_shown:
+            self.statusBar().clearMessage()  # what it waited for is done
+
+    def show_wait(self) -> None:
+        """Say in the status bar that another AI task runs first. It clears when that task
+        is done, or after a few seconds."""
+        self.wait_shown = self.tasks.wait_note()
+        self.statusBar().showMessage(self.wait_shown, WAIT_NOTE_MS)
 
     def new_marathon(self) -> None:
         """A fresh form for a new marathon."""
@@ -290,7 +303,7 @@ class MainWindow(QMainWindow):
             return
         if card.stage != "plan" and self.tasks.busy_for_another(marathon_id):
             # Its next step needs the AI, which is busy with another marathon.
-            self.statusBar().showMessage(self.tasks.wait_note())
+            self.show_wait()
             return
         if card.stage == "interview":
             # The answers weren't saved, so the interview starts again from the basics.

@@ -500,7 +500,7 @@ def test_a_build_left_running_lands_in_its_own_marathon(
     write_row = window.plan_page.write_row
     assert write_row is not None
     assert not write_button(window).isEnabled()
-    assert "“Chess, interviewed” is still being written" in labels_in(write_row)
+    assert "“Chess, interviewed” is still running" in labels_in(write_row)
 
     channel.release()
     qtbot.waitUntil(lambda: not window.tasks.busy)
@@ -534,7 +534,7 @@ def test_another_marathons_ai_step_waits_and_home_catches_up(
     card(window, unfinished).clicked.emit(unfinished)  # its interview needs the AI
 
     assert window.pages.currentWidget() is window.home_page
-    assert "is still being written" in window.statusBar().currentMessage()
+    assert "is still running" in window.statusBar().currentMessage()
     window.home_page.new_button.click()
     fill_form(window)
     window.basics_form.start_button.click()  # so does a new marathon's
@@ -544,6 +544,9 @@ def test_another_marathons_ai_step_waits_and_home_catches_up(
     window.top_bar.home_button.click()
     channel.release()
     qtbot.waitUntil(lambda: not window.tasks.busy)
+    assert (
+        window.statusBar().currentMessage() == ""
+    )  # the wait is over, and so is its note
     assert (
         card(window, building).card.stage == "plan"
     )  # the cards refreshed by themselves
