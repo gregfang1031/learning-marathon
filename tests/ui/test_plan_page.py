@@ -497,7 +497,7 @@ def test_trying_a_write_again_waits_for_another_marathons_ai_task(
 
     writer.try_again_button.click()
 
-    assert "“Spanish for ordering food” is still being written" in writer.error.text()
+    assert "“Spanish for ordering food” is still running" in writer.error.text()
     assert len(channel.requests) == 1  # not asked again yet
     page.tasks.finish(999)
     writer.try_again_button.click()
@@ -771,8 +771,56 @@ def test_a_check_waits_for_another_ai_task(
     page, channel = page_with_interview(qtbot, connection, [])
     page.tasks.start(page.marathon_id + 1, "Module 2")
     page.check_toggle.click()
+    whole = button(page, "Check the whole module")
+    # Greyed out, saying what it waits for, rather than clicked and turned away.
+    assert not whole.isEnabled()
+    assert whole.toolTip() == page.tasks.wait_note()
+    whole.click()
+    assert channel.requests == []
+
+    page.tasks.finish(page.marathon_id + 1)
+    assert whole.isEnabled()
+    assert whole.toolTip() == ""
+
+
+def test_a_running_check_greys_out_every_other_check_until_it_finishes(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    marathon_id, plan = saved_plan(connection)
+    save_interview(connection, marathon_id, SavedInterview("A watercolor lake", [], []))
+    channel = HeldChannel([module_check_reply()])
+    page = make_page(qtbot, connection, plan, marathon_id, channel)
+    page.check_toggle.click()
     button(page, "Check the whole module").click()
-    qtbot.waitUntil(lambda: page.tasks.wait_note() in texts(page))
+
+    # Clicking a track's Check as well, or three of them, starts nothing more.
+    fields = page.findChildren(TrackField)
+    for field in fields:
+        assert field.check_button is not None
+        assert not field.check_button.isEnabled()
+        assert "is still running" in field.check_button.toolTip()
+        field.check_button.click()
+    channel.release()
+    qtbot.waitUntil(lambda: page.check_run is None)
+
+    assert len(channel.requests) == 1  # only the module check ran
+    assert not page.tasks.busy
+    fields = page.findChildren(TrackField)
+    assert all(f.check_button and f.check_button.isEnabled() for f in fields)
+    assert not any("is still running" in text for text in texts(page))
+
+
+def test_a_one_at_a_time_note_goes_away_when_the_task_it_waited_for_ends(
+    qtbot: QtBot, connection: sqlite3.Connection
+) -> None:
+    page, channel = page_with_interview(qtbot, connection, [])
+    page.tasks.start(page.marathon_id + 1, "Module 2")
+    page.start_write(1)  # as when a write is asked for some other way
+    assert page.tasks.wait_note() in texts(page)
+
+    page.tasks.finish(page.marathon_id + 1)
+
+    assert not any("is still running" in text for text in texts(page))
     assert channel.requests == []
 
 
@@ -796,3 +844,4 @@ def test_a_module_being_checked_cant_be_written_again(
     channel.release()
     qtbot.waitUntil(lambda: page.check_run is None)
     assert len(channel.requests) == 1  # only the check ran
+    assert not any("is still running" in text for text in texts(page))

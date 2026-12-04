@@ -159,6 +159,13 @@ class PlanPage(QWidget):
         self.check_run: tuple[int, int, int | None] | None = None
         self.check_error: tuple[int, int, str] | None = None
         self.check_worker: AiWorker | None = None
+        # The shown module's buttons that start an AI step (a Check, Write again). They
+        # are greyed out while any AI task runs and come back the moment it ends, so a
+        # second step is never started on top of the first.
+        self.ai_buttons: list[QPushButton] = []
+        # Whether the page's error line is a "one at a time" note, which goes away by
+        # itself once the task it waited for is done.
+        self.wait_shown = False
         # Check while writing (ADR-0011, ADR-0012): the module whose first write is being
         # checked for the learner, by marathon and index.
         self.auto: tuple[int, int] | None = None
@@ -308,6 +315,7 @@ class PlanPage(QWidget):
         )
         clear_layout(self.detail)
         self.write_row = None
+        self.ai_buttons = []
 
         heading = QVBoxLayout()
         heading.setSpacing(theme.SPACE_S)
@@ -388,15 +396,15 @@ class PlanPage(QWidget):
             self.detail.addWidget(self.writer)
             self.writer.show()
         elif self.regenerating:
-            self.detail.addWidget(
-                RegenerateBox(
-                    on_write=lambda advice: self.start_write(
-                        index, advice, from_check=self.regenerate_findings
-                    ),
-                    on_cancel=self.cancel_regenerate,
-                    advice=self.regenerate_advice,
-                )
+            regenerate = RegenerateBox(
+                on_write=lambda advice: self.start_write(
+                    index, advice, from_check=self.regenerate_findings
+                ),
+                on_cancel=self.cancel_regenerate,
+                advice=self.regenerate_advice,
             )
+            self.ai_buttons.append(regenerate.write_button)
+            self.detail.addWidget(regenerate)
         elif not module.tracks:
             self.detail.addWidget(make_label("hint", f"Its tracks are {NOT_WRITTEN}."))
             self.write_row = QWidget()
@@ -406,18 +414,19 @@ class PlanPage(QWidget):
             self.detail.addWidget(self.write_row)
             self.fill_write_row(index)
         for track_index, track in enumerate(module.tracks):
-            self.detail.addWidget(
-                TrackField(
-                    track,
-                    opened=track_index == 0,
-                    on_state=lambda state, at=track_index: self.set_state(at, state),
-                    on_check=(
-                        (lambda at=track_index: self.start_check(index, at))
-                        if self.checking_mode and writing is None and not rounding
-                        else None
-                    ),
-                )
+            field = TrackField(
+                track,
+                opened=track_index == 0,
+                on_state=lambda state, at=track_index: self.set_state(at, state),
+                on_check=(
+                    (lambda at=track_index: self.start_check(index, at))
+                    if self.checking_mode and writing is None and not rounding
+                    else None
+                ),
             )
+            if field.check_button is not None:
+                self.ai_buttons.append(field.check_button)
+            self.detail.addWidget(field)
         if module.check is not None:
             fixes = "" if checking_here else fixes_for(module)
             view = ModuleCheckView(module.check, fixes, self.write_with_fixes)
@@ -427,7 +436,19 @@ class PlanPage(QWidget):
                 lambda answers, note: self.save_feedback(index, answers, note)
             )
             self.detail.addWidget(Section("Feedback", form, opened=False))
+        self.lock_ai_buttons()
         self.scroll_area.verticalScrollBar().setValue(0)
+
+    def lock_ai_buttons(self) -> None:
+        """Grey out the shown module's AI buttons while any AI task runs, saying in the
+        tooltip what it waits for, and bring them back once it's done."""
+        busy = self.tasks.busy
+        note = self.tasks.wait_note() if busy else ""
+        for button in self.ai_buttons:
+            if button.property("idle_tip") is None:
+                button.setProperty("idle_tip", button.toolTip())
+            button.setEnabled(not busy)
+            button.setToolTip(note if busy else str(button.property("idle_tip")))
 
     def more_menu(self) -> QToolButton:
         """The module's small "more" menu: writing a module again clears its ticks."""
@@ -481,6 +502,7 @@ class PlanPage(QWidget):
             row = QHBoxLayout()
             whole = IconButton("shield-check", "Check the whole module", role="primary")
             whole.clicked.connect(lambda: self.start_check(index, None))
+            self.ai_buttons.append(whole)
             row.addWidget(whole)
             row.addStretch()
             box.addLayout(row)
@@ -510,8 +532,9 @@ class PlanPage(QWidget):
         marathon_id = self.marathon_id
         self.check_error = None
         if self.tasks.busy:
-            self.check_error = (marathon_id, index, self.tasks.wait_note())
-            self.show_if(show, index)
+            # On the page's error line, not the module's check row, so it goes away by
+            # itself when the task it waits for is done (see `tasks_changed`).
+            self.show_wait()
             return
         try:
             interview = get_interview(self.connection, marathon_id)
@@ -685,7 +708,7 @@ class PlanPage(QWidget):
         if self.writer is not None and self.writing_marathon == self.marathon_id:
             return  # this marathon is already writing one
         if self.tasks.busy:
-            self.show_error(self.tasks.wait_note())
+            self.show_wait()
             return
         if self.writer is not None:
             # Another marathon's write that failed and was left; it stays unwritten, and
@@ -861,6 +884,10 @@ class PlanPage(QWidget):
         # Only that row is redrawn, so feedback being typed below it stays.
         if self.write_row is not None:
             self.fill_write_row(self.module_index)
+        self.lock_ai_buttons()
+        if self.wait_shown and not self.tasks.busy:
+            self.error.setVisible(False)  # what it waited for is done
+            self.wait_shown = False
 
     def save_feedback(
         self, index: int, answers: dict[str, str | None], note: str
@@ -887,6 +914,12 @@ class PlanPage(QWidget):
     def show_error(self, message: str) -> None:
         self.error.setText(message)
         self.error.setVisible(True)
+        self.wait_shown = False
+
+    def show_wait(self) -> None:
+        """Say that another AI task runs first; the note clears once it's done."""
+        self.show_error(self.tasks.wait_note())
+        self.wait_shown = True
 
     def set_state(self, track_index: int, state: TrackState) -> bool:
         """Save a tick or a skip, then show the progress it makes. False if it didn't save."""

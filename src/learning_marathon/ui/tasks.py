@@ -82,4 +82,4 @@ class AiTasks(QObject):
                 f"Settings is still looking up “{self.label}”. "
                 "One at a time, so this waits for it."
             )
-        return f"“{self.label}” is still being written. One at a time, so this waits for it."
+        return f"“{self.label}” is still running. One at a time, so this waits for it."
