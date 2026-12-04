@@ -23,6 +23,7 @@ from learning_marathon.core.interview import (
 from learning_marathon.ui import theme
 from learning_marathon.ui.activity import Activity, activity_hint, count_answers
 from learning_marathon.ui.tasks import AiTasks
+from learning_marathon.ui.widgets import SendOnEnter
 from learning_marathon.ui.worker import AiWorker, ask, run_in_background
 
 
@@ -58,6 +59,8 @@ class InterviewPage(QWidget):
         self.next_button = QPushButton("Next")
         self.next_button.setProperty("role", "primary")
         self.next_button.clicked.connect(self.submit_answer)
+        # Enter answers, as in the chat; Shift+Enter starts a new line.
+        SendOnEnter(self.answer_box, self.next_button)
         # Only topic questions can be skipped; checklist questions need an answer.
         self.skip_button = QPushButton("Skip")
         self.skip_button.setProperty("role", "secondary")
@@ -114,6 +117,7 @@ class InterviewPage(QWidget):
     def start(self, interview: Interview, marathon_id: int) -> None:
         self.interview = interview
         self.marathon_id = marathon_id
+        self.answer_box.clear()  # nothing typed for an earlier interview carries over
         self.advance()
 
     def advance(self) -> None:

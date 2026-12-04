@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import (
     QFont,
     QKeyEvent,
@@ -85,7 +85,13 @@ from learning_marathon.ui.about_you import personal_for
 from learning_marathon.ui.activity import Activity
 from learning_marathon.ui.settings import saved_chat_memory
 from learning_marathon.ui.tasks import AiTasks
-from learning_marathon.ui.widgets import IconButton, clear_layout, make_chip, make_label
+from learning_marathon.ui.widgets import (
+    IconButton,
+    SendOnEnter,
+    clear_layout,
+    make_chip,
+    make_label,
+)
 from learning_marathon.ui.worker import AiWorker, run_in_background
 
 NEW_CHAT = "New chat"
@@ -125,27 +131,6 @@ def about_label(about: About) -> str:
 
 def exchanges_of(messages: list[ChatMessage]) -> int:
     return len(messages) // 2
-
-
-class SendOnEnter(QObject):
-    """Enter sends the message; Shift+Enter starts a new line."""
-
-    def __init__(self, box: QPlainTextEdit, send: QPushButton) -> None:
-        super().__init__(box)
-        self.send = send
-        box.installEventFilter(self)
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
-        if (
-            event.type() == QEvent.Type.KeyPress
-            and isinstance(event, QKeyEvent)
-            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
-            and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier
-        ):
-            if self.send.isEnabled():
-                self.send.click()
-            return True
-        return super().eventFilter(watched, event)
 
 
 def render_markdown(text: str) -> str:

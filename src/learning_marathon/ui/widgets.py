@@ -2,13 +2,14 @@
 
 from typing import Literal
 
-from PySide6.QtCore import QEvent, Qt
-from PySide6.QtGui import QIcon
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtGui import QIcon, QKeyEvent
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
     QLabel,
     QLayout,
+    QPlainTextEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
@@ -250,3 +251,24 @@ class SearchLines(QWidget):
         else:
             self.more.setText(f"and {self.found - TITLES_PER_SEARCH} more")
             self.more.setVisible(True)
+
+
+class SendOnEnter(QObject):
+    """Enter sends the message; Shift+Enter starts a new line."""
+
+    def __init__(self, box: QPlainTextEdit, send: QPushButton) -> None:
+        super().__init__(box)
+        self.send = send
+        box.installEventFilter(self)
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:
+        if (
+            event.type() == QEvent.Type.KeyPress
+            and isinstance(event, QKeyEvent)
+            and event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and not event.modifiers() & Qt.KeyboardModifier.ShiftModifier
+        ):
+            if self.send.isEnabled():
+                self.send.click()
+            return True
+        return super().eventFilter(watched, event)
